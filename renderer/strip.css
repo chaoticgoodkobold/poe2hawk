@@ -319,3 +319,10 @@ body.dash.less .colB { margin-top: 10px; }
 body.dash .updatebar { grid-column: 1 / -1; }
 /* the update banner floats at the bottom so it never shifts the layout */
 .updatebar { position: fixed; left: 14px; right: 14px; bottom: 12px; z-index: 50; background: #16261a; box-shadow: 0 4px 18px rgba(0,0,0,0.5); }
+
+.craft { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 12px; }
+.craft .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #e8c46a; }
+.craft.no .k { color: var(--dim); }
+.craft ul { margin: 2px 0 0; padding-left: 16px; }
+.craft li { margin: 1px 0; }
+.v-base { background: #8fb8ff; }

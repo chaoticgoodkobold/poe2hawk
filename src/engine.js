@@ -82,7 +82,8 @@ function parseItem(text) {
       if (pm && !/^Adds /.test(l)) { item.props[pm[1]] = pm[2]; continue; }
       const clean = l.replace(/\s*\((implicit|rune|enchant|crafted|fractured|desecrated|augmented|unmet)\)\s*/gi, '').trim();
       const isImplicit = /\(implicit\)/i.test(l);
-      item.mods.push({ text: clean, implicit: isImplicit });
+      const isSocketed = /\((rune|enchant)\)/i.test(l); // from runes or enchants, not an affix slot
+      item.mods.push({ text: clean, implicit: isImplicit, socketed: isSocketed });
     }
   }
   return item;
@@ -379,13 +380,78 @@ function evaluate(item, build, player) {
   }
   if (missingMust && verdict === 'upgrade') verdict = 'side';
   if (missingMust) notes.push('Missing a must-have mod');
+  // A white item of the right type is a crafting base, not a skip.
+  if (item.rarity === 'Normal' && verdict === 'skip' && sc.defenceFit !== 'off' && !(item.req.level && item.req.level < level - 15)) verdict = 'base';
   // Wrong defence type: never better than a sidegrade unless it is a big jump over what is worn.
   if (sc.defenceFit === 'off' && (verdict === 'good' || (verdict === 'upgrade' && (pctEq == null || pctEq < 25)))) verdict = 'side';
 
-  return {
+  const out = {
     kind: 'item', verdict, title: item.name, slot: sc.slot, slotLabel: SLOT_LABEL[sc.slot] || sc.slot,
     pctEq, pctTarget, matched, notes, total: Math.round(sc.total), hasEquipped: eqScore != null
   };
+  out.craft = craftAdvice(item, build, player, out);
+  return out;
+}
+
+// ---------- crafting helper (safe steps only) ----------
+// Uses only additive currency: Transmutation, Augmentation, Regal, Exalted, quality and Artificer's Orbs.
+// Never suggests rerolling (Chaos), removing (Annulment) or corrupting (Vaal).
+const ARMOUR_CLASS = /Body Armours|Boots|Gloves|Helmets|Shields|Bucklers|Foci|Targes/i;
+function craftAdvice(item, build, player, res) {
+  const out = [];
+  const lv = player.level || 1;
+  if (item.rarity === 'Gem' || /Gem/i.test(item.itemClass)) return null;
+  if (!res || res.kind !== 'item' && res.kind !== 'unique') return null;
+  if (res.verdict === 'na') return null;
+  if (item.corrupted) return { worth: false, lines: ['Corrupted: it can\'t be changed any more.'] };
+  if (item.unidentified) return { worth: true, lines: ['Identify it first (Scroll of Wisdom), then copy it again.'] };
+  const wrongBase = /Wrong base type/.test((res.notes || []).join(' '));
+  // A white item has no mods yet, so a low score says nothing about it: judge it by its base.
+  const notForYou = wrongBase || (res.verdict === 'skip' && item.rarity !== 'Normal');
+  const quality = parseInt(String(item.props['Quality'] || '').replace(/[^\d]/g, ''), 10) || 0;
+  const sockets = String(item.props['Sockets'] || '').trim();
+  const weapon = /Bows|Swords|Axes|Maces|Spears|Staves|Quarterstaves|Crossbows|Daggers|Claws|Flails|Wands|Sceptres/i.test(item.itemClass);
+  const armour = ARMOUR_CLASS.test(item.itemClass);
+  const affixes = item.mods.filter((m) => !m.implicit && !m.socketed);
+  const n = affixes.length;
+  const good = (res.matched || []).filter((m) => m.ok).length;
+  const want = (res.matched || []).length;
+  const lowIlvl = item.itemLevel && item.itemLevel < lv - 12;
+  const greater = lv >= 55;
+
+  if (item.rarity === 'Unique') {
+    if ((weapon || armour) && quality < 20) out.push((weapon ? 'Blacksmith\'s Whetstone' : 'Armourer\'s Scrap') + ': raise quality to 20% (' + quality + '% now).');
+    return out.length ? { worth: true, lines: out } : null;
+  }
+  if (notForYou) return { worth: false, lines: ['Not worth crafting for this build. Salvage or sell it.'] };
+  if (lowIlvl) out.push('Item level ' + item.itemLevel + ' is low for you: new mods can only roll low tiers. Better to find a newer base.');
+
+  const T = greater ? 'Greater Orb of Transmutation' : 'Orb of Transmutation';
+  const A = greater ? 'Greater Orb of Augmentation' : 'Orb of Augmentation';
+  if (item.rarity === 'Normal' && item.req.level && item.req.level < lv - 15) {
+    out.push('Old base (Lv ' + item.req.level + '): not worth crafting at your level.');
+    return { worth: false, lines: out };
+  }
+  if (item.rarity === 'Normal') {
+    out.push(T + ' to make it magic, then ' + A + ' for a second mod.');
+    out.push('If either mod is one you want, a Regal Orb makes it rare with a third.');
+  } else if (item.rarity === 'Magic') {
+    if (n <= 1) out.push(A + ' adds a second mod (' + n + ' of 2 now).');
+    if (n >= 1 && good >= 1) out.push('It has ' + good + ' mod' + (good > 1 ? 's' : '') + ' you want: a Regal Orb makes it rare and adds a third.');
+    else if (n >= 2) out.push('No mods you want: stop here, it isn\'t worth a Regal.');
+  } else if (item.rarity === 'Rare') {
+    const room = Math.max(0, 6 - n);
+    if (room && (res.verdict === 'upgrade' || res.verdict === 'good' || good >= Math.max(1, Math.ceil(want / 2)))) {
+      out.push('Exalted Orb adds a mod: room for ' + room + ' more (' + n + ' of 6 now).');
+    } else if (room) {
+      out.push('Room for ' + room + ' more mod' + (room > 1 ? 's' : '') + ', but it\'s not good enough yet to spend Exalted Orbs on.');
+    } else {
+      out.push('All 6 mods are filled: no safe crafts left.');
+    }
+  }
+  if ((weapon || armour) && quality < 20) out.push((weapon ? 'Blacksmith\'s Whetstone' : 'Armourer\'s Scrap') + ': quality ' + quality + '% to 20% for more ' + (weapon ? 'damage' : 'defence') + '.');
+  if ((weapon || armour) && !sockets) out.push('If it has no rune socket yet, an Artificer\'s Orb adds one.');
+  return out.length ? { worth: true, lines: out } : null;
 }
 
 // ---------- gem unlocks and tree data ----------
@@ -437,4 +503,4 @@ function newlyUnlocked(build, prevLv, nowLv) {
   return out;
 }
 
-module.exports = { parseItem, statsFromLine, scoreItem, evaluate, phaseFor, slotFor, SLOT_LABEL, targetScore, enrichBuild, newlyUnlocked, gemUnlock };
+module.exports = { craftAdvice, parseItem, statsFromLine, scoreItem, evaluate, phaseFor, slotFor, SLOT_LABEL, targetScore, enrichBuild, newlyUnlocked, gemUnlock };

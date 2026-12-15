@@ -12,7 +12,7 @@ let viewIdx = null;      // phase being shown (null = follow level)
 let lastItem = null;
 let itemTimer = null;
 
-const VERDICT_TEXT = {
+const VERDICT_TEXT = { base: 'CRAFTING BASE',
   upgrade: 'UPGRADE', good: 'GOOD FIT', side: 'SIDEGRADE', skip: 'SKIP', na: '', unique: 'BUILD UNIQUE'
 };
 const SLOT_ORDER = ['weapon', 'offhand', 'weapon3', 'quiver', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring'];
@@ -814,6 +814,9 @@ function renderItem(ev) {
     html += '<div class="other">' + otherName + ': <b>' + esc(ot) + '</b></div>';
   }
 
+  if (r.craft && r.craft.lines && r.craft.lines.length) {
+    html += '<div class="craft' + (r.craft.worth ? '' : ' no') + '"><span class="k">Craft</span><ul>' + r.craft.lines.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul></div>';
+  }
   if (r.slot && r.kind === 'item' && r.verdict !== 'na') html += '<button class="edit-only" data-act="equip">I\'m wearing this</button>';
 
   card.innerHTML = html;
