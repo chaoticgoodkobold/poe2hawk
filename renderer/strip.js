@@ -673,6 +673,7 @@ const ICON = {
   Quest: '<path d="M6 21V4"/><path d="M6 4h11l-2 4 2 4H6"/>',
   'Next stage': '<path d="M5 12h13"/><path d="M13 6l6 6-6 6"/>',
   Flask: '<path d="M9 3h6"/><path d="M10 3v5L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V3"/><path d="M7 14h10"/>',
+  Upgrade: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
   Pinned: '<path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/>'
 };
 const icon = (k) => ICON[k] ? '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>' : '';
@@ -696,6 +697,9 @@ function renderNow() {
   add(50, 'Quest', NOW.quest, '', 'quests');
   add(20, 'Next stage', NOW.stage, 'soft', 'next');
   add(65, 'Flask', NOW.flask, '', 'flasks');
+  const up = upgradePlan()[0];
+  if (up && up.score >= 15) add(85, 'Upgrade', '<b>' + esc(up.label) + '</b>: ' + esc(up.why) + (up.want.length ? ' <span class="dim">· look for ' + esc(up.want.join(', ')) + '</span>' : '') +
+    ' <button class="mini" data-act="trade" data-slot="' + esc(up.slot) + '">Find</button>', '', 'gear');
   items.push(...pinRows());
   items.sort((a, b) => b.rank - a.rank);
   const P = NOW.prog || {};
@@ -813,6 +817,54 @@ function renderFlasks(b, lv) {
     : null;
 }
 
+// ---------- which slot to upgrade next ----------
+// Ranks slots by how much an upgrade there would help: a weak or old item, the resistances you are short on
+// (armour and jewelry can carry them; better if the current item has none), and missing attributes.
+const RES_SLOTS = new Set(['helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring']);
+const ATTR_SLOTS = new Set(['amulet', 'ring', 'belt', 'gloves', 'boots', 'helmet', 'body']);
+const SHORT = { fire: 'fire res', cold: 'cold res', lightning: 'lightning res', str: '+Str', dex: '+Dex', int: '+Int' };
+function upgradePlan() {
+  if (!S) return [];
+  const G = S.gearCheck || [];
+  const rv = NOW.resVals || {};
+  const lv = S.player.level || 1;
+  const resGap = {};
+  for (const k of ['fire', 'cold', 'lightning']) resGap[k] = Math.max(0, 75 - (rv[k] ?? 0));
+  const attrGap = {};
+  for (const s of NOW.attrShort || []) { const m = s.match(/^(STR|DEX|INT) (\d+)\/(\d+)/); if (m) attrGap[m[1].toLowerCase()] = +m[3] - +m[2]; }
+  const totalRes = Object.values(resGap).reduce((a, b) => a + b, 0);
+  const plan = [];
+  for (const g of G) {
+    let score = 0; const why = []; const want = [];
+    const has = g.has || {};
+    if (g.worn.length) {
+      if (g.wrong) { score += 40; why.push('wrong base type'); }
+      if (g.must) { score += 25; why.push('missing a must-have mod'); }
+      if (g.pct != null && g.pct < 70) { score += (70 - g.pct) * 0.5; why.push(g.pct + '% of the guide target'); }
+      const age = g.lv ? lv - g.lv : 0;
+      if (age >= 12) { score += Math.min(30, age); why.push('base is ' + age + ' levels old'); }
+    } else if (!g.target) continue; // nothing saved and nothing the guide asks for here
+    if (RES_SLOTS.has(g.slot) && totalRes > 0) {
+      const worst = Object.entries(resGap).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 2);
+      const already = worst.reduce((a, [k]) => a + (has[k] || 0), 0);
+      const gain = Math.min(35, totalRes * 0.3) * (already > 15 ? 0.3 : 1);
+      if (gain > 3) { score += gain; want.push(...worst.map(([k]) => SHORT[k])); if (!why.length) why.push('short ' + worst.map(([k, v]) => v + '% ' + k).join(', ')); }
+    }
+    if (ATTR_SLOTS.has(g.slot)) {
+      for (const [k, gap] of Object.entries(attrGap)) {
+        if (gap <= 0) continue;
+        score += Math.min(20, gap) * ((has[k] || 0) > 0 ? 0.3 : 1);
+        want.push(SHORT[k]);
+        if (!why.length) why.push(gap + ' short on ' + k.toUpperCase());
+      }
+    }
+    for (const t of (g.want || []).slice(0, 2)) if (!/^U:/.test(t)) want.unshift(shortMod(t.replace(/^!/, '')));
+    if (!g.worn.length && g.target) { score += 10; why.unshift('nothing saved as worn'); }
+    plan.push({ slot: g.slot, label: g.label, score: Math.round(score), why: why.slice(0, 2).join(', ') || 'room to improve', want: [...new Set(want)].slice(0, 4) });
+  }
+  return plan.sort((a, b) => b.score - a.score);
+}
+
 // ---------- build check ----------
 function grade(ok, weak) { return ok ? '<span class="cg ok">\u2713</span>' : weak ? '<span class="cg weak">!</span>' : '<span class="cg bad">\u2715</span>'; }
 function renderCheck() {
@@ -823,7 +875,7 @@ function renderCheck() {
   const score = (v, w) => { pts += v * w; max += w; };
   const blocks = [];
   // gear
-  const G = S.gearCheck || [];
+  const G = (S.gearCheck || []).filter((g) => g.target || g.worn.length);
   const gRows = G.map((g) => {
     let st, txt;
     if (!g.worn.length) { st = grade(false, true); txt = '<span class="dim">no worn item saved</span>'; score(0.5, 1); }

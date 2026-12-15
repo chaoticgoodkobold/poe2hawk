@@ -334,10 +334,13 @@ function gearCheck(i) {
   const b = BUILDS[i], p = state.players[i];
   const ph = b.phases[engine.phaseFor(b, p.level)];
   const out = [];
-  for (const slot of Object.keys(ph.gear || {})) {
+  // Every common slot, so upgrade advice can also point at slots the guide gives no target for.
+  const slots = [...new Set(Object.keys(ph.gear || {}).concat(['weapon', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring']))];
+  for (const slot of slots) {
+    const target = !!(ph.gear || {})[slot];
     const val = (p.equipped || {})[slot];
     const worn = (Array.isArray(val) ? val : [val]).filter(Boolean);
-    if (!worn.length) { out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: [], pct: null }); continue; }
+    if (!worn.length) { out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: [], pct: null, target, want: (ph.gear || {})[slot] || [] }); continue; }
     let best = null;
     for (const it of worn) {
       const r = engine.evaluate(it, b, { level: p.level, equipped: {} });
@@ -345,10 +348,16 @@ function gearCheck(i) {
       const must = (r.matched || []).some((m) => m.must && !m.ok);
       const wrong = (r.notes || []).some((n) => /Wrong base type/.test(n));
       const lvGap = it.req && it.req.level ? p.level - it.req.level : 0;
-      const row = { name: it.name, pct, must, wrong, old: lvGap >= 15 };
+      // what this item already gives: resists and attributes
+      const has = { fire: 0, cold: 0, lightning: 0, chaos: 0, str: 0, dex: 0, int: 0 };
+      for (const m of it.mods || []) for (const st of engine.statsFromLine(m.text)) {
+        const k = st.key.replace(/^res_/, '');
+        if (k in has) has[k] += st.value;
+      }
+      const row = { name: it.name, pct, must, wrong, old: lvGap >= 15, has, lv: it.req && it.req.level || 0 };
       if (!best || (pct || 0) > (best.pct || 0)) best = row;
     }
-    out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: worn.map((x) => x.name), pct: best.pct, must: best.must, wrong: best.wrong, old: best.old });
+    out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: worn.map((x) => x.name), pct: best.pct, must: best.must, wrong: best.wrong, old: best.old, has: best.has, lv: best.lv, target, want: (ph.gear || {})[slot] || [] });
   }
   return out;
 }
