@@ -231,3 +231,10 @@ body.dash .capbar { grid-column: 1 / -1; }
 .capline { margin-bottom: 6px; }
 .cbt .capbtn { margin-left: 8px; font-size: 11px; }
 .capbar { position: fixed; left: 14px; right: 14px; top: 56px; z-index: 55; background: linear-gradient(90deg, var(--on2), var(--btn2)); box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+
+/* attribute targets sit right under the tree, also in the streamlined view */
+body.less .colB > section[data-sec="attrs"] { display: block; }
+body.dash.less #tree { height: calc(100vh - 235px); }
+body.less section[data-sec="attrs"] .attrnote { font-size: 11.5px; }
+.prow { display: flex; align-items: baseline; gap: 4px; }
+.prow .pn { flex: 1; text-align: left; }
