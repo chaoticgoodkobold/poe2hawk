@@ -58,6 +58,13 @@ document.addEventListener('click', (e) => {
   else if (a === 'installUpdate') act({ type: 'installUpdate' });
   else if (a === 'pcount') act({ type: 'playerCount', n: +b.dataset.n });
   else if (a === 'updBtn') act({ type: (S.update && S.update.available) ? 'installUpdate' : 'checkUpdate' });
+  else if (a === 'checkOpen') { renderCheck(); $('checkBox').classList.remove('hidden'); }
+  else if (a === 'checkClose') $('checkBox').classList.add('hidden');
+  else if (a === 'recapOpen') { $('settingsBox').classList.add('hidden'); showRecap(S.recapNow, false); }
+  else if (a === 'recapClose') { $('recapBox').classList.add('hidden'); if (recapIsLast) act({ type: 'recapSeen' }); }
+  else if (a === 'soundToggle') act({ type: 'ui', sound: !(S.ui && S.ui.sound !== false) });
+  else if (a === 'soundTest') chime(true);
+  else if (a === 'flaskAck') act({ type: 'flaskAck', level: +b.dataset.level });
   else if (a === 'settingsOpen') { renderSettings(); $('settingsBox').classList.remove('hidden'); }
   else if (a === 'settingsClose') $('settingsBox').classList.add('hidden');
   else if (a === 'theme') act({ type: 'ui', theme: b.dataset.theme });
@@ -65,6 +72,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'unpin') act({ type: 'unpin', k: b.dataset.k, id: b.dataset.id });
   else if (a === 'changeOpen') { $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
   else if (a === 'changeCancel') $('changeBox').classList.add('hidden');
+  else if (a === 'preset') { act({ type: 'changeBuild', preset: b.dataset.key }); $('changeBox').classList.add('hidden'); }
   else if (a === 'changeGo') {
     const urls = $('changeUrls').value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
     if (!urls.some((u) => /mobalytics\.gg\/poe-2\/builds\//i.test(u))) { toast('Paste a mobalytics.gg/poe-2/builds/ link'); return; }
@@ -168,6 +176,8 @@ function render() {
   renderGemShop(b, idx, lv, gemRows);
   renderStats();
   applyUi();
+  if (S.lastRecap && !recapShown) { recapShown = true; showRecap(S.lastRecap, true); }
+  if (!$('checkBox').classList.contains('hidden')) renderCheck();
   if (!$('settingsBox').classList.contains('hidden')) renderSettings();
   renderUpdate();
   document.querySelectorAll('.pcount button').forEach((x) => x.classList.toggle('on', +x.dataset.n === (S.playerCount || 1)));
@@ -179,6 +189,7 @@ function render() {
   renderTicks('asc', 'a', ph.ascendancy, 2, 'ascCount');
 
   renderAttrs(b, ph, idx);
+  renderFlasks(b, lv);
   renderNow();
 
   const slots = Object.keys(ph.gear).sort((x, y) => SLOT_ORDER.indexOf(x) - SLOT_ORDER.indexOf(y));
@@ -318,7 +329,7 @@ function renderPassives(b, idx) {
   computeTreeState(b, idx);
   const takenInGuide = [...tv.guide].filter((n) => tv.taken.has(n)).length;
   $('passCount').textContent = takenInGuide + '/' + tv.guide.size + ' guide points' + (S.player.tracking ? '' : ' · waiting for log');
-  if (live) { NOW.prog = NOW.prog || {}; NOW.prog.pass = [takenInGuide, tv.guide.size]; }
+  if (live) { NOW.prog = NOW.prog || {}; NOW.prog.pass = [takenInGuide, tv.guide.size]; NOW.passStat = { taken: takenInGuide, size: tv.guide.size, refund: tv.refund.size, off: tv.off.size }; }
   const big = [...tv.guide].filter((n) => !tv.taken.has(n) && [1, 2, 3].includes(TREE.nodes[n][2]));
   big.sort((x, y) => (tv.dist.get(x) ?? 99) - (tv.dist.get(y) ?? 99));
   const nextSmall = [...tv.guide].filter((n) => !tv.taken.has(n) && tv.dist.get(n) === 1);
@@ -609,6 +620,7 @@ function renderGemShop(b, idx, lv, rows) {
   // Gems already socketed can't be copied, so offer a one-click "I have these" for everything usable now.
   const usable = [];
   for (const k of ['skill', 'spirit', 'support']) for (const e of groups[k]) if (!owned[e.g] && !e.locked && !e.soon) usable.push(e.g);
+  if (idx === S.phaseIdx) NOW.gemsMissing = usable;
   const bulk = usable.length ? '<button class="mini gsbulk" data-act="gemsBulk" data-names="' + esc(usable.join('|')) + '">I already have all ' + usable.length + ' usable now</button>' : '';
   const scan = '<div class="gsscan">Open the skills window in game and press <b>Ctrl+Shift+G</b> to scan for equipped gems. For a support gem, hover it and press it again. <button class="mini" data-act="scanGems">Scan now</button></div>';
   $('gemshop').innerHTML = pick + scan + bulk + html.join('') + '<div class="dim gsh">' + how + ' <button class="mini" data-act="readClip">Read copied item</button> Or click a gem to tick it.</div>';
@@ -653,6 +665,7 @@ const ICON = {
   Gem: '<path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18M9 4l3 16 3-16"/>',
   Quest: '<path d="M6 21V4"/><path d="M6 4h11l-2 4 2 4H6"/>',
   'Next stage': '<path d="M5 12h13"/><path d="M13 6l6 6-6 6"/>',
+  Flask: '<path d="M9 3h6"/><path d="M10 3v5L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V3"/><path d="M7 14h10"/>',
   Pinned: '<path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/>'
 };
 const icon = (k) => ICON[k] ? '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>' : '';
@@ -675,6 +688,7 @@ function renderNow() {
   add(60, 'Gem', NOW.gem, '', 'gems');
   add(50, 'Quest', NOW.quest, '', 'quests');
   add(20, 'Next stage', NOW.stage, 'soft', 'next');
+  add(65, 'Flask', NOW.flask, '', 'flasks');
   items.push(...pinRows());
   items.sort((a, b) => b.rank - a.rank);
   const P = NOW.prog || {};
@@ -736,6 +750,9 @@ function renderRes(b, idx) {
   if (!R) { $('res').innerHTML = ''; return; }
   const t = treeRes(b.className);
   const ele = ['fire', 'cold', 'lightning'].map((k) => ({ k, v: R.gear[k] + R.quest[k] + t[k] + R.penalty })).sort((x, y) => x.v - y.v);
+  NOW.resVals = Object.fromEntries(ele.map((x) => [x.k, x.v]));
+  NOW.resVals.chaos = R.gear.chaos + R.quest.chaos + t.chaos;
+  NOW.resGear = R.gearItems;
   if (ele[0].v < 75) {
     NOW.res = 'Lowest: <b>' + (ele[0].k === 'lightning' ? 'Lightning' : ele[0].k[0].toUpperCase() + ele[0].k.slice(1)) + ' ' + ele[0].v + '%</b> <span class="dim">of 75' + (R.gearItems ? '' : ', gear not saved') + '</span>';
     NOW.resCls = ele[0].v < 30 && R.gearItems ? 'warn' : '';
@@ -753,6 +770,138 @@ function renderRes(b, idx) {
   $('res').innerHTML = html;
 }
 
+// ---------- flasks and charms ----------
+// Best life and mana flask bases for your level, and the charms worth slotting, from the game's base data.
+function renderFlasks(b, lv) {
+  const F = S.flasks || [];
+  const best = (key) => F.filter((f) => f.type === 'Flask' && f[key] && f.level <= lv && !/Anemic/.test(f.name)).sort((x, y) => y.level - x.level)[0];
+  const next = (key) => F.filter((f) => f.type === 'Flask' && f[key] && f.level > lv && !/Anemic/.test(f.name)).sort((x, y) => x.level - y.level)[0];
+  const life = best('life'), mana = best('mana'), nl = next('life');
+  const charm = (n) => F.find((f) => f.name === n);
+  const ranged = Object.keys(b.weaponClasses || {}).some((c) => /Bows|Crossbows|Wands|Staves|Sceptres|Quivers/i.test(c));
+  const rv = NOW.resVals || {};
+  const lowEl = ['fire', 'cold', 'lightning'].sort((x, y) => (rv[x] ?? 0) - (rv[y] ?? 0))[0];
+  const elCharm = { fire: 'Ruby Charm', cold: 'Sapphire Charm', lightning: 'Topaz Charm' }[lowEl];
+  const plan = [
+    ['Thawing Charm', 'freeze can lock you in place until you die'],
+    [elCharm, 'your lowest resistance is ' + lowEl],
+    [ranged ? 'Silver Charm' : 'Stone Charm', ranged ? 'slows ruin a kiting build' : 'stuns interrupt melee attacks'],
+    ['Staunching Charm', 'bleeding hurts while you move'],
+    ['Grounding Charm', 'shock makes you take more damage'],
+    ['Antidote Charm', 'poison stacks in later acts'],
+    ['Cleansing Charm', 'curses get dangerous in maps'],
+    ['Golden Charm', 'more item rarity once you are safe enough']
+  ].map(([n, why]) => Object.assign({ why }, charm(n))).filter((c) => c && c.name);
+  const have = plan.filter((c) => c.level <= lv), soon = plan.filter((c) => c.level > lv).slice(0, 2);
+  let html = '<div class="frow"><span class="fk">Life flask</span><b>' + esc(life ? life.name : '-') + '</b>' + (life ? ' <span class="dim">' + life.life + ' life</span>' : '') + (nl ? ' <span class="dim">· ' + esc(nl.name.replace(' Life Flask', '')) + ' at ' + nl.level + '</span>' : '') + '</div>';
+  html += '<div class="frow"><span class="fk">Mana flask</span><b>' + esc(mana ? mana.name : '-') + '</b>' + (mana ? ' <span class="dim">' + mana.mana + ' mana</span>' : '') + '</div>';
+  html += '<div class="fsub">Charms, best first (your belt decides how many you can use):</div>';
+  html += have.slice(0, 4).map((c) => '<div class="frow"><span class="fk">' + esc(c.name.replace(' Charm', '')) + '</span>' + esc(c.buff || '') + ' <span class="dim">· ' + esc(c.why) + '</span></div>').join('');
+  if (soon.length) html += '<div class="fsub dim">Coming: ' + soon.map((c) => esc(c.name) + ' at ' + c.level).join(', ') + '</div>';
+  $('flasks').innerHTML = html;
+  // Now card: a newer flask base you haven't confirmed yet
+  const newest = Math.max(life ? life.level : 0, mana ? mana.level : 0);
+  NOW.flask = newest > 1 && newest > (S.player.flaskAck || 0)
+    ? 'Swap to <b>' + esc(life.name) + '</b>' + (mana && mana.level === newest ? ' and <b>' + esc(mana.name) + '</b>' : '') + ' <button class="mini" data-act="flaskAck" data-level="' + newest + '">Got it</button>'
+    : null;
+}
+
+// ---------- build check ----------
+function grade(ok, weak) { return ok ? '<span class="cg ok">\u2713</span>' : weak ? '<span class="cg weak">!</span>' : '<span class="cg bad">\u2715</span>'; }
+function renderCheck() {
+  if (!S) return;
+  const b = S.build, ph = b.phases[S.phaseIdx];
+  const fixes = [];
+  let pts = 0, max = 0;
+  const score = (v, w) => { pts += v * w; max += w; };
+  const blocks = [];
+  // gear
+  const G = S.gearCheck || [];
+  const gRows = G.map((g) => {
+    let st, txt;
+    if (!g.worn.length) { st = grade(false, true); txt = '<span class="dim">no worn item saved</span>'; score(0.5, 1); }
+    else if (g.wrong) { st = grade(false, false); txt = esc(g.worn.join(', ')) + ' <span class="bad">wrong base type</span>'; fixes.push([80, 'Replace ' + g.label + ': wrong base type for this build']); score(0.2, 1); }
+    else if (g.must) { st = grade(false, true); txt = esc(g.worn.join(', ')) + ' <span class="warnc">missing a must-have mod</span>'; fixes.push([70, g.label + ': find one with the must-have mod']); score(0.5, 1); }
+    else if (g.pct == null || g.pct >= 70) { st = grade(true); txt = esc(g.worn.join(', ')) + (g.pct != null ? ' <span class="dim">' + Math.min(g.pct, 999) + '% of target</span>' : ''); score(1, 1); }
+    else { st = grade(false, g.pct >= 35); txt = esc(g.worn.join(', ')) + ' <span class="dim">' + g.pct + '% of target</span>'; if (g.pct < 35) fixes.push([60, 'Upgrade ' + g.label + ' (' + g.pct + '% of the guide target)']); score(g.pct / 100, 1); }
+    if (g.old && g.worn.length) { txt += ' <span class="warnc">old base</span>'; fixes.push([40, g.label + ' is an old base, look for a newer one']); }
+    return '<div class="crow">' + st + '<span class="ck">' + esc(g.label) + '</span><span>' + txt + '</span></div>';
+  });
+  if (G.some((g) => !g.worn.length)) fixes.push([30, 'Save your worn gear: Ctrl+C each item, then "I\'m wearing this"']);
+  blocks.push(['Gear', gRows.join('') || '<span class="dim">No gear targets for this stage.</span>']);
+  // resists
+  const rv = NOW.resVals || {};
+  const rRows = ['fire', 'cold', 'lightning'].map((k) => {
+    const v = rv[k] ?? 0;
+    if (v < 75) fixes.push([v < 30 ? 90 : 50, 'Raise ' + k + ' resistance (' + v + '% of 75)']);
+    score(Math.max(0, Math.min(1, v / 75)), 1);
+    return '<div class="crow">' + grade(v >= 75, v >= 40) + '<span class="ck">' + k[0].toUpperCase() + k.slice(1) + '</span><span>' + v + '% <span class="dim">of 75</span></span></div>';
+  }).join('') + '<div class="crow"><span class="cg info">i</span><span class="ck">Chaos</span><span>' + (rv.chaos ?? 0) + '%</span></div>' + (NOW.resGear ? '' : '<div class="dim">Counts only gear you have saved, quest rewards and the tree.</div>');
+  blocks.push(['Resistances', rRows]);
+  // attributes
+  const aS = NOW.attrShort || [];
+  if (aS.length) fixes.push([55, 'Short on ' + aS.join(', ')]);
+  score(aS.length ? 0.4 : 1, 1);
+  blocks.push(['Attributes', '<div class="crow">' + grade(!aS.length, true) + '<span>' + (aS.length ? 'Short on ' + esc(aS.join(', ')) : 'Meets this stage\'s targets') + '</span></div>']);
+  // gems and skills
+  const miss = NOW.gemsMissing || [];
+  const locked = ph.gems.filter(([sk]) => { const u = (b.gemInfo || {})[sk]; return u && u.level > S.player.level; }).map(([sk]) => sk);
+  if (miss.length) fixes.push([65, 'Get ' + miss.length + ' gem' + (miss.length > 1 ? 's' : '') + ': ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? '...' : '')]);
+  score(miss.length ? Math.max(0, 1 - miss.length / 6) : 1, 1.5);
+  blocks.push(['Gems and skills', '<div class="crow">' + grade(!miss.length, miss.length <= 2) + '<span>' + (miss.length ? 'Missing ' + esc(miss.join(', ')) : 'All usable gems in hand') + '</span></div>' +
+    (locked.length ? '<div class="crow"><span class="cg info">i</span><span class="dim">Unlocks later: ' + esc(locked.join(', ')) + '</span></div>' : '') +
+    '<div class="crow"><span class="cg info">i</span><span class="dim">Skills: ' + esc(ph.gems.map(([sk]) => sk).join(', ')) + '</span></div>']);
+  // passives
+  const P = NOW.passStat || { taken: 0, size: 0, refund: 0, off: 0 };
+  if (P.refund) fixes.push([75, 'Respec ' + P.refund + ' passive point' + (P.refund > 1 ? 's' : '') + ' this stage no longer uses']);
+  if (P.off) fixes.push([45, P.off + ' passive' + (P.off > 1 ? 's are' : ' is') + ' off the guide']);
+  score(P.size ? P.taken / P.size : 1, 1.5);
+  blocks.push(['Passives', '<div class="crow">' + grade(P.size && P.taken >= P.size, P.size && P.taken / P.size >= 0.6) + '<span>' + P.taken + ' of ' + P.size + ' guide points taken' + (P.refund ? ', <span class="warnc">' + P.refund + ' to refund</span>' : '') + (P.off ? ', <span class="warnc">' + P.off + ' off guide</span>' : '') + '</span></div>']);
+  // ascendancy
+  const asc = ph.ascendancy || [];
+  const at = new Set(S.player.ascTaken || []);
+  const ascDone = asc.filter((n) => at.has(n) || (S.player.ticks || {})['a:' + n]).length;
+  blocks.push(['Ascendancy', '<div class="crow">' + grade(ascDone >= asc.length, ascDone > 0) + '<span>' + ascDone + ' of ' + asc.length + (asc.length ? ': ' + esc(asc.filter((n) => !at.has(n)).slice(0, 3).join(', ')) : '') + '</span></div>']);
+  // flasks
+  if (NOW.flask) fixes.push([35, 'Upgrade your flasks to the newest base']);
+  const pct = max ? Math.round((pts / max) * 100) : 0;
+  $('checkScore').textContent = '· ' + pct + '% on track for ' + ph.name;
+  fixes.sort((x, y) => y[0] - x[0]);
+  const fixHtml = fixes.length ? '<div class="cfix"><div class="cfh">Fix first</div><ol>' + fixes.slice(0, 5).map((f) => '<li>' + esc(f[1]) + '</li>').join('') + '</ol></div>' : '<div class="cfix ok">Nothing to fix. You are on track.</div>';
+  $('checkBody').innerHTML = fixHtml + '<div class="cgrid">' + blocks.map(([t, h]) => '<div class="cblock"><div class="cbt">' + t + '</div>' + h + '</div>').join('') + '</div>';
+}
+
+// ---------- session recap ----------
+let recapShown = false, recapIsLast = false;
+function fmtMin(m) { return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
+function showRecap(r, isLast) {
+  if (!r) return;
+  recapIsLast = isLast;
+  $('recapTitle').textContent = isLast ? 'Last session' : 'This session so far';
+  const acts = Object.entries(r.acts || {}).filter(([, ms]) => ms > 60000).map(([a, ms]) => esc(a) + ' ' + fmtMin(Math.round(ms / 60000))).join(', ');
+  $('recapBody').innerHTML = '<div class="rrow"><b>' + fmtMin(r.minutes || 0) + '</b> played' + (r.start ? ' <span class="dim">from ' + new Date(r.start).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '</span>' : '') + '</div>' +
+    (r.players || []).map((p) => '<div class="rrow"><span class="ck">' + esc(p.label) + '</span><b>' + esc(p.name) + '</b> level ' + p.from + (p.to > p.from ? ' \u2192 <b>' + p.to + '</b> (+' + (p.to - p.from) + ')' : '') + ' · ' + p.deaths + ' death' + (p.deaths === 1 ? '' : 's') + (p.worst ? ' <span class="dim">(most in ' + esc(p.worst) + ')</span>' : '') + '</div>').join('') +
+    (acts ? '<div class="rrow"><span class="ck">Acts</span>' + acts + '</div>' : '') +
+    '<div class="rrow"><span class="ck">Gear</span>' + (r.upgrades || 0) + ' item' + (r.upgrades === 1 ? '' : 's') + ' equipped</div>';
+  $('recapBox').classList.remove('hidden');
+}
+
+// ---------- level-up cue: a soft two-note chime ----------
+let audioCtx = null;
+function chime(force) {
+  if (!force && S && S.ui && S.ui.sound === false) return;
+  try {
+    audioCtx = audioCtx || new AudioContext();
+    const t = audioCtx.currentTime;
+    [[659.25, 0], [987.77, 0.12]].forEach(([f, d]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.12, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.6);
+      o.connect(g).connect(audioCtx.destination); o.start(t + d); o.stop(t + d + 0.65);
+    });
+  } catch (_) {}
+}
+
 // ---------- settings: theme and text size ----------
 const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
 function applyUi() {
@@ -767,6 +916,7 @@ function renderSettings() {
   $('scaleVal').textContent = pct + '%';
   const f = S.filter || {};
   if ($('setFilterAuto')) $('setFilterAuto').textContent = 'Auto: ' + (f.auto ? 'on' : 'off');
+  $('setSound').textContent = (u.sound !== false) ? 'On' : 'Off';
   const up = S.update || {};
   if ($('setUpd')) $('setUpd').textContent = up.available ? 'Install ' + up.available.version : 'Check (you have ' + (up.current || '?') + ')';
 }
@@ -892,6 +1042,7 @@ function renderAttrs(b, ph, idx) {
     const shortOn = ['str', 'dex', 'int'].filter((k) => tot[k] < (ph.attrs[k] || 0));
     html += '<div class="attrnote dim">From your tree vs guide target' + (flex ? ', plus ' + flex + ' flexible +5 point' + (flex > 1 ? 's' : '') : '') + '. Gear adds more.' +
       (shortOn.length ? ' <span class="short">Short on ' + shortOn.map((k) => k.toUpperCase()).join(', ') + ' without gear.</span>' : '') + '</div>';
+    if (idx === S.phaseIdx) NOW.attrShort = shortOn.map((k) => k.toUpperCase() + ' ' + tot[k] + '/' + ph.attrs[k]);
     if (shortOn.length && idx === S.phaseIdx) NOW.attr = 'Short on ' + shortOn.map((k) => '<b>' + k.toUpperCase() + '</b> ' + tot[k] + '/' + ph.attrs[k]).join(', ') + ' <span class="dim">before gear</span>';
   }
   $('attrs').innerHTML = html;
@@ -1001,7 +1152,11 @@ window.overlay.onItem((ev) => {
   }
 });
 
-window.overlay.onToast((t) => toast(t.text));
+window.overlay.onToast((t) => {
+  if (t.kind === 'recap') { showRecap(S && S.recapNow, false); return; }
+  toast(t.text);
+  if (t.kind === 'phase' || t.kind === 'unlock') { chime(false); const st = $('strip'); st.classList.remove('flash'); void st.offsetWidth; st.classList.add('flash'); setTimeout(() => st.classList.remove('flash'), 1600); }
+});
 
 function toast(text) {
   const el = $('toast');

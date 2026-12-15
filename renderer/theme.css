@@ -171,3 +171,40 @@ body[data-theme="midnight"] { --gold: #ae96e6; --gold-hi: #ddd2f8; --gold-rgb: 1
 
 /* tree: Next button sits left of Fit */
 .treenext { right: 52px !important; }
+
+/* build check */
+.mbox.wide { width: min(820px, 94%); max-height: 84vh; overflow-y: auto; }
+.cfix { border: 1px solid var(--edge2); border-left: 3px solid #e8846a; border-radius: 6px; padding: 8px 12px; margin: 6px 0 10px; background: rgba(0,0,0,0.25); }
+.cfix.ok { border-left-color: #7ddc8a; color: #b9e8c2; }
+.cfh { font-family: var(--serif); color: #f0b39e; margin-bottom: 2px; }
+.cfix ol { margin: 2px 0 0; padding-left: 20px; }
+.cfix li { margin: 2px 0; }
+.cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+.cblock { border-top: 1px solid var(--edge3); padding-top: 6px; }
+.cbt { font-family: var(--serif); color: var(--gold); letter-spacing: 0.06em; margin-bottom: 3px; }
+.crow { display: flex; align-items: baseline; gap: 7px; margin: 3px 0; }
+.ck { color: var(--dim); min-width: 72px; }
+.cg { display: inline-flex; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 700; flex: none; line-height: 18px; }
+.cg.ok { background: rgba(125,220,138,0.18); color: #7ddc8a; }
+.cg.weak { background: rgba(232,193,90,0.18); color: #e8c15a; }
+.cg.bad { background: rgba(232,132,106,0.2); color: #e8846a; }
+.cg.info { background: rgba(255,255,255,0.06); color: var(--dim); font-style: italic; }
+.warnc { color: #e8c15a; } .bad { color: #e8846a; }
+/* flasks */
+.frow { margin: 3px 0; }
+.fk { display: inline-block; min-width: 82px; color: var(--dim); }
+.fsub { margin: 6px 0 2px; font-size: 11px; color: var(--dim); }
+/* recap */
+.rrow { margin: 6px 0; }
+.rrow .ck { display: inline-block; min-width: 50px; }
+/* unlock flash */
+.strip.flash { box-shadow: inset 0 0 0 2px var(--gold), 0 0 30px rgba(var(--gold-rgb), 0.35); }
+/* header: buttons grouped on the right */
+.hd > .who { margin-right: auto; }
+.hd .hdbtn, .hd .hdbtn.gear { margin-left: 0 !important; margin-right: 6px; }
+.hd .pcount { margin-left: 0; margin-right: 10px; }
+
+.presets { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--edge3); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.presets .dim { width: 100%; }
+.presets button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 5px; border: 1px solid var(--edge2); background: linear-gradient(180deg, var(--btn1), var(--btn2)); color: var(--gold-hi); cursor: pointer; }
+.presets button:hover { border-color: var(--gold); }

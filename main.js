@@ -108,8 +108,33 @@ function onZone(z) {
 let resistWarnPending = false;
 const stats = { sessionStart: null, deaths: {}, actTime: {}, curAct: null, lastTs: null };
 function resetStats() { stats.sessionStart = null; stats.deaths = {}; stats.actTime = {}; stats.curAct = null; stats.lastTs = null; }
+// ---------- session recap ----------
+const recap = { base: {}, now: {}, upgrades: 0 };
+function recapLevel(ev) {
+  const k = String(ev.name).toLowerCase();
+  if (!stats.sessionStart || (ev.ts && ev.ts < stats.sessionStart)) { recap.base[k] = ev.level; return; }
+  if (recap.base[k] == null) recap.base[k] = ev.level - 1;
+  recap.now[k] = ev.level;
+}
+function recapView() {
+  const vis = typeof visibleCount === 'function' ? visibleCount() : BUILDS.length;
+  const players = BUILDS.slice(0, vis).map((b, i) => {
+    const p = state.players[i]; const k = String(p.charName || '').toLowerCase();
+    const sv = statsView(i);
+    const from = recap.base[k] != null ? recap.base[k] : p.level;
+    return { label: b.label, cls: b.className, name: p.charName || b.className, from, to: recap.now[k] != null ? recap.now[k] : p.level, deaths: sv.deathsSession, worst: sv.worstZone };
+  });
+  return { at: new Date().toISOString(), start: stats.sessionStart, minutes: stats.sessionStart ? Math.round((Date.now() - stats.sessionStart) / 60000) : 0, players, acts: Object.assign({}, stats.actTime), upgrades: recap.upgrades };
+}
+app.on('before-quit', () => {
+  try {
+    const r = recapView();
+    if (r.minutes > 5 || r.players.some((x) => x.to > x.from)) { state.lastRecap = Object.assign(r, { seen: false }); fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); }
+  } catch (_) {}
+});
+
 function statsZone(z, ts) {
-  if (stats.lastTs && stats.curAct) {
+  if (stats.lastTs && stats.curAct && stats.sessionStart && ts >= stats.sessionStart) {
     const dt = ts - stats.lastTs;
     if (dt > 0 && dt < 30 * 60 * 1000) stats.actTime[stats.curAct] = (stats.actTime[stats.curAct] || 0) + dt;
   }
@@ -291,7 +316,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || []
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0
   };
 }
 
@@ -299,15 +324,41 @@ function playerView(i) {
 const THEMES = ['gold', 'vaal', 'azure', 'verdant', 'midnight'];
 function uiState() {
   const u = state.ui || {};
-  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)) };
+  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false };
 }
+// ---------- build check: worn gear against this stage's targets ----------
+const FLASKS = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'flasks.json'), 'utf8'));
+function gearCheck(i) {
+  const b = BUILDS[i], p = state.players[i];
+  const ph = b.phases[engine.phaseFor(b, p.level)];
+  const out = [];
+  for (const slot of Object.keys(ph.gear || {})) {
+    const val = (p.equipped || {})[slot];
+    const worn = (Array.isArray(val) ? val : [val]).filter(Boolean);
+    if (!worn.length) { out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: [], pct: null }); continue; }
+    let best = null;
+    for (const it of worn) {
+      const r = engine.evaluate(it, b, { level: p.level, equipped: {} });
+      const pct = r.pctTarget != null ? r.pctTarget : null;
+      const must = (r.matched || []).some((m) => m.must && !m.ok);
+      const wrong = (r.notes || []).some((n) => /Wrong base type/.test(n));
+      const lvGap = it.req && it.req.level ? p.level - it.req.level : 0;
+      const row = { name: it.name, pct, must, wrong, old: lvGap >= 15 };
+      if (!best || (pct || 0) > (best.pct || 0)) best = row;
+    }
+    out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: worn.map((x) => x.name), pct: best.pct, must: best.must, wrong: best.wrong, old: best.old });
+  }
+  return out;
+}
+
 function push(i) {
   try { const w = wc(i); if (w) w.setZoomFactor(uiState().scale); } catch (_) {}
   send(i, 'state', {
     pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus,
     interact: isDash() ? true : interact, mode: state.mode,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
-    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus), ui: uiState()
+    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus), ui: uiState(), gearCheck: gearCheck(i), flasks: FLASKS,
+    lastRecap: state.lastRecap && !state.lastRecap.seen ? state.lastRecap : null, recapNow: recapView()
   });
 }
 function pushAll() { BUILDS.forEach((_, i) => push(i)); }
@@ -505,6 +556,7 @@ function isOurs(ev) {
 }
 
 function bindAndLevel(ev) {
+  recapLevel(ev);
   if (isOurs(ev)) trackingLive = true;
   // Match by saved character name first, then by class/ascendancy name.
   let idx = state.players.findIndex((p, i) => i < BUILDS.length && p.charName && p.charName.toLowerCase() === ev.name.toLowerCase());
@@ -600,6 +652,7 @@ ipcMain.on('action', (e, a) => {
     case 'resetTicks': p.ticks = {}; break;
     case 'collapse': p.collapsed = !p.collapsed; break;
     case 'equip': {
+      recap.upgrades++;
       if (!lastItem || !lastEval) return;
       const r = lastEval.results[i];
       if (!r || !r.slot) return;
@@ -630,8 +683,11 @@ ipcMain.on('action', (e, a) => {
     case 'installUpdate': installUpdate(); return;
     case 'checkUpdate': checkForUpdate(true); return;
     case 'playerCount': setTimeout(() => setPlayerCount(+a.n), 0); return;
+    case 'recapSeen': if (state.lastRecap) state.lastRecap.seen = true; break;
+    case 'flaskAck': p.flaskAck = Math.max(p.flaskAck || 0, +a.level || 0); break;
     case 'ui': {
       state.ui = Object.assign({}, state.ui || {});
+      if (a.sound != null) state.ui.sound = !!a.sound;
       if (a.theme && THEMES.includes(a.theme)) state.ui.theme = a.theme;
       if (a.scale) state.ui.scale = Math.min(1.5, Math.max(0.8, +a.scale));
       saveState(); pushAll(); return;
@@ -643,7 +699,7 @@ ipcMain.on('action', (e, a) => {
       break;
     }
     case 'unpin': p.pins = (p.pins || []).filter((x) => !(x.k === a.k && String(x.id) === String(a.id))); break;
-    case 'changeBuild': changeBuild(i, a.urls); return;
+    case 'changeBuild': changeBuild(i, a.urls, a.preset); return;
     case 'filterAuto': state.filterAuto = state.filterAuto === false; break;
     case 'scanGems': scanGems(); return;
     case 'gemPick': {
@@ -731,6 +787,7 @@ function updateTray() {
   }
   items.push({ label: 'Build setup...', click: openSetup });
   items.push({ label: 'Show / hide (' + state.hotkeys.visible + ')', click: () => setVisible(!visible) });
+  items.push({ label: 'Session recap', click: () => send(0, 'toast', { kind: 'recap' }) });
   items.push({ label: 'Refresh builds from Mobalytics now', click: () => refreshGuides(true) });
   if (updateStatus.available) items.push({ type: 'separator' }, { label: 'Install update ' + updateStatus.available.version + ' and restart', click: installUpdate });
   else items.push({ label: 'Check for updates (v' + updateStatus.current + ')', click: () => checkForUpdate(true) });
@@ -793,7 +850,29 @@ async function fetchPage(url) {
   return page;
 }
 
+// ---------- presets: hand-tuned guides bundled with the app ----------
+const guideRefresh = require('./src/guideRefresh');
+const PRESETS = {
+  'cyclone-duelist': { file: './builds/p1-duelist', name: 'Cyclone / Charged Slash Duelist (Ronarray), tuned' },
+  'la-deadeye': { file: './builds/p2-ranger', name: 'Lightning Arrow Deadeye (Fubgun), tuned, with optional Tame Beast' }
+};
+const presetCachePath = () => path.join(app.getPath('userData'), 'preset-guides.json');
+function presetGuides() { try { return JSON.parse(fs.readFileSync(presetCachePath(), 'utf8')); } catch (_) { return null; } }
+function presetBuild(i, key) {
+  const pr = PRESETS[key];
+  if (!pr) return null;
+  const b = JSON.parse(JSON.stringify(require(pr.file))); // a fresh copy, so both players can use the same preset
+  const cache = presetGuides();
+  if (cache && cache.guides) guideRefresh.applyGuides([b], cache.guides);
+  b.label = 'P' + (i + 1);
+  b.accent = ACCENTS[i];
+  b.preset = key;
+  b.classBase = (TREE_INDEX.classBase || {})[b.className] || [0, 0, 0];
+  return engine.enrichBuild(b, BUILD_DATA);
+}
+
 function buildFor(i, setupPlayer) {
+  if (setupPlayer && setupPlayer.preset) return presetBuild(i, setupPlayer.preset);
   const pages = (setupPlayer.urls || []).map((u) => PAGES[u] && PAGES[u].page).filter(Boolean);
   if (!pages.length) return null;
   const b = importer.buildFromPages(pages, { id: 'p' + (i + 1), label: 'P' + (i + 1), accent: ACCENTS[i], gemData: BUILD_DATA.gems, levelOverrides: setupPlayer.levels || {} });
@@ -856,7 +935,17 @@ async function refreshGuides(force) {
   if (guideStatus.busy || !BUILDS.length) return;
   const urls = [...new Set(state.setup.players.flatMap((p) => p.urls || []))];
   const stale = urls.filter((u) => force || !PAGES[u] || Date.now() - Date.parse(PAGES[u].fetchedAt) > 20 * 3600 * 1000);
-  if (!stale.length) return;
+  // Presets refresh their Mobalytics data too, once a day.
+  const usesPreset = state.setup.players.slice(0, state.setup.count === 1 ? 1 : 2).some((p) => p.preset);
+  const pc = presetGuides();
+  const presetStale = usesPreset && (force || !pc || Date.now() - Date.parse(pc.fetchedAt) > 20 * 3600 * 1000);
+  if (!stale.length && !presetStale) return;
+  if (presetStale) {
+    try {
+      const { guides } = await guideRefresh.fetchGuides((u, o) => net.fetch(u, o));
+      if (guides && Object.keys(guides).length) fs.writeFileSync(presetCachePath(), JSON.stringify({ fetchedAt: new Date().toISOString(), guides }));
+    } catch (_) {}
+  }
   guideStatus.busy = true; pushAll();
   const errors = [];
   for (const u of stale) { try { await fetchPage(u); } catch (e) { errors.push(e.message); } }
@@ -882,8 +971,17 @@ function resetPlayer(i) {
   gemPick = null;
 }
 let changing = false;
-async function changeBuild(i, urls) {
+async function changeBuild(i, urls, preset) {
   if (changing) return;
+  if (preset && PRESETS[preset]) {
+    state.setup.players[i] = { urls: [], levels: {}, preset };
+    resetPlayer(i);
+    saveState(); rebuildBuilds(); updateTray(); pushAll();
+    if (state.filterAuto !== false) writeFilter(false);
+    send(i, 'toast', { text: 'Loaded preset: ' + PRESETS[preset].name });
+    refreshGuides(false);
+    return;
+  }
   urls = [...new Set((urls || []).map((u) => String(u).trim()).filter((u) => /^https:\/\/(www\.)?mobalytics\.gg\/poe-2\/builds\//i.test(u)))].slice(0, 4);
   if (!urls.length) { send(i, 'toast', { text: 'Paste a mobalytics.gg/poe-2/builds/ link' }); return; }
   changing = true;
@@ -948,7 +1046,11 @@ ipcMain.handle('setup:preview', async (_e, { urls, levels, index }) => {
 });
 
 ipcMain.handle('setup:save', (_e, { setup, charNames, mode }) => {
-  state.setup = { count: setup.count === 1 ? 1 : 2, players: (setup.players || []).slice(0, 2).map((p) => ({ urls: (p.urls || []).map((u) => String(u).trim()).filter(Boolean), levels: p.levels || {} })) };
+  state.setup = { count: setup.count === 1 ? 1 : 2, players: (setup.players || []).slice(0, 2).map((p, k) => {
+    const urls = (p.urls || []).map((u) => String(u).trim()).filter(Boolean);
+    const prev = (state.setup.players || [])[k] || {};
+    return urls.length ? { urls, levels: p.levels || {} } : { urls, levels: p.levels || {}, preset: prev.preset }; // keep a preset when no link was pasted
+  }) };
   while (state.setup.players.length < 2) state.setup.players.push({ urls: [], levels: {} });
   (charNames || []).forEach((n, i) => { if (state.players[i]) state.players[i].charName = String(n || '').trim(); });
   if (mode === 'strips' || mode === 'dashboard') state.mode = mode;
@@ -1000,6 +1102,7 @@ function devSnapshot(outDir) {
   }, 1500);
   setTimeout(async () => {
     const tag = process.env.SNAP_TAG || '';
+    if (process.env.SNAP_JS) { for (const v of views) { try { await v.webContents.executeJavaScript(process.env.SNAP_JS); } catch (_) {} } await new Promise((r) => setTimeout(r, 400)); }
     if (isDash() && dashWin) {
       const a = await views[0].webContents.capturePage();
       const b = views[1] ? await views[1].webContents.capturePage() : a;

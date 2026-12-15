@@ -19,6 +19,11 @@ To update, download the newest release and unzip it over the old folder. Your se
 - **Rate an item**: hover it in game, press **Ctrl+C**, then **Ctrl+Shift+C** (or click **Read copied item**).
 - **Equipped gems**: open the skills window and press **Ctrl+Shift+G**. The overlay reads the screen once with Windows' built-in text recognition. With two players, the left half is P1 and the right half is P2. For a support gem, hover it and press again.
 - **Loot filter**: saved as `PoE2 Build Overlay.filter` in `Documents\My Games\Path of Exile 2`. Pick it in **Options > Game > Item Filter**. Rare gear is colored by player, purple means useful to both, and white and blue weapons and armour are hidden. It updates when your builds change. Press reload in the game's filter options to pick up a change.
+- **Build check**: grades your gear, resistances, attributes, gems, passives and ascendancy against the guide, and lists what to fix first.
+- **Change build**: paste a new Mobalytics link for one player, or pick a ready-made preset (Cyclone Duelist, Lightning Arrow Deadeye with an optional Tame Beast).
+- **Settings** (gear icon): five color themes, text size, unlock sound, session recap, loot filter.
+- **Pin a goal**: pin a notable passive or a gem so it stays at the top until you have it.
+- **Flasks and charms**: the best flask bases for your level and which charms to use.
 - **Levels, passives, zones and deaths** come from the game's log file. Steam installs are found automatically.
 - **Tray icon**: Build setup, dashboard or slim strips, refresh builds, quit. **Ctrl+Home** shows or hides the overlay.
 
