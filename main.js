@@ -54,7 +54,21 @@ function loadState() {
   } catch (_) { /* first run */ }
 }
 let saveTimer = null;
+// Passives, ascendancy and auto-ticked quests are saved too, with how far the log has been read,
+// so progress survives restarts even when the log grows past what a fresh read would cover.
+function syncProgress() {
+  try {
+    state.players.forEach((p, i) => {
+      if (!tracker.taken || !tracker.taken[i]) return;
+      p.savedPassives = [...tracker.taken[i]];
+      p.savedAsc = [...tracker.asc[i]];
+    });
+    state.questAutoSaved = [...questAuto];
+    if (watcher.file) state.logResume = { file: watcher.file, offset: watcher.offset, head: watcher.head };
+  } catch (_) {}
+}
 function saveState() {
+  syncProgress();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try { fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); } catch (_) {}
@@ -129,6 +143,8 @@ function recapView() {
   return { at: new Date().toISOString(), start: stats.sessionStart, minutes: stats.sessionStart ? Math.round((Date.now() - stats.sessionStart) / 60000) : 0, players, acts: Object.assign({}, stats.actTime), upgrades: recap.upgrades };
 }
 app.on('before-quit', () => {
+  syncProgress();
+  try { fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); } catch (_) {}
   try {
     const r = recapView();
     if (r.minutes > 5 || r.players.some((x) => x.to > x.from)) { state.lastRecap = Object.assign(r, { seen: false }); fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); }
@@ -675,8 +691,14 @@ function startLog() {
   watcher.on('status', (s) => { logStatus = s; pushAll(); });
   watcher.on('level', bindAndLevel);
   tracker.reset();
-  trackingLive = false;
   questAuto.clear();
+  // bring back saved progress first; the log then only adds what happened since
+  state.players.forEach((p, i) => {
+    if (tracker.taken[i] && Array.isArray(p.savedPassives)) for (const n of p.savedPassives) tracker.taken[i].add(n);
+    if (tracker.asc[i] && Array.isArray(p.savedAsc)) for (const n of p.savedAsc) tracker.asc[i].add(n);
+  });
+  for (const q of state.questAutoSaved || []) questAuto.add(q);
+  trackingLive = state.players.some((p) => p.charName);
   lastField = null; lastTown = null;
   resetStats();
   watcher.on('session', (ev) => { stats.sessionStart = ev.ts; stats.lastTs = null; if (!ev.backfill) pushAll(); });
@@ -689,7 +711,7 @@ function startLog() {
   watcher.on('passive', (ev) => {
     if (!trackingLive) return;
     const i = tracker.apply(ev.kind, ev.id, ev.name);
-    if (i >= 0 && !ev.backfill) push(i);
+    if (i >= 0 && !ev.backfill) { push(i); saveState(); }
   });
   watcher.on('zone', (z) => {
     if (!onZone(z.zone)) return;
@@ -699,9 +721,11 @@ function startLog() {
       resistWarnPending = false;
       BUILDS.forEach((_, i) => send(i, 'toast', { text: stats.curAct + ': resist penalty now about ' + RES_PENALTY[stats.curAct] + '%. Check Resistances.' }));
     }
-    if (!z.backfill) pushAll();
+    if (!z.backfill) { pushAll(); saveState(); }
   });
-  watcher.start(state.logPath);
+  watcher.on('backfilled', () => saveState());
+  // First run with saved progress: read the whole log once to recover everything; after that, resume where we left off.
+  watcher.start(state.logPath, state.logResume || { full: true });
   pushAll();
 }
 

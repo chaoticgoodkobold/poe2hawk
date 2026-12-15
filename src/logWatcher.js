@@ -39,17 +39,22 @@ class LogWatcher extends EventEmitter {
     this.timer = null;
   }
 
-  start(preferredPath) {
+  // resume: { offset, head } from the last run. If it is the same log file, everything written since then is
+  // read too (however much that is), so nothing in between is missed; otherwise only the last 4 MB.
+  start(preferredPath, resume) {
     this.stop();
     this.file = findLog(preferredPath);
     if (!this.file) { this.emit('status', { ok: false, path: preferredPath || null }); return; }
     this.emit('status', { ok: true, path: this.file });
     try {
       const size = fs.statSync(this.file).size;
-      // Backfill: scan the last 4 MB so current levels show up right away.
-      const from = Math.max(0, size - 4 * 1024 * 1024);
+      this.head = readHead(this.file);
+      let from = Math.max(0, size - 4 * 1024 * 1024);
+      if (resume && resume.full) from = 0;
+      else if (resume && resume.head && resume.head === this.head && resume.offset <= size) from = Math.min(from, resume.offset);
       this.readRange(from, size, true);
       this.offset = size;
+      this.emit('backfilled', { from, size });
     } catch (e) { this.emit('status', { ok: false, path: this.file, error: e.message }); return; }
     this.timer = setInterval(() => this.poll(), 1000);
   }
@@ -59,20 +64,28 @@ class LogWatcher extends EventEmitter {
   poll() {
     try {
       const size = fs.statSync(this.file).size;
-      if (size < this.offset) this.offset = 0; // log was rotated
+      if (size < this.offset) { this.offset = 0; this.head = readHead(this.file); } // log was rotated
       if (size > this.offset) { this.readRange(this.offset, size, false); this.offset = size; }
     } catch (_) { /* file busy or missing, try next tick */ }
   }
 
+  // Reads in 8 MB pieces so even a very large log never needs one huge buffer.
   readRange(from, to, backfill) {
-    const len = to - from;
-    if (len <= 0) return;
+    if (to - from <= 0) return;
     const fd = fs.openSync(this.file, 'r');
     try {
-      const buf = Buffer.alloc(len);
-      fs.readSync(fd, buf, 0, len, from);
-      const lines = buf.toString('utf8').split(/\r?\n/);
-      for (const line of lines) this.handle(line, backfill);
+      const CH = 8 * 1024 * 1024;
+      let pos = from, carry = '';
+      while (pos < to) {
+        const len = Math.min(CH, to - pos);
+        const buf = Buffer.alloc(len);
+        fs.readSync(fd, buf, 0, len, pos);
+        pos += len;
+        const lines = (carry + buf.toString('utf8')).split(/\r?\n/);
+        carry = pos < to ? lines.pop() : '';
+        for (const line of lines) this.handle(line, backfill);
+      }
+      if (carry) this.handle(carry, backfill);
     } finally { fs.closeSync(fd); }
   }
 
@@ -89,6 +102,16 @@ class LogWatcher extends EventEmitter {
     m = line.match(ZONE_RE);
     if (m) this.emit('zone', { zone: m[1] || m[2], ts, backfill });
   }
+}
+
+function readHead(file) {
+  try {
+    const fd = fs.openSync(file, 'r');
+    const b = Buffer.alloc(160);
+    const n = fs.readSync(fd, b, 0, 160, 0);
+    fs.closeSync(fd);
+    return b.slice(0, n).toString('utf8');
+  } catch (_) { return ''; }
 }
 
 module.exports = { LogWatcher, findLog, LEVEL_RE, ZONE_RE, PASSIVE_RE, DEATH_RE };
