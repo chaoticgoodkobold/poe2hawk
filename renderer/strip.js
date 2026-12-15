@@ -56,6 +56,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'readClip') act({ type: 'readClip' });
   else if (a === 'filter') act({ type: 'filter' });
   else if (a === 'installUpdate') act({ type: 'installUpdate' });
+  else if (a === 'pcount') act({ type: 'playerCount', n: +b.dataset.n });
   else if (a === 'filterAuto') act({ type: 'filterAuto' });
   else if (a === 'more') { LESS = !LESS; localStorageSafe('less:' + pid, LESS ? '1' : '0'); applyLess(); }
   else if (a === 'scanGems') act({ type: 'scanGems' });
@@ -152,6 +153,7 @@ function render() {
   renderGemShop(b, idx, lv, gemRows);
   renderStats();
   renderUpdate();
+  document.querySelectorAll('.pcount button').forEach((x) => x.classList.toggle('on', +x.dataset.n === (S.playerCount || 1)));
   renderRes(b, idx);
   renderVendor(b);
   renderTree(b, idx);

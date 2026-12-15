@@ -300,7 +300,7 @@ function push(i) {
     pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus,
     interact: isDash() ? true : interact, mode: state.mode,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
-    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus)
+    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus)
   });
 }
 function pushAll() { BUILDS.forEach((_, i) => push(i)); }
@@ -621,6 +621,7 @@ ipcMain.on('action', (e, a) => {
     case 'readClip': readClipboardOnce(true); return;
     case 'filter': writeFilter(true); return;
     case 'installUpdate': installUpdate(); return;
+    case 'playerCount': setTimeout(() => setPlayerCount(+a.n), 0); return;
     case 'filterAuto': state.filterAuto = state.filterAuto === false; break;
     case 'scanGems': scanGems(); return;
     case 'gemPick': {
@@ -682,7 +683,11 @@ async function installUpdate() {
 function updateTray() {
   if (!tray) return;
   const dash = isDash();
+  const two = BUILDS.length === 2;
   const items = [
+    { label: '1 build (solo)', type: 'radio', checked: !two, click: () => setPlayerCount(1) },
+    { label: '2 builds (couch co-op)', type: 'radio', checked: two, click: () => setPlayerCount(2) },
+    { type: 'separator' },
     { label: 'Layout: dashboard (second monitor)', type: 'radio', checked: dash, click: () => setMode('dashboard') },
     { label: 'Layout: strips over the game', type: 'radio', checked: !dash, click: () => setMode('strips') },
     { type: 'separator' }
@@ -834,6 +839,23 @@ async function refreshGuides(force) {
 
 // ---------- setup window ----------
 let setupWin = null;
+// Switch between one build (solo) and two builds (couch co-op split screen).
+// P2's links and progress stay saved, so switching back to 2 restores them.
+function setPlayerCount(n) {
+  n = n === 1 ? 1 : 2;
+  if (n === BUILDS.length && state.setup.count === n) return;
+  state.setup.count = n;
+  saveState();
+  if (n === 2 && !(((state.setup.players[1] || {}).urls) || []).length) { openSetup(); return; } // P2 needs a build link first
+  switching = true;
+  teardown();
+  rebuildBuilds();
+  switching = false;
+  buildLayout();
+  startLog();
+  updateTray();
+}
+
 function openSetup() {
   if (setupWin && !setupWin.isDestroyed()) { setupWin.show(); setupWin.focus(); return; }
   setupWin = new BrowserWindow({
@@ -913,7 +935,7 @@ function devSnapshot(outDir) {
     const tag = process.env.SNAP_TAG || '';
     if (isDash() && dashWin) {
       const a = await views[0].webContents.capturePage();
-      const b = await views[1].webContents.capturePage();
+      const b = views[1] ? await views[1].webContents.capturePage() : a;
       fs.writeFileSync(path.join(outDir, 'dash-p1' + tag + '.png'), a.toPNG());
       fs.writeFileSync(path.join(outDir, 'dash-p2' + tag + '.png'), b.toPNG());
     } else {

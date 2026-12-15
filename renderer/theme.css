@@ -107,3 +107,11 @@ button.mini:hover, footer button:hover { border-color: var(--gold); color: #fff3
 .card.enter { animation: enterUp 0.3s ease both, glowIn 1.2s ease both; }
 .toast { transition: opacity 0.3s, transform 0.3s; }
 @media (prefers-reduced-motion: reduce) { .nowrow.enter, .card.enter { animation: none; } .pbar .fill { transition: none; } }
+
+/* 1 build / 2 builds switch in the header */
+.pcount { display: flex; margin-left: auto; margin-right: 10px; border: 1px solid #5a4a2e; border-radius: 5px; overflow: hidden; -webkit-app-region: no-drag; }
+.pcount button { font: inherit; font-size: 11px; font-family: var(--serif); padding: 2px 9px; border: 0; background: linear-gradient(180deg, #221c15, #120f0c); color: var(--dim); cursor: pointer; }
+.pcount button + button { border-left: 1px solid #5a4a2e; }
+.pcount button.on { background: linear-gradient(180deg, #4a3b24, #2c2216); color: var(--gold-hi); }
+.pcount button:hover:not(.on) { color: var(--text); }
+body.dash .pcount button { font-size: 12.5px; padding: 3px 12px; }
