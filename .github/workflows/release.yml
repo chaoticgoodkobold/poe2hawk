@@ -1,0 +1,57 @@
+# Builds the Windows app and publishes a GitHub Release whenever a version tag (v1.2.3) is pushed.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_VERSION: 33.4.11
+      APP: PoE2 Build Overlay
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches package.json
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "$PKG" ]; then echo "Tag $TAG does not match package.json $PKG"; exit 1; fi
+
+      - name: Download Electron for Windows
+        run: |
+          curl -sSfL -o electron.zip "https://github.com/electron/electron/releases/download/v${ELECTRON_VERSION}/electron-v${ELECTRON_VERSION}-win32-x64.zip"
+          mkdir -p "dist/$APP"
+          unzip -q electron.zip -d "dist/$APP"
+          mv "dist/$APP/electron.exe" "dist/$APP/$APP.exe"
+          rm -f "dist/$APP/resources/default_app.asar"
+
+      - name: Add the app
+        run: |
+          mkdir -p "dist/$APP/resources/app"
+          git archive HEAD | tar -x -C "dist/$APP/resources/app"
+          rm -rf "dist/$APP/resources/app/.github" "dist/$APP/resources/app/.gitignore"
+
+      - name: Package
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          mkdir out
+          (cd "dist/$APP/resources/app" && zip -qr -9 "$GITHUB_WORKSPACE/out/app-update.zip" .)
+          (cd out && sha256sum app-update.zip | cut -d' ' -f1 > app-update.zip.sha256)
+          (cd dist && zip -qr -9 "$GITHUB_WORKSPACE/out/PoE2-Build-Overlay-$VER.zip" "$APP")
+          ls -la out
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          NOTES="$(git log -1 --pretty=%B)
+
+          Download PoE2-Build-Overlay-$VER.zip, unzip it, and run PoE2 Build Overlay.exe. Already have it? The app offers Install and restart on its own."
+          gh release create "$GITHUB_REF_NAME" out/* --title "PoE2 Build Overlay $VER" --notes "$NOTES"
