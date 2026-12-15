@@ -222,3 +222,12 @@ body[data-theme="midnight"] { --gold: #ae96e6; --gold-hi: #ddd2f8; --gold-rgb: 1
 .tbtns .tn { margin-right: auto; }
 .tbtns button { font: inherit; font-family: var(--serif); padding: 4px 12px; border-radius: 5px; border: 1px solid var(--edge2); background: var(--btn2); color: var(--gold-hi); cursor: pointer; }
 .tbtns button:last-child { border-color: var(--gold); background: linear-gradient(180deg, var(--on1), var(--on2)); }
+
+/* gear capture */
+.capbar { margin-top: 8px; padding: 7px 10px; border: 1px solid var(--gold); border-radius: 6px; background: linear-gradient(90deg, rgba(var(--gold-rgb),0.16), rgba(var(--gold-rgb),0.05)); font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; animation: capPulse 2.4s ease-in-out infinite; }
+.capbar .capn { margin-left: auto; font-family: var(--serif); color: var(--gold-hi); }
+body.dash .capbar { grid-column: 1 / -1; }
+@keyframes capPulse { 50% { box-shadow: 0 0 14px rgba(var(--gold-rgb), 0.35); } }
+.capline { margin-bottom: 6px; }
+.cbt .capbtn { margin-left: 8px; font-size: 11px; }
+.capbar { position: fixed; left: 14px; right: 14px; top: 56px; z-index: 55; background: linear-gradient(90deg, var(--on2), var(--btn2)); box-shadow: 0 8px 24px rgba(0,0,0,0.5); }

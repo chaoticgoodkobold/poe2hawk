@@ -58,6 +58,8 @@ document.addEventListener('click', (e) => {
   else if (a === 'installUpdate') act({ type: 'installUpdate' });
   else if (a === 'pcount') act({ type: 'playerCount', n: +b.dataset.n });
   else if (a === 'updBtn') act({ type: (S.update && S.update.available) ? 'installUpdate' : 'checkUpdate' });
+  else if (a === 'captureStart') act({ type: 'captureStart' });
+  else if (a === 'captureStop') act({ type: 'captureStop' });
   else if (a === 'trade') act({ type: 'trade', slot: b.dataset.slot, resShort: resShortNow() });
   else if (a === 'leagueSave') { act({ type: 'ui', league: $('leagueIn').value }); toast('Trade league saved'); }
   else if (a === 'egTick') act({ type: 'egTick', key: b.dataset.key });
@@ -187,6 +189,7 @@ function render() {
   if (!$('checkBox').classList.contains('hidden')) renderCheck();
   if (!$('settingsBox').classList.contains('hidden')) renderSettings();
   renderUpdate();
+  renderCapture();
   document.querySelectorAll('.pcount button').forEach((x) => x.classList.toggle('on', +x.dataset.n === (S.playerCount || 1)));
   renderRes(b, idx);
   renderVendor(b);
@@ -214,6 +217,7 @@ function render() {
         '<span class="x edit-only" data-act="unequip" data-slot="' + slot + '" title="Clear">x</span></span>' : '') + '</div>';
   }).join('') || '<span class="dim">No gear targets for this phase.</span>';
 
+  $('gear').insertAdjacentHTML('afterbegin', '<div class="capline">' + CAPTURE_BTN + ' <span class="dim">or Ctrl+C an item and click "I\'m wearing this"</span></div>');
   $('tips').innerHTML = (b.tips || []).length ? '<ul class="tips">' + b.tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '';
   document.querySelector('section[data-sec="tips"]').classList.toggle('hidden', !(b.tips || []).length);
   $('cls').title = b.title + (b.urls ? '\n' + b.urls.join('\n') : '');
@@ -697,7 +701,9 @@ function renderNow() {
   add(50, 'Quest', NOW.quest, '', 'quests');
   add(20, 'Next stage', NOW.stage, 'soft', 'next');
   add(65, 'Flask', NOW.flask, '', 'flasks');
-  const up = upgradePlan()[0];
+  const savedAny = (S.gearCheck || []).some((g) => g.worn.length);
+  if (!savedAny && !(S.player.capture && S.player.capture.mine)) add(84, 'Upgrade', 'Save what you are wearing so upgrade advice is accurate ' + CAPTURE_BTN, '', 'gear');
+  const up = savedAny ? upgradePlan()[0] : null;
   if (up && up.score >= 15) add(85, 'Upgrade', '<b>' + esc(up.label) + '</b>: ' + esc(up.why) + (up.want.length ? ' <span class="dim">· look for ' + esc(up.want.join(', ')) + '</span>' : '') +
     ' <button class="mini" data-act="trade" data-slot="' + esc(up.slot) + '">Find</button>', '', 'gear');
   items.push(...pinRows());
@@ -817,6 +823,17 @@ function renderFlasks(b, lv) {
     : null;
 }
 
+// ---------- gear capture banner ----------
+function renderCapture() {
+  const c = S.player.capture;
+  const bar = $('captureBar');
+  if (!c || !c.mine) { bar.classList.add('hidden'); return; }
+  bar.classList.remove('hidden');
+  bar.innerHTML = '<b>Saving ' + esc(c.who) + '\'s gear</b> · in game, hover each item you are wearing, press <b>Ctrl+C</b> then <b>Ctrl+Shift+C</b>' +
+    '<span class="capn">' + c.saved + ' of ' + c.need + '</span><button class="mini" data-act="captureStop">Stop</button>';
+}
+const CAPTURE_BTN = '<button class="mini capbtn" data-act="captureStart" title="Save what you are wearing by copying each equipped item in game">Capture gear</button>';
+
 // ---------- which slot to upgrade next ----------
 // Ranks slots by how much an upgrade there would help: a weak or old item, the resistances you are short on
 // (armour and jewelry can carry them; better if the current item has none), and missing attributes.
@@ -887,8 +904,8 @@ function renderCheck() {
     const weak = !g.worn.length || g.wrong || g.must || g.old || (g.pct != null && g.pct < 70);
     return '<div class="crow">' + st + '<span class="ck">' + esc(g.label) + '</span><span>' + txt + '</span>' + (weak ? '<button class="mini tradebtn" data-act="trade" data-slot="' + esc(g.slot) + '" title="Open the official trade site with this slot\'s guide mods and the resists you need">Find upgrade</button>' : '') + '</div>';
   });
-  if (G.some((g) => !g.worn.length)) fixes.push([30, 'Save your worn gear: Ctrl+C each item, then "I\'m wearing this"']);
-  blocks.push(['Gear', gRows.join('') || '<span class="dim">No gear targets for this stage.</span>']);
+  if (G.some((g) => !g.worn.length)) fixes.push([30, 'Save your worn gear with Capture gear (in the Gear section of this page)']);
+  blocks.push(['Gear ' + CAPTURE_BTN, gRows.join('') || '<span class="dim">No gear targets for this stage.</span>']);
   // resists
   const rv = NOW.resVals || {};
   const rRows = ['fire', 'cold', 'lightning'].map((k) => {

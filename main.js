@@ -318,7 +318,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i)
   };
 }
 
@@ -544,6 +544,51 @@ function startKeyHook() {
   }
 }
 function readClipboardOnce(manual) { try { readClipboardInner(manual === true); } catch (e) { console.error('clipboard read failed', e); } }
+// ---------- gear capture mode ----------
+// While on, every item you copy is saved as worn for one player. Ends when the slots are full or after 2 idle minutes.
+let capture = null; // { i, last, slots: Set }
+function captureNeeded(i) {
+  const b = BUILDS[i];
+  const need = ['weapon', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring', 'ring2'];
+  if ((b.weaponClasses || {})['Quivers']) need.push('quiver');
+  return need;
+}
+function captureView(i) {
+  if (!capture) return null;
+  return { mine: capture.i === i, who: BUILDS[capture.i] ? BUILDS[capture.i].label : '', saved: capture.slots.size, need: captureNeeded(capture.i).length };
+}
+function captureStop(msg) {
+  if (!capture) return;
+  const i = capture.i;
+  capture = null;
+  saveState(); pushAll();
+  if (msg) send(i, 'toast', { text: msg });
+}
+function captureItem(item) {
+  const i = capture.i, p = state.players[i], b = BUILDS[i];
+  const slot = engine.slotFor(item, b);
+  if (!slot) { send(i, 'toast', { text: item.name + ': not a slot this build uses' }); return; }
+  capture.last = Date.now();
+  if (slot === 'ring') {
+    const cur = Array.isArray(p.equipped.ring) ? p.equipped.ring.filter(Boolean) : [];
+    const fresh = capture.slots.has('ring') ? cur.filter((r) => r.raw !== item.raw) : [];
+    if (!fresh.some((r) => r.raw === item.raw)) fresh.push(item);
+    p.equipped.ring = fresh.slice(-2);
+    capture.slots.add(p.equipped.ring.length > 1 ? 'ring2' : 'ring');
+    if (p.equipped.ring.length > 1) capture.slots.add('ring');
+  } else {
+    p.equipped[slot] = item;
+    capture.slots.add(slot === 'weapon3' ? 'weapon' : slot);
+  }
+  recap.upgrades++;
+  const need = captureNeeded(i);
+  const done = need.filter((s) => capture.slots.has(s)).length;
+  saveState();
+  if (done >= need.length) { captureStop('All gear saved for ' + b.label + '. Build check and upgrade advice now use it.'); return; }
+  send(i, 'toast', { text: 'Saved as worn: ' + (engine.SLOT_LABEL[slot] || slot) + ' (' + done + ' of ' + need.length + ')' });
+}
+setInterval(() => { if (capture && Date.now() - capture.last > 120000) captureStop('Gear capture stopped after 2 idle minutes'); }, 10000);
+
 function readClipboardInner(manual) {
   let text = '';
   try { text = clipboard.readText(); } catch (_) { return; }
@@ -554,6 +599,7 @@ function readClipboardInner(manual) {
   }
   lastClip = text;
   if (/Gem/i.test(item.itemClass) && !/^Uncut /i.test(item.name)) onGemCopied(item.name);
+  else if (capture) captureItem(item);
   lastItem = item;
   const results = BUILDS.map((b, i) => engine.evaluate(item, b, state.players[i]));
   lastEval = { at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, itemClass: item.itemClass, results };
@@ -694,6 +740,8 @@ ipcMain.on('action', (e, a) => {
     case 'installUpdate': installUpdate(); return;
     case 'checkUpdate': checkForUpdate(true); return;
     case 'playerCount': setTimeout(() => setPlayerCount(+a.n), 0); return;
+    case 'captureStart': capture = { i, last: Date.now(), slots: new Set() }; pushAll(); send(i, 'toast', { text: 'Gear capture on for ' + BUILDS[i].label + ': hover each equipped item, Ctrl+C, then Ctrl+Shift+C' }); return;
+    case 'captureStop': captureStop('Gear capture off'); return;
     case 'recapSeen': if (state.lastRecap) state.lastRecap.seen = true; break;
     case 'trade': {
       // Upgrade finder: open the official trade site with this slot's guide targets and the resists you need.
@@ -812,6 +860,8 @@ function updateTray() {
   items.push({ label: 'Build setup...', click: openSetup });
   items.push({ label: 'Show / hide (' + state.hotkeys.visible + ')', click: () => setVisible(!visible) });
   items.push({ label: 'Session recap', click: () => send(0, 'toast', { kind: 'recap' }) });
+  const nVis = typeof visibleCount === 'function' ? visibleCount() : BUILDS.length;
+  for (let k = 0; k < nVis; k++) items.push({ label: 'Capture gear for ' + BUILDS[k].label + ' (' + BUILDS[k].className + ')', click: () => { capture = { i: k, last: Date.now(), slots: new Set() }; pushAll(); } });
   items.push({ label: 'Refresh builds from Mobalytics now', click: () => refreshGuides(true) });
   if (updateStatus.available) items.push({ type: 'separator' }, { label: 'Install update ' + updateStatus.available.version + ' and restart', click: installUpdate });
   else items.push({ label: 'Check for updates (v' + updateStatus.current + ')', click: () => checkForUpdate(true) });

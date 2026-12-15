@@ -16,6 +16,7 @@ To update, download the newest release and unzip it over the old folder. Your se
 ## Using it
 
 - **The panel** opens on your second monitor. The top card lists your next steps, most urgent first. **Show skills, gems, quests, gear and more** opens everything else.
+- **Capture gear**: turn it on (Build check, the Gear section, or the tray menu), then hover each item you are wearing and press Ctrl+C, Ctrl+Shift+C. Each one is saved as worn, so upgrade advice uses your real gear.
 - **Rate an item**: hover it in game, press **Ctrl+C**, then **Ctrl+Shift+C** (or click **Read copied item**).
 - **Equipped gems**: open the skills window and press **Ctrl+Shift+G**. The overlay reads the screen once with Windows' built-in text recognition. With two players, the left half is P1 and the right half is P2. For a support gem, hover it and press again.
 - **Loot filter**: saved as `PoE2 Build Overlay.filter` in `Documents\My Games\Path of Exile 2`. Pick it in **Options > Game > Item Filter**. Rare gear is colored by player, purple means useful to both, and white and blue weapons and armour are hidden. It updates when your builds change. Press reload in the game's filter options to pick up a change.
