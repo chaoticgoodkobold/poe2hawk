@@ -1,0 +1,43 @@
+# PoE2 Build Overlay
+
+A build tracker for Path of Exile 2, solo or two-player couch co-op. Paste a Mobalytics build link and it shows what to do next at your current level: passives to take or refund, gems to cut, quest rewards, resistances and attributes, gear targets, and a rating for any item you copy. It also writes a loot filter that colors gear by which player it's for.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
+## Download and start (Windows)
+
+1. Open **Releases** on the right side of this page and download the latest `PoE2 Build Overlay.zip`.
+2. Unzip it anywhere, for example your Documents.
+3. Double-click `PoE2 Build Overlay.exe`. Windows may warn about an unknown publisher: click **More info**, then **Run anyway**. It's an unsigned hobby tool.
+4. In the Build setup window, pick 1 or 2 players, paste a Mobalytics PoE 2 build link for each (`mobalytics.gg/poe-2/builds/...`), press **Load build**, then **Save and start**.
+
+To update, download the newest release and unzip it over the old folder. Your settings are kept in `%APPDATA%\PoE2 Build Overlay`. To get an email when a new version is out, click **Watch > Custom > Releases** at the top of this page.
+
+## Using it
+
+- **The panel** opens on your second monitor. The top card lists your next steps, most urgent first. **Show skills, gems, quests, gear and more** opens everything else.
+- **Rate an item**: hover it in game, press **Ctrl+C**, then **Ctrl+Shift+C** (or click **Read copied item**).
+- **Equipped gems**: open the skills window and press **Ctrl+Shift+G**. The overlay reads the screen once with Windows' built-in text recognition. With two players, the left half is P1 and the right half is P2. For a support gem, hover it and press again.
+- **Loot filter**: saved as `PoE2 Build Overlay.filter` in `Documents\My Games\Path of Exile 2`. Pick it in **Options > Game > Item Filter**. Rare gear is colored by player, purple means useful to both, and white and blue weapons and armour are hidden. It updates when your builds change. Press reload in the game's filter options to pick up a change.
+- **Levels, passives, zones and deaths** come from the game's log file. Steam installs are found automatically.
+- **Tray icon**: Build setup, dashboard or slim strips, refresh builds, quit. **Ctrl+Home** shows or hides the overlay.
+
+## What it touches
+
+It follows Grinding Gear Games' rules for overlays:
+
+- It reads the clipboard only when you press a key (once per press), and the screen only when you press the gem-scan key (once per press, nothing saved).
+- It reads the game's log file for levels, zones and passives.
+- It never reads game memory, never injects into the game, and never sends keys or clicks to it.
+
+GGG doesn't certify third-party tools, so use it at your own judgment.
+
+## Credits
+
+- Loot filter base: [NeverSink's PoE2 filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2), MIT License, Copyright (c) 2026 NeverSink. See `data/NEVERSINK-LICENSE.txt`.
+- Passive tree and gem data: Path of Building Community (PoE2).
+- Builds come from the Mobalytics pages you paste in.
+
+## Running from source
+
+Install Node.js LTS, then run `install.bat` once and `start.bat` to launch.

@@ -1,0 +1,30 @@
+* { box-sizing: border-box; }
+body { margin: 0; padding: 22px 28px 90px; background: #121117; color: #e8e4dc; font: 13.5px/1.45 "Segoe UI", system-ui, sans-serif; }
+h1 { margin: 0 0 6px; font-size: 22px; }
+h2 { margin: 0 0 10px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.lead { color: #9a958c; margin: 0 0 16px; max-width: 760px; }
+.row { display: flex; gap: 18px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.lbl { width: 70px; color: #9a958c; }
+.player { border: 1px solid rgba(255,255,255,0.09); border-left: 4px solid var(--accent, #e3a54a); border-radius: 8px; padding: 14px 16px; margin: 16px 0; background: rgba(255,255,255,0.03); }
+.tag { font-weight: 700; color: #111; background: var(--accent, #e3a54a); border-radius: 4px; padding: 0 7px; font-size: 13px; }
+.blk { display: block; color: #9a958c; margin: 6px 0; }
+.blk textarea, .blk input { display: block; width: 100%; margin-top: 4px; font: 12.5px Consolas, monospace; color: #e8e4dc; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; padding: 7px 9px; }
+.blk.inline input { font-family: "Segoe UI", sans-serif; }
+button { font: inherit; color: #e8e4dc; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.15); border-radius: 5px; padding: 5px 14px; cursor: pointer; }
+button:hover { background: rgba(255,255,255,0.16); }
+button.primary { background: #e3a54a; color: #111; border-color: #e3a54a; font-weight: 700; padding: 8px 22px; }
+button:disabled { opacity: 0.5; cursor: default; }
+.preview { margin-top: 10px; }
+.preview .head { margin-bottom: 6px; }
+.preview .head b { color: var(--accent, #e3a54a); }
+.preview table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.preview th { text-align: left; color: #9a958c; font-weight: 500; padding: 3px 8px 3px 0; border-bottom: 1px solid rgba(255,255,255,0.09); }
+.preview td { padding: 3px 8px 3px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.preview input[type=number] { width: 64px; font: inherit; color: #e8e4dc; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; padding: 2px 5px; }
+.guess { color: #e8c15a; font-size: 11px; }
+.err { color: #e0565b; }
+.ok { color: #6fd38a; }
+.dim { color: #9a958c; }
+.foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 28px; background: #0d0c11; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
+.status { color: #9a958c; }
+.hidden { display: none; }

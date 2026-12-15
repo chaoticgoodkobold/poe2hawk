@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<title>PoE2 Duo Overlay</title>
+<link rel="stylesheet" href="strip.css">
+</head>
+<body>
+  <div id="strip" class="strip">
+    <div id="toast" class="toast"></div>
+    <header class="hd">
+      <div class="who">
+        <span id="tag" class="tag">P1</span>
+        <span id="cls" class="cls"></span>
+      </div>
+      <div class="lv">
+        <button class="edit-only mini" data-act="lvdown">-</button>
+        <span id="lv">Lv 1</span>
+        <button class="edit-only mini" data-act="lvup">+</button>
+        <button class="edit-only mini strip-only" data-act="collapse" title="Collapse">_</button>
+      </div>
+    </header>
+    <div class="sub">
+      <span id="char" class="char"></span>
+      <span id="zone" class="zone"></span>
+    </div>
+    <div id="stats" class="stats"></div>
+    <div id="now" class="now"></div>
+    <div id="moreBar" class="morebar"><button data-act="more" id="moreBtn"></button></div>
+
+    <div id="item" class="card hidden"></div>
+
+    <div id="body">
+     <div class="colA">
+      <div class="phase">
+        <button class="edit-only mini" data-act="prev">&lt;</button>
+        <span id="phaseName"></span>
+        <span id="preview" class="pill hidden">preview</span>
+        <button class="edit-only mini" data-act="next">&gt;</button>
+      </div>
+      <div id="phaseNote" class="note"></div>
+
+      <section data-sec="skills">
+        <h3>Skills <span class="dim">· Lv = unlocks at</span></h3>
+        <div class="sec-body"><div id="optRow" class="optrow"></div><div id="skills"></div></div>
+      </section>
+
+      <section data-sec="gems">
+        <h3>Gem shopping list <span id="gemCount" class="dim"></span></h3>
+        <div id="gemshop" class="sec-body"></div>
+      </section>
+
+      <section data-sec="quests">
+        <h3>Quest rewards <span id="questCount" class="dim"></span></h3>
+        <div id="quests" class="sec-body"></div>
+      </section>
+
+      <section data-sec="vendor">
+        <h3>Vendor search</h3>
+        <div id="vendor" class="sec-body"></div>
+      </section>
+
+      <section data-sec="next">
+        <h3>Coming next <span id="nextAt" class="dim"></span></h3>
+        <div id="next" class="sec-body"></div>
+      </section>
+
+     </div>
+     <div class="colB">
+      <section data-sec="tree" class="dash-only">
+        <h3>Passive tree <span id="treeCount" class="dim"></span></h3>
+        <div class="sec-body">
+          <div class="treewrap">
+            <canvas id="tree"></canvas>
+            <div id="treeTip" class="treetip hidden"></div>
+            <button id="treeFit" class="treefit" title="Fit to build">Fit</button>
+          </div>
+          <div class="legend"><span class="sw alloc"></span>taken <span class="sw ring"></span>guide wants it <span class="sw refund"></span>refund <span class="sw off"></span>off guide · scroll to zoom, drag to pan, hover for details</div>
+        </div>
+      </section>
+
+      <section data-sec="passives">
+        <h3>Passives <span id="passCount" class="dim"></span></h3>
+        <div id="passives" class="sec-body"></div>
+      </section>
+
+      <section data-sec="asc">
+        <h3>Ascendancy <span id="ascCount" class="dim"></span></h3>
+        <div id="asc" class="sec-body"></div>
+      </section>
+
+      <section data-sec="res">
+        <h3>Resistances</h3>
+        <div id="res" class="sec-body"></div>
+      </section>
+
+      <section data-sec="attrs">
+        <h3>Attribute targets</h3>
+        <div id="attrs" class="sec-body"></div>
+      </section>
+
+      <section data-sec="gear" class="pinned">
+        <h3>Gear targets</h3>
+        <div id="gear" class="sec-body"></div>
+      </section>
+
+      <section data-sec="tips" class="closed">
+        <h3>Build notes</h3>
+        <div id="tips" class="sec-body"></div>
+      </section>
+
+      <footer class="edit-only">
+        <label>Character <input id="charInput" type="text" spellcheck="false" placeholder="auto from log"></label>
+        <div id="logRow" class="logrow"></div>
+        <div id="guideRow" class="logrow"></div>
+        <div id="filterRow" class="logrow"></div>
+        <div class="btns">
+          <button data-act="resetTicks">Reset passive ticks</button>
+          <button id="modeBtn" data-act="mode"></button>
+          <button data-act="quit">Quit overlay</button>
+        </div>
+        <div id="keys" class="dim keys"></div>
+      </footer>
+     </div>
+    </div>
+  </div>
+  <script src="../data/tree.js"></script>
+  <script src="strip.js"></script>
+</body>
+</html>

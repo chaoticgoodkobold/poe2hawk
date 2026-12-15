@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<title>Build setup</title>
+<link rel="stylesheet" href="setup.css">
+</head>
+<body>
+  <h1>Build setup</h1>
+  <p class="lead">Paste a Mobalytics PoE 2 build link for each player. If a guide splits leveling and endgame into separate pages, paste both links, one per line. The overlay reads skills, passive tree, gear targets and stages from the pages and refreshes them once a day.</p>
+
+  <div class="row">
+    <span class="lbl">Players</span>
+    <label><input type="radio" name="count" value="1"> 1 (solo)</label>
+    <label><input type="radio" name="count" value="2"> 2 (couch co-op)</label>
+  </div>
+  <div class="row">
+    <span class="lbl">Layout</span>
+    <label><input type="radio" name="mode" value="dashboard"> Dashboard window (best on a second monitor)</label>
+    <label><input type="radio" name="mode" value="strips"> Slim strips over the game</label>
+  </div>
+
+  <div id="players"></div>
+
+  <div class="foot">
+    <span id="status" class="status"></span>
+    <button id="save" class="primary">Save and start</button>
+  </div>
+
+  <template id="ptpl">
+    <section class="player">
+      <h2><span class="tag"></span> <span class="ptitle">Player</span></h2>
+      <label class="blk">Build links (one per line)
+        <textarea class="urls" rows="2" spellcheck="false" placeholder="https://mobalytics.gg/poe-2/builds/..."></textarea>
+      </label>
+      <label class="blk inline">Character name <input class="char" type="text" spellcheck="false" placeholder="optional, picked up from the game log otherwise"></label>
+      <button class="load">Load build</button>
+      <div class="preview"></div>
+    </section>
+  </template>
+  <script src="setup.js"></script>
+</body>
+</html>

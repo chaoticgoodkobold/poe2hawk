@@ -1,0 +1,891 @@
+// PoE2 Build Overlay (shareable): tracks one or two builds imported from Mobalytics links.
+// Layouts: "dashboard" (one window, P1 and P2 side by side, meant for a second monitor)
+// or "strips" (two slim click-through strips over the game).
+// Safety model: reads the clipboard text the game produces on Ctrl+C and the game's Client.txt log.
+// It never reads game memory, never injects, never sends keys or mouse input.
+
+'use strict';
+
+const { execFile } = require('child_process');
+const os = require('os');
+const gemScan = require('./src/gemScan');
+const { app, BrowserWindow, WebContentsView, globalShortcut, clipboard, desktopCapturer, ipcMain, screen, Tray, Menu, nativeImage, net } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const engine = require('./src/engine');
+const { LogWatcher } = require('./src/logWatcher');
+const { PassiveTracker } = require('./src/passiveTracker');
+const importer = require('./src/importer');
+
+const DEFAULT_QUESTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'quests.json'), 'utf8'));
+let QUESTS = [];
+const TREE_INDEX = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'tree-index.json'), 'utf8'));
+const ACCENTS = ['#e3a54a', '#55c3e8'];
+const BUILD_DATA = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'build-data.json'), 'utf8'));
+const BUILDS = []; // filled from the player's setup (Mobalytics links)
+const STRIP_W = 290;
+const DASH_BG = '#121117';
+
+if (!app.requestSingleInstanceLock()) { app.quit(); }
+
+// ---------- persistent state ----------
+const statePath = () => path.join(app.getPath('userData'), 'state.json');
+const DEFAULT_STATE = {
+  mode: 'dashboard',
+  logPath: '',
+  hotkeys: { interact: 'Home', visible: 'Control+Home', collapse: 'Shift+Home' },
+  bounds: {},
+  questManual: {},
+  setup: { count: 2, players: [{ urls: [], levels: {} }, { urls: [], levels: {} }] },
+  players: [0, 1].map(() => ({ charName: '', level: 1, equipped: {}, ticks: {}, collapsed: false, variants: {} }))
+};
+let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+function loadState() {
+  try {
+    const s = JSON.parse(fs.readFileSync(statePath(), 'utf8'));
+    state = Object.assign({}, state, s);
+    state.hotkeys = Object.assign({}, DEFAULT_STATE.hotkeys, s.hotkeys || {});
+    state.bounds = s.bounds || {};
+    state.setup = Object.assign({}, DEFAULT_STATE.setup, s.setup || {});
+    state.players = [0, 1].map((i) => Object.assign({}, DEFAULT_STATE.players[i], (s.players || [])[i] || {}));
+    if (state.mode !== 'strips' && state.mode !== 'dashboard') state.mode = 'dashboard';
+  } catch (_) { /* first run */ }
+}
+let saveTimer = null;
+function saveState() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); } catch (_) {}
+  }, 300);
+}
+
+// ---------- runtime ----------
+const strips = [];   // strip-mode BrowserWindows, one per player
+const views = [];    // dashboard-mode WebContentsViews, one per player
+let dashWin = null;
+let switching = false;
+let interact = false;
+let visible = true;
+let zone = '';
+let logStatus = { ok: false, path: null };
+let lastItem = null;
+let lastEval = null;
+let tray = null;
+const watcher = new LogWatcher();
+const tracker = new PassiveTracker(BUILDS);
+let trackingLive = false;
+// Quest rewards: an area counts as done once you go on to a different (non-town) area.
+let questAreas = new Set();
+function rebuildQuests() {
+  const src = (BUILDS.find((b) => b.quests && b.quests.length) || {}).quests || DEFAULT_QUESTS;
+  QUESTS = src.map(([act, area, name, reward]) => ({ act, area, name, reward, key: area + '|' + name }));
+  questAreas = new Set(QUESTS.map((q) => q.area.toLowerCase()));
+}
+const questAuto = new Set();
+let lastField = null;
+const IGNORE_ZONE = /^(\(unknown\)|\(null\)|act \d+|interlude)$/i;
+const TOWN_ZONE = /encampment|outpost|refuge|hideout|\btown\b|\bcamp\b|sanctuary/i;
+let lastTown = null;
+function onZone(z) {
+  if (IGNORE_ZONE.test(z)) return false;
+  const lz = z.toLowerCase();
+  if (TOWN_ZONE.test(z) && !questAreas.has(lz)) {
+    // A town we haven't been to before means a new act: the last quest area is finished.
+    if (lastTown && lastTown !== lz && lastField && questAreas.has(lastField) && trackingLive) questAuto.add(lastField);
+    lastTown = lz;
+    return true;
+  }
+  if (lastField && lastField !== lz && questAreas.has(lastField) && trackingLive) questAuto.add(lastField);
+  lastField = lz;
+  return true;
+}
+// ---------- session stats (from the log) ----------
+let resistWarnPending = false;
+const stats = { sessionStart: null, deaths: {}, actTime: {}, curAct: null, lastTs: null };
+function resetStats() { stats.sessionStart = null; stats.deaths = {}; stats.actTime = {}; stats.curAct = null; stats.lastTs = null; }
+function statsZone(z, ts) {
+  if (stats.lastTs && stats.curAct) {
+    const dt = ts - stats.lastTs;
+    if (dt > 0 && dt < 30 * 60 * 1000) stats.actTime[stats.curAct] = (stats.actTime[stats.curAct] || 0) + dt;
+  }
+  stats.lastTs = ts;
+  const q = QUESTS.find((x) => x.area.toLowerCase() === String(z).toLowerCase());
+  if (q && q.act !== stats.curAct) {
+    const was = stats.curAct;
+    stats.curAct = q.act;
+    if (was && RES_PENALTY[q.act] != null && RES_PENALTY[q.act] !== RES_PENALTY[was]) resistWarnPending = true;
+  }
+}
+function statsView(i) {
+  const p = state.players[i];
+  const name = (p && p.charName || '').toLowerCase();
+  const list = stats.deaths[name] || [];
+  const sess = list.filter((d) => stats.sessionStart && d.ts >= stats.sessionStart);
+  const byZone = {};
+  for (const d of list) byZone[d.zone] = (byZone[d.zone] || 0) + 1;
+  const worst = Object.entries(byZone).sort((a, b) => b[1] - a[1])[0];
+  return { sessionStart: stats.sessionStart, deathsSession: sess.length, deathsTotal: list.length, worstZone: worst ? worst[0] : null, worstCount: worst ? worst[1] : 0, curAct: stats.curAct, actTime: stats.actTime };
+}
+
+// ---------- gem scan: one screenshot per key press, read with Windows' built-in OCR ----------
+// GGG's overlay rules allow reading the screen once per manual key press while the player knows what it is for.
+// Split screen is side by side: the left half is P1, the right half is P2.
+let scanning = false;
+let lastOcrError = '';
+function runOcr(file) {
+  return new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'scripts', 'ocr.ps1'), file],
+      { timeout: 20000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, out, errOut) => {
+        if (err) {
+          // Keep the full error next to the app so it can be read and fixed.
+          lastOcrError = String(errOut || err.message || err).trim();
+          try { fs.mkdirSync(path.join(__dirname, 'logs'), { recursive: true }); fs.writeFileSync(path.join(__dirname, 'logs', 'scan-error.txt'), new Date().toISOString() + '\n' + lastOcrError + '\n'); } catch (_) {}
+          resolve(null);
+        } else resolve(String(out || ''));
+      });
+  });
+}
+function gameDisplay() {
+  const all = screen.getAllDisplays();
+  const dash = dashWin && !dashWin.isDestroyed() ? screen.getDisplayMatching(dashWin.getBounds()) : null;
+  const prim = screen.getPrimaryDisplay();
+  if (!dash || dash.id !== prim.id) return prim;
+  return all.find((d) => d.id !== dash.id) || prim;
+}
+function scanCandidates(i) {
+  const b = BUILDS[i], p = state.players[i];
+  const owned = new Set(Object.keys(p.gemsOwned || {}).map((g) => g.toLowerCase()));
+  const names = new Set();
+  b.phases.forEach((ph) => ph.gems.forEach(([sk, sups]) => [sk].concat(sups).forEach((g) => names.add(g))));
+  for (const o of Object.values(b.optional || {})) for (const st of o.steps || []) if (st.gem) [st.gem[0]].concat(st.gem[1] || []).forEach((g) => names.add(g));
+  return [...names].filter((g) => !owned.has(g.toLowerCase()));
+}
+async function scanGems() {
+  if (scanning) return;
+  if (process.platform !== 'win32') { BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Gem scan needs Windows' })); return; }
+  scanning = true;
+  const tmp = [];
+  try {
+    BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Scanning for gems...' }));
+    const d = gameDisplay();
+    const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+    const src = sources.find((x) => String(x.display_id) === String(d.id)) || sources[0];
+    if (!src) throw new Error('no screen');
+    const img = src.thumbnail;
+    const { width, height } = img.getSize();
+    const n = BUILDS.length;
+    const found = [];
+    for (let i = 0; i < n; i++) {
+      const w = Math.floor(width / n);
+      let part = img.crop({ x: i * w, y: 0, width: i === n - 1 ? width - i * w : w, height });
+      // Small UI text reads better a bit larger; stay under the OCR engine's size limit.
+      const ps = part.getSize();
+      const k = Math.min(2, 4000 / Math.max(ps.width, ps.height));
+      if (k > 1.1) part = part.resize({ width: Math.round(ps.width * k), height: Math.round(ps.height * k), quality: 'best' });
+      const f = path.join(os.tmpdir(), 'poe2-overlay-scan-' + i + '-' + Date.now() + '.png');
+      fs.writeFileSync(f, part.toPNG()); tmp.push(f);
+      const text = await runOcr(f);
+      if (text == null) throw new Error('Windows OCR: ' + (lastOcrError.split(/\r?\n/).find((l) => l.trim()) || 'did not run').slice(0, 120));
+      const hits = gemScan.findGems(text, scanCandidates(i));
+      for (const g of hits) markGem(i, g);
+      found.push(hits);
+    }
+    saveState(); pushAll();
+    found.forEach((hits, i) => send(i, 'toast', { text: hits.length ? 'Found ' + hits.length + ': ' + hits.slice(0, 4).join(', ') + (hits.length > 4 ? '...' : '') : 'No new gems found on your half of the screen' }));
+  } catch (e) {
+    BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Gem scan failed: ' + e.message }));
+  } finally {
+    for (const f of tmp) { try { fs.unlinkSync(f); } catch (_) {} }
+    scanning = false;
+  }
+}
+
+// ---------- gems copied with Ctrl+C ----------
+let gemPick = null; // { name, who: [player indexes] } when more than one player still needs the gem
+function gemNeeders(name) {
+  const n = String(name).toLowerCase();
+  const out = [];
+  BUILDS.forEach((b, i) => {
+    const p = state.players[i];
+    if (!p || Object.keys(p.gemsOwned || {}).some((g) => g.toLowerCase() === n)) return;
+    const idx = engine.phaseFor(b, p.level);
+    const opt = b.optional && b.optional.tameBeast && (p.variants || {}).tameBeast ? (b.optional.tameBeast.steps || []).flatMap((st) => (st.gem ? [st.gem[0]].concat(st.gem[1] || []) : [])) : [];
+    const all = b.phases.slice(idx).flatMap((ph) => ph.gems.flatMap(([s, sups]) => [s].concat(sups))).concat(opt);
+    const hit = all.find((g) => g.toLowerCase() === n);
+    if (hit) out.push({ i, name: hit });
+  });
+  return out;
+}
+function markGem(i, name) {
+  const p = state.players[i];
+  p.gemsOwned = p.gemsOwned || {};
+  p.gemsOwned[name] = true;
+}
+function onGemCopied(name) {
+  const need = gemNeeders(name);
+  if (need.length === 1) {
+    markGem(need[0].i, need[0].name); gemPick = null; saveState(); pushAll();
+    send(need[0].i, 'toast', { text: 'In hand: ' + need[0].name });
+  } else if (need.length > 1) {
+    gemPick = { name: need[0].name, who: need.map((x) => x.i) }; pushAll();
+  } else {
+    BUILDS.forEach((_, i) => send(i, 'toast', { text: name + ': already ticked off, or not on a list' }));
+  }
+}
+
+// ---------- resistances (saved gear + quest rewards; tree is added in the panel) ----------
+// Campaign penalty per act is an estimate for 1.0; the in-game character sheet is the final word.
+const RES_PENALTY = { 'Act 1': 0, 'Act 2': -10, 'Act 3': -20, 'Act 4': -30, 'Interlude': -30, 'Act 5': -40, 'Act 6': -50 };
+function resView(i) {
+  const p = state.players[i];
+  const gear = { fire: 0, cold: 0, lightning: 0, chaos: 0 };
+  let gearItems = 0;
+  for (const val of Object.values(p.equipped || {})) {
+    for (const it of (Array.isArray(val) ? val : [val]).filter(Boolean)) {
+      gearItems++;
+      for (const m of it.mods || []) for (const st of engine.statsFromLine(m.text)) {
+        const k = st.key.replace(/^res_/, '');
+        if (st.key.startsWith('res_') && k in gear) gear[k] += st.value;
+      }
+    }
+  }
+  const quest = { fire: 0, cold: 0, lightning: 0, chaos: 0 };
+  for (const q of questView()) {
+    if (!q.done) continue;
+    let m;
+    if ((m = String(q.reward).match(/\+(\d+)% to all Elemental Resistances/i))) { quest.fire += +m[1]; quest.cold += +m[1]; quest.lightning += +m[1]; }
+    else if ((m = String(q.reward).match(/\+(\d+)% to (Fire|Cold|Lightning|Chaos) Resistance/i))) quest[m[2].toLowerCase()] += +m[1];
+  }
+  let penalty = RES_PENALTY[stats.curAct] != null ? RES_PENALTY[stats.curAct] : 0;
+  if (p.level >= 65 && !stats.curAct) penalty = -60;
+  return { gear, quest, penalty, gearItems, act: stats.curAct };
+}
+
+function questView() {
+  return QUESTS.map((q) => {
+    const m = state.questManual[q.key];
+    return { act: q.act, area: q.area, name: q.name, reward: q.reward, key: q.key, done: m != null ? m : questAuto.has(q.area.toLowerCase()), manual: m != null };
+  });
+} // allocations count only after one of our characters shows up in the log
+
+const isDash = () => state.mode === 'dashboard';
+function wc(i) {
+  const t = isDash() ? views[i] : strips[i];
+  if (!t || !t.webContents || t.webContents.isDestroyed()) return null;
+  return t.webContents;
+}
+function send(i, ch, payload) { const w = wc(i); if (w) w.send(ch, payload); }
+
+function playerView(i) {
+  const p = state.players[i];
+  const eq = {};
+  for (const [slot, val] of Object.entries(p.equipped || {})) {
+    const list = Array.isArray(val) ? val : [val];
+    eq[slot] = list.filter(Boolean).map((it) => it.name);
+  }
+  return {
+    charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}
+  };
+}
+
+function push(i) {
+  send(i, 'state', {
+    pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus,
+    interact: isDash() ? true : interact, mode: state.mode,
+    phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
+    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus)
+  });
+}
+function pushAll() { BUILDS.forEach((_, i) => push(i)); }
+
+const webPrefs = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true });
+const pageQuery = (i) => ({ query: { pid: String(i), mode: state.mode } });
+const PAGE = path.join(__dirname, 'renderer', 'strip.html');
+
+// ---------- strips layout ----------
+function createStrip(i) {
+  const wa = screen.getPrimaryDisplay().workArea;
+  const saved = state.bounds['p' + i];
+  const x = saved ? saved.x : (i === 0 ? wa.x + 12 : wa.x + wa.width - STRIP_W - 12);
+  const y = saved ? saved.y : wa.y + 110;
+  const w = new BrowserWindow({
+    width: STRIP_W, height: 300, x, y,
+    frame: false, transparent: true, resizable: false, movable: true,
+    alwaysOnTop: true, skipTaskbar: true, focusable: false, hasShadow: false,
+    show: false, backgroundColor: '#00000000', webPreferences: webPrefs()
+  });
+  w.setAlwaysOnTop(true, 'screen-saver');
+  w.setIgnoreMouseEvents(true, { forward: true });
+  w.setVisibleOnAllWorkspaces(true);
+  w.loadFile(PAGE, pageQuery(i));
+  w.once('ready-to-show', () => { w.showInactive(); push(i); });
+  w.on('moved', () => { const b = w.getBounds(); state.bounds['p' + i] = { x: b.x, y: b.y }; saveState(); });
+  strips[i] = w;
+}
+
+// ---------- dashboard layout ----------
+function pickDashDisplay() {
+  const all = screen.getAllDisplays();
+  const saved = state.bounds.dash;
+  if (saved) {
+    const d = screen.getDisplayMatching(saved);
+    if (d) return d;
+  }
+  const primary = screen.getPrimaryDisplay();
+  return all.find((d) => d.id !== primary.id) || primary;
+}
+
+function layoutViews() {
+  if (!dashWin || dashWin.isDestroyed()) return;
+  const [w, h] = dashWin.getContentSize();
+  const n = Math.max(1, views.length);
+  const part = Math.floor(w / n);
+  views.forEach((v, i) => v && v.setBounds({ x: i * part, y: 0, width: i === n - 1 ? w - i * part : part, height: h }));
+}
+
+function createDashboard() {
+  const d = pickDashDisplay();
+  const saved = state.bounds.dash;
+  const b = saved && !saved.maximized ? saved : d.workArea;
+  dashWin = new BrowserWindow({
+    x: b.x, y: b.y, width: b.width, height: b.height,
+    title: 'PoE2 Build Overlay', backgroundColor: DASH_BG, autoHideMenuBar: true, show: false,
+    icon: path.join(__dirname, 'assets', 'icon.png')
+  });
+  dashWin.setMenuBarVisibility(false);
+  for (let i = 0; i < BUILDS.length; i++) {
+    const v = new WebContentsView({ webPreferences: webPrefs() });
+    v.setBackgroundColor(DASH_BG);
+    dashWin.contentView.addChildView(v);
+    v.webContents.loadFile(PAGE, pageQuery(i));
+    v.webContents.on('did-finish-load', () => push(i));
+    views[i] = v;
+  }
+  layoutViews();
+  dashWin.on('resize', layoutViews);
+  dashWin.once('ready-to-show', () => {
+    if (!saved || saved.maximized) dashWin.maximize();
+    dashWin.show();
+    layoutViews();
+  });
+  // ready-to-show may not fire for a window whose own page is empty; show anyway.
+  setTimeout(() => { if (dashWin && !dashWin.isDestroyed() && !dashWin.isVisible()) { if (!saved || saved.maximized) dashWin.maximize(); dashWin.show(); layoutViews(); } }, 800);
+  const remember = () => {
+    if (!dashWin || dashWin.isDestroyed()) return;
+    state.bounds.dash = Object.assign(dashWin.getNormalBounds(), { maximized: dashWin.isMaximized() });
+    saveState();
+  };
+  dashWin.on('moved', remember);
+  dashWin.on('resized', remember);
+  dashWin.on('maximize', remember);
+  dashWin.on('unmaximize', remember);
+  dashWin.on('close', remember);
+  dashWin.on('closed', () => { dashWin = null; views.length = 0; if (!switching) app.quit(); });
+}
+
+// ---------- mode switching ----------
+function buildLayout() {
+  if (!BUILDS.length) { openSetup(); updateTray(); return; }
+  if (isDash()) createDashboard();
+  else BUILDS.forEach((_, i) => createStrip(i));
+  updateTray();
+}
+
+function teardown() {
+  switching = true;
+  for (const w of strips) if (w && !w.isDestroyed()) w.destroy();
+  strips.length = 0;
+  if (dashWin && !dashWin.isDestroyed()) dashWin.destroy();
+  dashWin = null;
+  views.length = 0;
+  switching = false;
+}
+
+function setMode(mode) {
+  if (state.mode === mode) return;
+  state.mode = mode;
+  saveState();
+  teardown();
+  interact = false;
+  buildLayout();
+}
+
+function setInteract(on) {
+  if (isDash()) return;
+  interact = on;
+  for (const w of strips) {
+    if (!w || w.isDestroyed()) continue;
+    w.setIgnoreMouseEvents(!on, { forward: true });
+    w.setFocusable(on);
+  }
+  pushAll();
+}
+
+function setVisible(on) {
+  visible = on;
+  if (isDash()) {
+    if (!dashWin) return;
+    if (on) { dashWin.showInactive(); } else dashWin.hide();
+    return;
+  }
+  for (const w of strips) { if (!w || w.isDestroyed()) continue; on ? w.showInactive() : w.hide(); }
+}
+
+function registerHotkeys() {
+  globalShortcut.unregisterAll();
+  const hk = state.hotkeys;
+  const tryReg = (acc, fn) => { try { if (acc) globalShortcut.register(acc, fn); } catch (_) {} };
+  if (keyHook === 'ctrl+shift+c') keyHookOk = registerCopyKey();
+  tryReg(hk.scan || 'Control+Shift+G', () => scanGems());
+  tryReg(hk.interact, () => setInteract(!interact));
+  tryReg(hk.visible, () => setVisible(!visible));
+  tryReg(hk.collapse, () => {
+    if (isDash()) return;
+    const all = state.players.every((p) => p.collapsed);
+    state.players.forEach((p) => { p.collapsed = !all; });
+    saveState(); pushAll();
+  });
+}
+
+// ---------- clipboard (Ctrl+C on an item in game) ----------
+// GGG overlay rule: read the clipboard at most once per manual key press.
+// A passive keyboard listener (uiohook) notices Ctrl+C and reads the clipboard once, 250 ms later.
+// It never sends keys to the game. If the listener can't load, Ctrl+Shift+C does the same read.
+let lastClip = '';
+let keyHook = 'none';
+let keyHookOk = false;
+function registerCopyKey() { try { return globalShortcut.register('Control+Shift+C', () => readClipboardOnce(true)); } catch (_) { return false; } }
+function startKeyHook() {
+  try {
+    const { uIOhook, UiohookKey } = require('uiohook-napi');
+    uIOhook.on('keydown', (e) => { if (e.keycode === UiohookKey.C && e.ctrlKey && !e.shiftKey) setTimeout(readClipboardOnce, 250); });
+    uIOhook.start();
+    app.on('will-quit', () => { try { uIOhook.stop(); } catch (_) {} });
+    keyHook = 'ctrl+c';
+  } catch (_) {
+    keyHook = 'ctrl+shift+c';
+    keyHookOk = registerCopyKey();
+  }
+}
+function readClipboardOnce(manual) { try { readClipboardInner(manual === true); } catch (e) { console.error('clipboard read failed', e); } }
+function readClipboardInner(manual) {
+  let text = '';
+  try { text = clipboard.readText(); } catch (_) { return; }
+  const item = text ? engine.parseItem(text) : null;
+  if (!item) {
+    if (manual) BUILDS.forEach((_, i) => send(i, 'toast', { text: 'No item on the clipboard. Hover it in game and press Ctrl+C first.' }));
+    return;
+  }
+  lastClip = text;
+  if (/Gem/i.test(item.itemClass) && !/^Uncut /i.test(item.name)) onGemCopied(item.name);
+  lastItem = item;
+  const results = BUILDS.map((b, i) => engine.evaluate(item, b, state.players[i]));
+  lastEval = { at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, itemClass: item.itemClass, results };
+  BUILDS.forEach((_, i) => send(i, 'item', lastEval));
+}
+
+// ---------- log (levels and zones) ----------
+function isOurs(ev) {
+  return BUILDS.some((b, i) => { const p = state.players[i];
+    return (p.charName && p.charName.toLowerCase() === ev.name.toLowerCase()) || (!p.charName && new RegExp(b.classMatch, 'i').test(ev.cls)); });
+}
+
+function bindAndLevel(ev) {
+  if (isOurs(ev)) trackingLive = true;
+  // Match by saved character name first, then by class/ascendancy name.
+  let idx = state.players.findIndex((p, i) => i < BUILDS.length && p.charName && p.charName.toLowerCase() === ev.name.toLowerCase());
+  if (idx < 0) {
+    idx = BUILDS.findIndex((b, i) => !state.players[i].charName && new RegExp(b.classMatch, 'i').test(ev.cls));
+    if (idx >= 0) state.players[idx].charName = ev.name;
+  }
+  if (idx < 0) return;
+  const p = state.players[idx];
+  const prevPhase = engine.phaseFor(BUILDS[idx], p.level);
+  const prevLevel = p.level;
+  p.level = ev.level;
+  saveState();
+  push(idx);
+  if (ev.backfill) return;
+  const nowPhase = engine.phaseFor(BUILDS[idx], p.level);
+  const unlocked = engine.newlyUnlocked(BUILDS[idx], prevLevel, p.level);
+  if (nowPhase !== prevPhase) {
+    const tr = BUILDS[idx].phases[nowPhase].tree;
+    const guide = new Set(tr ? tr.main : []);
+    const later = new Set(BUILDS[idx].phases.slice(nowPhase + 1).flatMap((p) => (p.tree ? p.tree.main : [])));
+    const refund = tr ? [...tracker.taken[idx]].filter((n) => !guide.has(n) && !later.has(n)).length : 0;
+    send(idx, 'toast', { kind: 'phase', text: 'New stage: ' + BUILDS[idx].phases[nowPhase].name + (refund ? ' · respec ' + refund + ' points' : '') });
+  }
+  else if (unlocked.length) send(idx, 'toast', { kind: 'unlock', text: 'Unlocked: ' + unlocked.join(', ') });
+  else send(idx, 'toast', { kind: 'level', text: 'Level ' + ev.level });
+}
+
+function startLog() {
+  watcher.removeAllListeners();
+  watcher.on('status', (s) => { logStatus = s; pushAll(); });
+  watcher.on('level', bindAndLevel);
+  tracker.reset();
+  trackingLive = false;
+  questAuto.clear();
+  lastField = null; lastTown = null;
+  resetStats();
+  watcher.on('session', (ev) => { stats.sessionStart = ev.ts; stats.lastTs = null; if (!ev.backfill) pushAll(); });
+  watcher.on('death', (ev) => {
+    if (!trackingLive) return;
+    const k = ev.name.toLowerCase();
+    (stats.deaths[k] = stats.deaths[k] || []).push({ ts: ev.ts, zone: zone || '?' });
+    if (!ev.backfill) pushAll();
+  });
+  watcher.on('passive', (ev) => {
+    if (!trackingLive) return;
+    const i = tracker.apply(ev.kind, ev.id, ev.name);
+    if (i >= 0 && !ev.backfill) push(i);
+  });
+  watcher.on('zone', (z) => {
+    if (!onZone(z.zone)) return;
+    zone = z.zone;
+    if (trackingLive) statsZone(z.zone, z.ts);
+    if (resistWarnPending && !z.backfill) {
+      resistWarnPending = false;
+      BUILDS.forEach((_, i) => send(i, 'toast', { text: stats.curAct + ': resist penalty now about ' + RES_PENALTY[stats.curAct] + '%. Check Resistances.' }));
+    }
+    if (!z.backfill) pushAll();
+  });
+  watcher.start(state.logPath);
+  pushAll();
+}
+
+// ---------- renderer actions ----------
+ipcMain.on('action', (e, a) => {
+  const i = a.pid;
+  const p = state.players[i];
+  if (!p) return;
+  switch (a.type) {
+    case 'resize': {
+      if (isDash()) return;
+      const w = strips[i]; if (!w || w.isDestroyed()) return;
+      const b = w.getBounds();
+      const wa = screen.getDisplayMatching(b).workArea;
+      const room = wa.y + wa.height - b.y - 10;
+      const h = Math.max(40, Math.min(Math.ceil(a.height), room));
+      if (b.height !== h) w.setBounds({ x: b.x, y: b.y, width: STRIP_W, height: h });
+      return;
+    }
+    case 'level': {
+      const prev = p.level;
+      p.level = Math.max(1, Math.min(100, p.level + a.delta));
+      const un = engine.newlyUnlocked(BUILDS[i], prev, p.level);
+      if (un.length) send(i, 'toast', { kind: 'unlock', text: 'Unlocked: ' + un.join(', ') });
+      break;
+    }
+    case 'charName': p.charName = String(a.value || '').trim(); break;
+    case 'tick': {
+      const key = a.kind + ':' + a.name;
+      if (p.ticks[key]) delete p.ticks[key]; else p.ticks[key] = true;
+      break;
+    }
+    case 'resetTicks': p.ticks = {}; break;
+    case 'collapse': p.collapsed = !p.collapsed; break;
+    case 'equip': {
+      if (!lastItem || !lastEval) return;
+      const r = lastEval.results[i];
+      if (!r || !r.slot) return;
+      if (r.slot === 'ring') {
+        const cur = Array.isArray(p.equipped.ring) ? p.equipped.ring.filter(Boolean) : [];
+        if (cur.length < 2) cur.push(lastItem);
+        else {
+          const s = cur.map((it) => (engine.scoreItem(it, BUILDS[i]) || { total: 0 }).total);
+          cur[s[0] <= s[1] ? 0 : 1] = lastItem;
+        }
+        p.equipped.ring = cur;
+      } else p.equipped[r.slot] = lastItem;
+      // Re-evaluate the shown item against the new baseline for both players.
+      lastEval.results = BUILDS.map((b, k) => engine.evaluate(lastItem, b, state.players[k]));
+      BUILDS.forEach((_, k) => send(k, 'item', lastEval));
+      break;
+    }
+    case 'unequip': delete p.equipped[a.slot]; break;
+    case 'quest': {
+      const q = questView().find((x) => x.key === a.key);
+      if (!q) return;
+      state.questManual[a.key] = !q.done;
+      saveState(); pushAll(); return;
+    }
+    case 'copy': lastClip = String(a.text || ''); clipboard.writeText(lastClip); send(i, 'toast', { kind: 'copy', text: 'Copied: ' + (a.label || 'text') }); return;
+    case 'readClip': readClipboardOnce(true); return;
+    case 'filter': writeFilter(true); return;
+    case 'filterAuto': state.filterAuto = state.filterAuto === false; break;
+    case 'scanGems': scanGems(); return;
+    case 'gemPick': {
+      if (gemPick) {
+        const who = a.who === 'all' ? gemPick.who : a.who === 'skip' ? [] : [+a.who];
+        for (const w of who) markGem(w, gemPick.name);
+        gemPick = null;
+      }
+      break;
+    }
+    case 'gemsBulk': {
+      p.gemsOwned = p.gemsOwned || {};
+      for (const g of (a.names || []).slice(0, 80)) p.gemsOwned[String(g)] = true;
+      break;
+    }
+    case 'gemOwned': {
+      p.gemsOwned = p.gemsOwned || {};
+      if (p.gemsOwned[a.name]) delete p.gemsOwned[a.name]; else p.gemsOwned[a.name] = true;
+      break;
+    }
+    case 'variant': p.variants = p.variants || {}; p.variants[a.key] = !p.variants[a.key]; break;
+    case 'refreshGuides': refreshGuides(true); return;
+    case 'logPath': state.logPath = String(a.value || '').trim(); saveState(); startLog(); return;
+    case 'mode': setMode(a.value); return;
+    case 'quit': app.quit(); return;
+    default: return;
+  }
+  saveState();
+  push(i);
+});
+
+// ---------- tray ----------
+function updateTray() {
+  if (!tray) return;
+  const dash = isDash();
+  const items = [
+    { label: 'Layout: dashboard (second monitor)', type: 'radio', checked: dash, click: () => setMode('dashboard') },
+    { label: 'Layout: strips over the game', type: 'radio', checked: !dash, click: () => setMode('strips') },
+    { type: 'separator' }
+  ];
+  if (dash) {
+    items.push({ label: 'Move dashboard to next monitor', click: moveDashNext });
+  } else {
+    items.push({ label: 'Toggle edit mode (' + state.hotkeys.interact + ')', click: () => setInteract(!interact) });
+    items.push({ label: 'Reset strip positions', click: () => { delete state.bounds.p0; delete state.bounds.p1; saveState(); teardown(); buildLayout(); } });
+  }
+  items.push({ label: 'Build setup...', click: openSetup });
+  items.push({ label: 'Show / hide (' + state.hotkeys.visible + ')', click: () => setVisible(!visible) });
+  items.push({ label: 'Refresh builds from Mobalytics now', click: () => refreshGuides(true) });
+  items.push({ type: 'separator' }, { label: 'Quit', click: () => app.quit() });
+  tray.setContextMenu(Menu.buildFromTemplate(items));
+}
+
+function moveDashNext() {
+  if (!dashWin) return;
+  const all = screen.getAllDisplays();
+  const cur = screen.getDisplayMatching(dashWin.getBounds());
+  const next = all[(all.findIndex((d) => d.id === cur.id) + 1) % all.length];
+  dashWin.unmaximize();
+  dashWin.setBounds(next.workArea);
+  dashWin.maximize();
+}
+
+function makeTray() {
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')));
+    tray.setToolTip('PoE2 Build Overlay');
+    updateTray();
+  } catch (_) { /* tray is optional */ }
+}
+
+app.whenReady().then(() => {
+  loadState();
+  if (process.env.SNAP_MODE) state.mode = process.env.SNAP_MODE;
+  if (process.env.SNAP_LOG) { state.logPath = process.env.SNAP_LOG; state.players[0].charName = process.env.SNAP_C1 || ''; if (state.players[1]) state.players[1].charName = process.env.SNAP_C2 || '';  }
+  loadPageCache();
+  rebuildBuilds();
+  makeTray();
+  buildLayout();
+  registerHotkeys();
+  startLog();
+  if (!process.env.OVERLAY_SNAP) startKeyHook();
+  if (process.env.OVERLAY_SNAP) devSnapshot(process.env.OVERLAY_SNAP);
+  else {
+    watchForUpdates();
+    setTimeout(() => refreshGuides(false), 8000);
+    if (state.filterAuto !== false) setTimeout(() => writeFilter(false), 4000);
+    setInterval(() => refreshGuides(false), 6 * 3600 * 1000);
+  }
+});
+
+// ---------- builds from Mobalytics links ----------
+let guideStatus = { fetchedAt: null, stages: 0, errors: [], busy: false };
+const pagesPath = () => path.join(app.getPath('userData'), 'pages.json');
+let PAGES = {}; // url -> { fetchedAt, page }
+
+function loadPageCache() { try { PAGES = JSON.parse(fs.readFileSync(pagesPath(), 'utf8')); } catch (_) { PAGES = {}; } }
+function savePageCache() { try { fs.writeFileSync(pagesPath(), JSON.stringify(PAGES)); } catch (_) {} }
+
+async function fetchPage(url) {
+  const page = await importer.importPage(url, (u, o) => net.fetch(u, o));
+  PAGES[url] = { fetchedAt: new Date().toISOString(), page };
+  savePageCache();
+  return page;
+}
+
+function buildFor(i, setupPlayer) {
+  const pages = (setupPlayer.urls || []).map((u) => PAGES[u] && PAGES[u].page).filter(Boolean);
+  if (!pages.length) return null;
+  const b = importer.buildFromPages(pages, { id: 'p' + (i + 1), label: 'P' + (i + 1), accent: ACCENTS[i], gemData: BUILD_DATA.gems, levelOverrides: setupPlayer.levels || {} });
+  b.classBase = (TREE_INDEX.classBase || {})[b.className] || [0, 0, 0];
+  return engine.enrichBuild(b, BUILD_DATA);
+}
+
+// ---------- loot filter (a plain .filter file in PoE2's filter folder) ----------
+const filterGen = require('./src/filterGen');
+const filterStatus = { at: null, path: null, error: null };
+const CLASS_DEFENCE = { warrior: 'armour', titan: 'armour', smith: 'armour', mercenary: 'armour', duelist: 'armour', ranger: 'evasion', huntress: 'evasion', monk: 'evasion', sorceress: 'es', witch: 'es', druid: 'armour', templar: 'armour', shadow: 'evasion', marauder: 'armour' };
+function guessDefence(b) {
+  if (b.defence) return b.defence;
+  const c = CLASS_DEFENCE[String(b.className || '').toLowerCase()];
+  if (c) return c;
+  const a = (b.phases[b.phases.length - 1] || {}).attrs || {};
+  const top = ['str', 'dex', 'int'].sort((x, y) => (a[y] || 0) - (a[x] || 0))[0];
+  return { str: 'armour', dex: 'evasion', int: 'es' }[top];
+}
+function filterPath() { return path.join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'PoE2 Build Overlay.filter'); }
+function writeFilter(manual) {
+  try {
+    if (!BUILDS.length) return;
+    const dir = path.dirname(filterPath());
+    if (!fs.existsSync(dir)) { filterStatus.error = 'PoE2 filter folder not found'; pushAll(); return; }
+    const players = BUILDS.map((b) => ({ label: b.label, className: b.className, ascendancy: b.ascendancy, title: b.title, accent: b.accent, defence: guessDefence(b), weaponClasses: b.weaponClasses }));
+    const text = filterGen.generate(fs.readFileSync(path.join(__dirname, 'data', 'neversink-soft.filter'), 'utf8'), players);
+    const strip = (t) => t.replace(/^# Generated:.*$/m, '');
+    let old = '';
+    try { old = fs.readFileSync(filterPath(), 'utf8'); } catch (_) {}
+    filterStatus.path = filterPath(); filterStatus.error = null;
+    if (strip(old) !== strip(text)) {
+      fs.writeFileSync(filterPath(), text);
+      filterStatus.at = new Date().toISOString();
+      BUILDS.forEach((_, i) => send(i, 'toast', { text: old ? 'Loot filter updated. Reload it in Options > Game.' : 'Loot filter saved. Pick "PoE2 Build Overlay" in Options > Game.' }));
+    } else if (manual) {
+      filterStatus.at = new Date().toISOString();
+      BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Loot filter already up to date' }));
+    }
+  } catch (e) { filterStatus.error = e.message; }
+  pushAll();
+}
+
+function rebuildBuilds() {
+  const list = [];
+  const n = state.setup.count === 1 ? 1 : 2;
+  for (let i = 0; i < n; i++) {
+    try { const b = buildFor(i, state.setup.players[i] || {}); if (b) list.push(b); } catch (e) { guideStatus.errors = [e.message]; }
+  }
+  BUILDS.length = 0;
+  list.forEach((b) => BUILDS.push(b));
+  tracker.setBuilds(BUILDS);
+  rebuildQuests();
+  const times = Object.values(PAGES).map((p) => p.fetchedAt).sort();
+  guideStatus.fetchedAt = times[0] || null;
+  guideStatus.stages = BUILDS.reduce((s, b) => s + b.phases.length, 0);
+}
+
+async function refreshGuides(force) {
+  if (guideStatus.busy || !BUILDS.length) return;
+  const urls = [...new Set(state.setup.players.flatMap((p) => p.urls || []))];
+  const stale = urls.filter((u) => force || !PAGES[u] || Date.now() - Date.parse(PAGES[u].fetchedAt) > 20 * 3600 * 1000);
+  if (!stale.length) return;
+  guideStatus.busy = true; pushAll();
+  const errors = [];
+  for (const u of stale) { try { await fetchPage(u); } catch (e) { errors.push(e.message); } }
+  guideStatus.busy = false;
+  rebuildBuilds();
+  guideStatus.errors = errors;
+  if (state.filterAuto !== false) writeFilter(false);
+  if (force) BUILDS.forEach((_, i) => send(i, 'toast', { kind: 'guide', text: errors.length ? 'Some builds failed to refresh' : 'Builds refreshed' }));
+  pushAll();
+}
+
+// ---------- setup window ----------
+let setupWin = null;
+function openSetup() {
+  if (setupWin && !setupWin.isDestroyed()) { setupWin.show(); setupWin.focus(); return; }
+  setupWin = new BrowserWindow({
+    width: 860, height: 760, title: 'Build setup', backgroundColor: '#121117', autoHideMenuBar: true,
+    icon: path.join(__dirname, 'assets', 'icon.png'), webPreferences: webPrefs()
+  });
+  setupWin.setMenuBarVisibility(false);
+  setupWin.loadFile(path.join(__dirname, 'renderer', 'setup.html'));
+  setupWin.on('closed', () => { setupWin = null; if (!BUILDS.length && !switching) app.quit(); });
+}
+
+ipcMain.handle('setup:get', () => ({ setup: state.setup, players: state.players.map((p) => ({ charName: p.charName })), mode: state.mode }));
+
+ipcMain.handle('setup:preview', async (_e, { urls, levels, index }) => {
+  const clean = (urls || []).map((u) => String(u).trim()).filter(Boolean);
+  if (!clean.length) return { error: 'Paste at least one build link.' };
+  try {
+    for (const u of clean) if (!PAGES[u]) await fetchPage(u);
+    const b = buildFor(index || 0, { urls: clean, levels: levels || {} });
+    return { build: { className: b.className, ascendancy: b.ascendancy, title: b.title, style: b.style, vendor: b.vendor.length,
+      phases: b.phases.map((p) => ({ key: p.key, name: p.name, min: p.min, max: p.max, guessed: p.guessed, gems: p.gems.length, tree: p.tree ? p.tree.main.length : 0 })) } };
+  } catch (e) { return { error: e.message }; }
+});
+
+ipcMain.handle('setup:save', (_e, { setup, charNames, mode }) => {
+  state.setup = { count: setup.count === 1 ? 1 : 2, players: (setup.players || []).slice(0, 2).map((p) => ({ urls: (p.urls || []).map((u) => String(u).trim()).filter(Boolean), levels: p.levels || {} })) };
+  while (state.setup.players.length < 2) state.setup.players.push({ urls: [], levels: {} });
+  (charNames || []).forEach((n, i) => { if (state.players[i]) state.players[i].charName = String(n || '').trim(); });
+  if (mode === 'strips' || mode === 'dashboard') state.mode = mode;
+  saveState();
+  switching = true;
+  teardown();
+  rebuildBuilds();
+  switching = false;
+  if (!BUILDS.length) return { error: 'No builds could be loaded from those links.' };
+  buildLayout();
+  startLog();
+  if (setupWin && !setupWin.isDestroyed()) setupWin.close();
+  return { ok: true };
+});
+
+// Auto-restart: when the app's own files change (an update was copied in), save and relaunch.
+function watchForUpdates() {
+  let timer = null;
+  const onChange = (_ev, file) => {
+    if (!file || /node_modules|\.git|state\.json/i.test(file) || !/\.(js|html|css|json)$/i.test(file)) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      try { fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); } catch (_) {}
+      app.relaunch();
+      app.exit(0);
+    }, 2000);
+  };
+  try { fs.watch(__dirname, { recursive: true }, onChange); } catch (_) { /* recursive watch unsupported: no auto-restart */ }
+}
+
+app.on('will-quit', () => { globalShortcut.unregisterAll(); watcher.stop(); });
+app.on('window-all-closed', () => { if (!switching) app.quit(); });
+
+// Dev only: render with a sample item and save PNGs, then quit.
+function devSnapshot(outDir) {
+  const sample = fs.readFileSync(path.join(__dirname, 'test', 'sample-item.txt'), 'utf8');
+  if (!process.env.SNAP_LOG) {
+    state.players[0].level = +(process.env.SNAP_L1 || 30);
+    state.players[1].level = +(process.env.SNAP_L2 || 30);
+    state.players[0].charName = 'BladeDad';
+    state.players[1].charName = 'ZapKid';
+    zone = 'The Grelwood';
+  }
+  setTimeout(() => {
+    if (process.env.SNAP_EDIT) setInteract(true); else pushAll();
+    clipboard.writeText(sample);
+    setTimeout(readClipboardOnce, 300);
+    if (process.env.SNAP_GEM) setTimeout(() => { clipboard.writeText('Item Class: Support Gems\nRarity: Gem\n' + process.env.SNAP_GEM + '\n--------\nLevel: 1'); setTimeout(readClipboardOnce, 300); }, 900);
+  }, 1500);
+  setTimeout(async () => {
+    const tag = process.env.SNAP_TAG || '';
+    if (isDash() && dashWin) {
+      const a = await views[0].webContents.capturePage();
+      const b = await views[1].webContents.capturePage();
+      fs.writeFileSync(path.join(outDir, 'dash-p1' + tag + '.png'), a.toPNG());
+      fs.writeFileSync(path.join(outDir, 'dash-p2' + tag + '.png'), b.toPNG());
+    } else {
+      for (let i = 0; i < strips.length; i++) {
+        const img = await strips[i].webContents.capturePage();
+        fs.writeFileSync(path.join(outDir, 'p' + (i + 1) + tag + '.png'), img.toPNG());
+      }
+    }
+    app.exit(0);
+  }, 4000);
+}

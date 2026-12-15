@@ -1,0 +1,848 @@
+'use strict';
+
+const QS = new URLSearchParams(location.search);
+const pid = Number(QS.get('pid') || 0);
+const DASH = QS.get('mode') === 'dashboard';
+if (DASH) document.body.classList.add('dash');
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let S = null;            // latest state from main
+let viewIdx = null;      // phase being shown (null = follow level)
+let lastItem = null;
+let itemTimer = null;
+
+const VERDICT_TEXT = {
+  upgrade: 'UPGRADE', good: 'GOOD FIT', side: 'SIDEGRADE', skip: 'SKIP', na: '', unique: 'BUILD UNIQUE'
+};
+const SLOT_ORDER = ['weapon', 'offhand', 'weapon3', 'quiver', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring'];
+const SLOT_LABEL = { weapon: 'Weapon', weapon3: 'Set 3', offhand: 'Off-hand', quiver: 'Quiver', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', belt: 'Belt', amulet: 'Amulet', ring: 'Rings', jewel: 'Jewel' };
+
+// ---------- collapsible sections (remembered per strip) ----------
+const secKey = (n) => (DASH ? 'dsec:' : 'sec:') + pid + ':' + n;
+document.querySelectorAll('section[data-sec]').forEach((sec) => {
+  const n = sec.dataset.sec;
+  if (DASH) sec.classList.toggle('closed', ['vendor', 'tips'].includes(n)); // dashboard: reference sections start closed
+  if (sec.classList.contains('pinned')) return; // always open
+  const saved = localStorageSafe(secKey(n));
+  if (saved === 'closed') sec.classList.add('closed');
+  if (saved === 'open') sec.classList.remove('closed');
+  sec.querySelector('h3').addEventListener('click', () => {
+    if (!DASH && !document.body.classList.contains('edit')) return;
+    sec.classList.toggle('closed');
+    localStorageSafe(secKey(n), sec.classList.contains('closed') ? 'closed' : 'open');
+  });
+});
+function localStorageSafe(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (_) { return null; }
+}
+
+// ---------- buttons ----------
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'lvup') act({ type: 'level', delta: 1 });
+  else if (a === 'lvdown') act({ type: 'level', delta: -1 });
+  else if (a === 'collapse') act({ type: 'collapse' });
+  else if (a === 'resetTicks') act({ type: 'resetTicks' });
+  else if (a === 'quit') act({ type: 'quit' });
+  else if (a === 'mode') act({ type: 'mode', value: DASH ? 'strips' : 'dashboard' });
+  else if (a === 'variant') act({ type: 'variant', key: b.dataset.key });
+  else if (a === 'refreshGuides') act({ type: 'refreshGuides' });
+  else if (a === 'quest') act({ type: 'quest', key: b.dataset.key });
+  else if (a === 'gem') act({ type: 'gemOwned', name: b.dataset.name });
+  else if (a === 'gempick') act({ type: 'gemPick', who: b.dataset.who });
+  else if (a === 'readClip') act({ type: 'readClip' });
+  else if (a === 'filter') act({ type: 'filter' });
+  else if (a === 'filterAuto') act({ type: 'filterAuto' });
+  else if (a === 'more') { LESS = !LESS; localStorageSafe('less:' + pid, LESS ? '1' : '0'); applyLess(); }
+  else if (a === 'scanGems') act({ type: 'scanGems' });
+  else if (a === 'gemsBulk') act({ type: 'gemsBulk', names: (b.dataset.names || '').split('|').filter(Boolean) });
+  else if (a === 'copy') { const v = (S.build.vendor || [])[+b.dataset.i]; if (v) act({ type: 'copy', text: v.text, label: 'vendor search (' + v.label + ')' }); }
+  else if (a === 'equip') act({ type: 'equip' });
+  else if (a === 'unequip') act({ type: 'unequip', slot: b.dataset.slot });
+  else if (a === 'prev' || a === 'next') {
+    const n = S.build.phases.length;
+    const cur = viewIdx == null ? S.phaseIdx : viewIdx;
+    const nx = Math.max(0, Math.min(n - 1, cur + (a === 'next' ? 1 : -1)));
+    viewIdx = nx === S.phaseIdx ? null : nx;
+    render();
+  } else if (a === 'tick') act({ type: 'tick', kind: b.dataset.kind, name: b.dataset.name });
+});
+function act(o) { window.overlay.act(Object.assign({ pid }, o)); }
+
+$('charInput').addEventListener('change', (e) => act({ type: 'charName', value: e.target.value }));
+
+// ---------- size sync ----------
+// Window height follows the natural content height (scrollHeight), capped by main to the screen.
+let lastH = 0;
+function syncSize() {
+  if (DASH) return;
+  requestAnimationFrame(() => {
+    const h = $('strip').scrollHeight + 14;
+    if (Math.abs(h - lastH) > 1) { lastH = h; act({ type: 'resize', height: h }); }
+  });
+}
+new ResizeObserver(syncSize).observe($('strip'));
+new MutationObserver(syncSize).observe($('strip'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+
+// ---------- render ----------
+function render() {
+  if (!S) return;
+  const b = S.build, p = S.player;
+  document.documentElement.style.setProperty('--accent', b.accent);
+  document.body.classList.toggle('edit', !!S.interact);
+  $('strip').classList.toggle('collapsed', !!p.collapsed);
+
+  $('tag').textContent = b.label;
+  $('cls').textContent = b.className + (b.ascendancy ? ' · ' + b.ascendancy : '') + ' · ' + b.title;
+  $('cls').title = b.title + ' by ' + b.author;
+  $('lv').textContent = 'Lv ' + p.level;
+  $('char').textContent = p.charName || (S.logStatus.ok ? 'waiting for a level-up in log' : 'set level with + / -');
+  $('zone').textContent = S.zone || '';
+
+  const idx = viewIdx == null ? S.phaseIdx : viewIdx;
+  const ph = b.phases[idx];
+  const prev = idx > 0 ? b.phases[idx - 1] : null;
+  $('phaseName').textContent = ph.name;
+  $('preview').classList.toggle('hidden', viewIdx == null);
+  $('phaseNote').textContent = ph.note || '';
+
+  // skills, with NEW markers vs previous phase
+  const prevSkills = new Map((prev ? prev.gems : []).map((g) => [g[0], new Set(g[1])]));
+  const lv = p.level;
+  const gi = (g) => (b.gemInfo || {})[g];
+  // optional variants (e.g. Tame Beast) layered onto the guide's gems
+  const opts = Object.entries(b.optional || {});
+  $('optRow').innerHTML = opts.map(([key, o]) => '<button class="mini optbtn' + ((p.variants || {})[key] ? ' on' : '') + '" data-act="variant" data-key="' + esc(key) + '">' + esc(o.label) + ': ' + ((p.variants || {})[key] ? 'on' : 'off') + '</button>').join('');
+  let gemRows = ph.gems.map((g) => g.slice());
+  const optNotes = [];
+  for (const [key, o] of opts) {
+    if (!(p.variants || {})[key]) continue;
+    const step = (o.steps || []).filter((st) => st.from <= ph.max).pop();
+    if (!step) { optNotes.push(o.label + ' starts at level ' + o.steps[0].from + '.'); continue; }
+    gemRows.push([step.gem[0], step.gem[1], '', 'opt']);
+    if (o.replaces) gemRows = gemRows.map((g) => (g[0] === o.replaces ? [g[0], g[1], g[2], 'swap'] : g));
+    optNotes.push(o.note);
+  }
+  $('skills').innerHTML = gemRows.map(([skill, sups, ws, tag]) => {
+    const isNew = prev && !prevSkills.has(skill);
+    const ps = prevSkills.get(skill);
+    const u = gi(skill);
+    const locked = u && u.level > lv;
+    const supHtml = sups.map((s) => {
+      const su = gi(s);
+      const txt = (prev && ps && !ps.has(s)) ? '<b>' + esc(s) + '</b>' : esc(s);
+      if (su && su.level > lv) return '<span class="lk" title="Tier ' + su.tier + ' support. Tier ' + su.tier + ' uncut support gems start dropping around area level ' + su.level + '.">' + txt + ' <i>~' + su.level + '</i></span>';
+      return txt;
+    }).join(' · ');
+    return '<div class="gem' + (locked ? ' locked' : '') + '"><span class="s">' + esc(skill) + '</span>' +
+      (ws ? '<span class="ws">' + esc(ws.replace('set', 'set ')) + '</span>' : '') +
+      (isNew && !tag ? '<span class="new">NEW</span>' : '') +
+      (tag === 'opt' ? '<span class="optb">optional</span>' : '') +
+      (tag === 'swap' ? '<span class="swapb">off if Spirit is short</span>' : '') +
+      (u && u.level > 1 ? '<span class="lvb" title="' + (locked ? 'Unlocks at character level ' + u.level : 'Unlocked') + ' (tier ' + u.tier + ' gem)">Lv ' + u.level + '</span>' : '') +
+      (sups.length ? '<div class="sup">' + supHtml + '</div>' : '') + '</div>';
+  }).join('') + optNotes.map((n) => '<div class="optnote">' + esc(n) + '</div>').join('');
+
+  renderNext(b, idx, lv);
+  renderQuests();
+  renderGemShop(b, idx, lv, gemRows);
+  renderStats();
+  renderRes(b, idx);
+  renderVendor(b);
+  renderTree(b, idx);
+
+  renderPassives(b, idx);
+  renderTicks('asc', 'a', ph.ascendancy, 2, 'ascCount');
+
+  renderAttrs(b, ph, idx);
+  renderNow();
+
+  const slots = Object.keys(ph.gear).sort((x, y) => SLOT_ORDER.indexOf(x) - SLOT_ORDER.indexOf(y));
+  const wornSlots = Object.keys(p.equipped || {}).filter((s) => !ph.gear[s] && (p.equipped[s] || []).length);
+  $('gear').innerHTML = slots.concat(wornSlots).map((slot) => {
+    const mods = ph.gear[slot] || [];
+    const txt = mods.map((m) => {
+      if (m.startsWith('U:')) return '<span class="must">' + esc(m.slice(2)) + '</span>';
+      if (m.startsWith('!')) return '<span class="must">' + esc(shortMod(m.slice(1))) + '</span>';
+      return esc(shortMod(m));
+    }).join(', ');
+    const worn = (p.equipped[slot] || []);
+    return '<div class="gear-row"><span class="slot">' + esc(SLOT_LABEL[slot] || slot) + '</span>' + (txt || '<span class="dim">no target</span>') +
+      (worn.length ? '<span class="worn">wearing: ' + esc(worn.join(', ')) +
+        '<span class="x edit-only" data-act="unequip" data-slot="' + slot + '" title="Clear">x</span></span>' : '') + '</div>';
+  }).join('') || '<span class="dim">No gear targets for this phase.</span>';
+
+  $('tips').innerHTML = (b.tips || []).length ? '<ul class="tips">' + b.tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '';
+  document.querySelector('section[data-sec="tips"]').classList.toggle('hidden', !(b.tips || []).length);
+  $('cls').title = b.title + (b.urls ? '\n' + b.urls.join('\n') : '');
+
+  // footer
+  const ci = $('charInput');
+  if (document.activeElement !== ci) ci.value = p.charName || '';
+  if (pid === 0) {
+    $('logRow').innerHTML = 'Client.txt: ' + (S.logStatus.ok ? '<span class="ok">reading</span>' : '<span class="bad">not found</span>') +
+      '<input id="logInput" type="text" spellcheck="false" placeholder="paste full path to Client.txt" value="' + esc(S.logPath || (S.logStatus.path || '')) + '">';
+    $('logInput').addEventListener('change', (e) => act({ type: 'logPath', value: e.target.value }));
+  } else {
+    $('logRow').textContent = '';
+  }
+  const gs = S.guides || {};
+  $('guideRow').innerHTML = 'Guides: ' + (gs.busy ? 'refreshing...' : gs.fetchedAt ? 'updated ' + ago(gs.fetchedAt) + (gs.stages ? ' (' + gs.stages + ' stages)' : '') : 'using built-in copy') +
+    (gs.errors && gs.errors.length ? ' <span class="bad" title="' + esc(gs.errors.join('; ')) + '">(' + gs.errors.length + ' issue' + (gs.errors.length > 1 ? 's' : '') + ')</span>' : '') +
+    ' <button class="mini" data-act="refreshGuides">Refresh</button>';
+  const fs_ = S.filter || {};
+  $('filterRow').innerHTML = 'Loot filter: ' + (fs_.error ? '<span class="bad">' + esc(fs_.error) + '</span>' : fs_.at ? 'saved ' + ago(fs_.at) : fs_.path ? 'up to date' : 'not saved yet') +
+    ' <button class="mini" data-act="filter" title="Writes PoE2 Build Overlay.filter to Documents\\My Games\\Path of Exile 2">Update now</button>' +
+    ' <button class="mini" data-act="filterAuto">Auto: ' + (fs_.auto ? 'on' : 'off') + '</button>';
+  $('keys').textContent = DASH
+    ? S.hotkeys.visible + ': show / hide  ·  tray icon: move to next monitor'
+    : S.hotkeys.interact + ': edit / lock  ·  ' + S.hotkeys.visible + ': show / hide  ·  ' + S.hotkeys.collapse + ': collapse';
+  $('modeBtn').textContent = DASH ? 'Switch to strips' : 'Switch to dashboard';
+
+  if (lastItem) renderItem(lastItem);
+}
+
+// ---------- coming next ----------
+function renderNext(b, idx, lv) {
+  const nx = b.phases[idx + 1];
+  const ph = b.phases[idx];
+  if (idx === S.phaseIdx) NOW.stage = nx ? '<b>' + esc(nx.name) + '</b> <span class="dim">' + (nx.min - lv > 0 ? 'in ' + (nx.min - lv) + ' level' + (nx.min - lv === 1 ? '' : 's') : 'now') + (nx.note ? ': ' + esc(nx.note) : '') + '</span>' : null;
+  if (!nx) { $('nextAt').textContent = ''; $('next').innerHTML = '<span class="dim">This is the final stage.</span>'; return; }
+  const toGo = nx.min - lv;
+  $('nextAt').textContent = '· ' + nx.name + (toGo > 0 ? ' in ' + toGo + ' level' + (toGo === 1 ? '' : 's') : ' now');
+  const cur = new Map(ph.gems.map((g) => [g[0], g[1]]));
+  const nxt = new Map(nx.gems.map((g) => [g[0], g[1]]));
+  const rows = [];
+  for (const [skill, sups] of nxt) {
+    const u = (b.gemInfo || {})[skill];
+    const lvTxt = u && u.level > 1 ? ' <span class="k">(Lv ' + u.level + ')</span>' : '';
+    if (!cur.has(skill)) rows.push('<div class="nx">+ <b>' + esc(skill) + '</b>' + lvTxt + (sups.length ? ' <span class="k">with ' + sups.map(esc).join(', ') + '</span>' : '') + '</div>');
+    else {
+      const old = new Set(cur.get(skill));
+      const added = sups.filter((s) => !old.has(s));
+      const removed = cur.get(skill).filter((s) => !sups.includes(s));
+      if (added.length || removed.length) rows.push('<div class="nx">' + esc(skill) + ': ' +
+        added.map((s) => '<b>+' + esc(s) + '</b>').join(' ') + (removed.length ? ' <span class="gone">' + removed.map(esc).join(', ') + '</span>' : '') + '</div>');
+    }
+  }
+  for (const skill of cur.keys()) if (!nxt.has(skill)) rows.push('<div class="nx"><span class="gone">' + esc(skill) + '</span> <span class="k">dropped</span></div>');
+  const newPass = nx.passives.filter((n) => !ph.passives.includes(n));
+  if (newPass.length) rows.push('<div class="nx"><span class="k">Passives:</span> ' + newPass.map((n) => '<b>' + esc(n) + '</b>').join(', ') + '</div>');
+  const newAsc = nx.ascendancy.filter((n) => !ph.ascendancy.includes(n));
+  if (newAsc.length) rows.push('<div class="nx"><span class="k">Ascendancy:</span> <b>' + newAsc.map(esc).join(', ') + '</b></div>');
+  if (nx.note) rows.push('<div class="nx k">' + esc(nx.note) + '</div>');
+  $('next').innerHTML = rows.join('') || '<span class="dim">No skill changes at the next stage.</span>';
+}
+
+// ---------- passive tree (dashboard) ----------
+const TREE = window.POE2_TREE;
+const ADJ = new Map();
+if (TREE) for (const [a, b] of TREE.edges.concat(TREE.startEdges || [])) {
+  if (!ADJ.has(a)) ADJ.set(a, []); if (!ADJ.has(b)) ADJ.set(b, []);
+  ADJ.get(a).push(b); ADJ.get(b).push(a);
+}
+const tv = { scale: 0.05, cx: 0, cy: 0, key: null, user: false, hover: null, guide: new Set(), allGuide: new Set(), taken: new Set(), off: new Set(), dist: new Map(), start: null, cls: '' };
+const WORLD_R = [26, 44, 60, 40, 0, 50, 26];
+const ATTR_NAME = { s: 'Strength', d: 'Dexterity', i: 'Intelligence', a: 'any attribute' };
+const RED = '#e0565b';
+const ORANGE = '#f0913a';
+
+function nodeName(id, cls) { const n = TREE.nodes[id]; if (!n) return '?'; return (n[7] && n[7][cls] && n[7][cls][0]) || n[3]; }
+function nodeStats(id, cls) { const n = TREE.nodes[id]; return (n[7] && n[7][cls] && n[7][cls][1]) || n[4] || []; }
+
+// Distance (in points) from what's taken to every guide node, walking only guide nodes.
+function guideDistances(guide, taken, start) {
+  const dist = new Map(); const q = [];
+  for (const t of taken) { dist.set(t, 0); q.push(t); }
+  if (start != null) { dist.set(start, 0); q.push(start); }
+  while (q.length) {
+    const x = q.shift();
+    for (const y of ADJ.get(x) || []) {
+      if (dist.has(y) || !guide.has(y)) continue;
+      dist.set(y, dist.get(x) + (taken.has(y) ? 0 : 1)); q.push(y);
+    }
+  }
+  return dist;
+}
+
+function computeTreeState(b, idx) {
+  const ph = b.phases[idx];
+  tv.cls = b.className;
+  tv.start = TREE && TREE.starts ? TREE.starts[b.className] : null;
+  tv.guide = new Set(ph.tree ? ph.tree.main : []);
+  tv.allGuide = new Set(b.phases.flatMap((p) => (p.tree ? p.tree.main : [])));
+  tv.taken = new Set(S.player.taken || []);
+  tv.off = new Set([...tv.taken].filter((n) => !tv.allGuide.has(n)));
+  // Respec: taken nodes this stage's tree no longer uses (other stages use them, so not "off guide").
+  // Nodes a later stage still uses aren't refunds: you're just ahead of the guide.
+  const later = new Set(b.phases.slice(idx + 1).flatMap((p) => (p.tree ? p.tree.main : [])));
+  tv.refund = new Set(ph.tree ? [...tv.taken].filter((n) => !tv.guide.has(n) && !later.has(n) && !tv.off.has(n) && TREE.nodes[n] && TREE.nodes[n][2] !== 5) : []);
+  tv.attr = Object.fromEntries(((ph.tree && ph.tree.attr) || []).map(([n, a]) => [n, a]));
+  tv.dist = guideDistances(tv.guide, tv.taken, tv.start);
+}
+
+function renderPassives(b, idx) {
+  const ph = b.phases[idx];
+  const live = idx === S.phaseIdx;
+  if (live) { NOW.passive = null; NOW.refund = null; }
+  const el = $('passives');
+  if (!TREE || !ph.tree) { renderTicks('passives', 'p', ph.passives, 5, 'passCount'); return; }
+  computeTreeState(b, idx);
+  const takenInGuide = [...tv.guide].filter((n) => tv.taken.has(n)).length;
+  $('passCount').textContent = takenInGuide + '/' + tv.guide.size + ' guide points' + (S.player.tracking ? '' : ' · waiting for log');
+  const big = [...tv.guide].filter((n) => !tv.taken.has(n) && [1, 2, 3].includes(TREE.nodes[n][2]));
+  big.sort((x, y) => (tv.dist.get(x) ?? 99) - (tv.dist.get(y) ?? 99));
+  const nextSmall = [...tv.guide].filter((n) => !tv.taken.has(n) && tv.dist.get(n) === 1);
+  const rows = [];
+  if (nextSmall.length) {
+    const names = {};
+    for (const n of nextSmall) { const nm = TREE.nodes[n][2] === 6 && tv.attr[n] ? '+' + ATTR_NAME[tv.attr[n]] : nodeName(n, tv.cls); names[nm] = (names[nm] || 0) + 1; }
+    rows.push('<div class="pnext"><span class="k">Take next:</span> ' + Object.entries(names).map(([k, c]) => esc(k) + (c > 1 ? ' x' + c : '')).join(', ') + '</div>');
+    if (live) NOW.passive = 'Take ' + Object.entries(names).slice(0, 3).map(([k, c]) => '<b>' + esc(k) + '</b>' + (c > 1 ? ' x' + c : '')).join(', ');
+  }
+  if (live && !NOW.passive && big.length) NOW.passive = 'Head toward <b>' + esc(nodeName(big[0], tv.cls)) + '</b>';
+  if (live && tv.refund.size) NOW.refund = 'Refund <b>' + tv.refund.size + '</b> point' + (tv.refund.size > 1 ? 's' : '') + ' this stage no longer uses';
+  const limit = DASH ? 10 : 5;
+  rows.push(...big.slice(0, limit).map((n) => {
+    const d = tv.dist.get(n);
+    return '<div class="prow"><span class="pn">' + esc(nodeName(n, tv.cls)) + '</span><span class="pd">' + (d == null ? 'not linked yet' : d + ' pt' + (d === 1 ? '' : 's')) + '</span></div>';
+  }));
+  if (big.length > limit) rows.push('<div class="more">+' + (big.length - limit) + ' more notables</div>');
+  const doneBig = [...tv.guide].filter((n) => tv.taken.has(n) && [1, 2].includes(TREE.nodes[n][2])).map((n) => nodeName(n, tv.cls));
+  if (doneBig.length) rows.push('<div class="pdone"><span class="k">Taken:</span> ' + doneBig.map(esc).join(', ') + '</div>');
+  if (tv.refund.size) {
+    const names = {};
+    for (const n of tv.refund) { const nm = nodeName(n, tv.cls); names[nm] = (names[nm] || 0) + 1; }
+    rows.unshift('<div class="prefund"><b>Respec: refund ' + tv.refund.size + ' point' + (tv.refund.size > 1 ? 's' : '') + '</b> this stage no longer uses: ' +
+      Object.entries(names).map(([k, c]) => esc(k) + (c > 1 ? ' x' + c : '')).join(', ') + '. Then take the next points below.</div>');
+  }
+  if (tv.off.size) rows.push('<div class="poff">Off guide: ' + [...tv.off].map((n) => esc(nodeName(n, tv.cls))).join(', ') + '</div>');
+  if (!big.length && !nextSmall.length) rows.push('<span class="dim">Every guide point for this stage is taken.</span>');
+  el.innerHTML = rows.join('');
+}
+
+function renderTree(b, idx) {
+  if (!DASH || !TREE) return;
+  const ph = b.phases[idx];
+  computeTreeState(b, idx);
+  const key = pid + ':' + idx + ':' + tv.guide.size + ':' + $('tree').clientHeight;
+  $('treeCount').textContent = ph.tree ? '· ' + [...tv.guide].filter((n) => tv.taken.has(n)).length + ' of ' + tv.guide.size + ' taken' + (tv.refund.size ? ', ' + tv.refund.size + ' to refund' : '') + (tv.off.size ? ', ' + tv.off.size + ' off guide' : '') : '· no tree for this stage';
+  if (tv.key !== key) { tv.key = key; tv.user = false; fitTree(); }
+  drawTree();
+}
+
+function treeCanvas() {
+  const c = $('tree');
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  return { c, ctx: c.getContext('2d'), w, h, dpr };
+}
+
+function fitTree() {
+  const { w, h } = treeCanvas();
+  if (!w || !h) return;
+  const ids = [...tv.guide, ...tv.taken];
+  if (tv.start != null) ids.push(tv.start);
+  let pts = ids.map((id) => TREE.nodes[id]).filter(Boolean);
+  if (!pts.length) pts = [[TREE.bounds[0], TREE.bounds[1]], [TREE.bounds[2], TREE.bounds[3]]];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  const pad = 500;
+  x0 -= pad; y0 -= pad; x1 += pad * 2.2; y1 += pad;
+  tv.scale = Math.min(w / (x1 - x0), h / (y1 - y0));
+  tv.cx = (x0 + x1) / 2; tv.cy = (y0 + y1) / 2;
+}
+
+const toScreen = (x, y, w, h) => [(x - tv.cx) * tv.scale + w / 2, (y - tv.cy) * tv.scale + h / 2];
+
+function edgePath(ctx, a, b, w, h) {
+  const A = TREE.nodes[a], B = TREE.nodes[b];
+  const [ax, ay] = toScreen(A[0], A[1], w, h), [bx, by] = toScreen(B[0], B[1], w, h);
+  if ((ax < -60 && bx < -60) || (ax > w + 60 && bx > w + 60) || (ay < -60 && by < -60) || (ay > h + 60 && by > h + 60)) return;
+  if (A[5] === B[5] && A[6] === B[6] && A[6] > 0 && TREE.groups[A[5]]) {
+    // Same group and orbit: follow the orbit arc like the game does.
+    const g = TREE.groups[A[5]];
+    const [gx, gy] = toScreen(g[0], g[1], w, h);
+    const r = TREE.radii[A[6]] * tv.scale;
+    let a1 = Math.atan2(ay - gy, ax - gx), a2 = Math.atan2(by - gy, bx - gx);
+    let d = a2 - a1;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    ctx.moveTo(ax, ay);
+    ctx.arc(gx, gy, r, a1, a1 + d, d < 0);
+  } else { ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
+}
+
+function drawTree() {
+  if (!DASH || !TREE) return;
+  const { ctx, w, h, dpr } = treeCanvas();
+  if (!w) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e3a54a';
+  const N = TREE.nodes;
+  const takenOrStart = (n) => tv.taken.has(n) || n === tv.start;
+  const guideOrStart = (n) => tv.guide.has(n) || n === tv.start;
+  const allEdges = TREE.edges.concat(TREE.startEdges || []);
+  // 1. every edge, faint
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.beginPath();
+  for (const [a, b] of TREE.edges) edgePath(ctx, a, b, w, h);
+  ctx.stroke();
+  // 2. guide path still to take
+  ctx.lineWidth = 2; ctx.strokeStyle = accent; ctx.globalAlpha = 0.45; ctx.setLineDash([5, 4]); ctx.beginPath();
+  for (const [a, b] of allEdges) if (guideOrStart(a) && guideOrStart(b) && !(takenOrStart(a) && takenOrStart(b))) edgePath(ctx, a, b, w, h);
+  ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  // 3. taken path
+  ctx.lineWidth = 3.5; ctx.strokeStyle = accent; ctx.beginPath();
+  for (const [a, b] of allEdges) if (takenOrStart(a) && takenOrStart(b) && !(tv.off.has(a) || tv.off.has(b))) edgePath(ctx, a, b, w, h);
+  ctx.stroke();
+  ctx.lineWidth = 3.5; ctx.strokeStyle = RED; ctx.beginPath();
+  for (const [a, b] of allEdges) if (takenOrStart(a) && takenOrStart(b) && (tv.off.has(a) || tv.off.has(b))) edgePath(ctx, a, b, w, h);
+  ctx.stroke();
+  // 4. nodes
+  for (const id in N) {
+    const n = N[id], nid = +id, k = n[2];
+    if (k === 4) continue;
+    const [x, y] = toScreen(n[0], n[1], w, h);
+    if (x < -15 || x > w + 15 || y < -15 || y > h + 15) continue;
+    const r = Math.max(k === 0 || k === 6 ? 1.6 : 2.6, WORLD_R[k] * tv.scale);
+    const taken = tv.taken.has(nid), guide = tv.guide.has(nid), off = tv.off.has(nid), start = nid === tv.start;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    if (start) { ctx.fillStyle = accent; ctx.fill(); continue; }
+    if (taken && tv.refund.has(nid)) { ctx.fillStyle = '#15131b'; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = ORANGE; ctx.stroke(); continue; }
+    if (taken) { ctx.fillStyle = off ? RED : accent; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; if (k === 1 || k === 2) ctx.stroke(); }
+    else if (guide) { ctx.fillStyle = '#15131b'; ctx.fill(); ctx.lineWidth = k === 1 || k === 2 ? 2.4 : 1.8; ctx.strokeStyle = accent; ctx.stroke(); }
+    else { ctx.fillStyle = k === 1 || k === 2 ? '#3a3640' : k === 3 ? '#2b3550' : '#2a2830'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.stroke(); }
+  }
+  // 5. labels for guide and taken notables
+  ctx.font = '12px Segoe UI, sans-serif'; ctx.textBaseline = 'middle';
+  const labelled = new Set([...tv.guide, ...tv.off]);
+  for (const id of labelled) {
+    const n = N[id];
+    if (!n || (n[2] !== 1 && n[2] !== 2)) continue;
+    const [x, y] = toScreen(n[0], n[1], w, h);
+    if (x < 0 || x > w || y < 0 || y > h) continue;
+    const label = nodeName(id, tv.cls);
+    const tw = ctx.measureText(label).width;
+    const off = Math.max(8, WORLD_R[n[2]] * tv.scale + 4);
+    ctx.fillStyle = 'rgba(11,10,15,0.8)'; ctx.fillRect(x + off, y - 8, tw + 6, 16);
+    ctx.fillStyle = tv.off.has(id) ? RED : tv.taken.has(id) ? '#fff' : accent;
+    ctx.fillText(label, x + off + 3, y);
+  }
+  if (tv.hover != null) {
+    const n = N[tv.hover];
+    const [x, y] = toScreen(n[0], n[1], w, h);
+    ctx.beginPath(); ctx.arc(x, y, Math.max(8, WORLD_R[n[2]] * tv.scale + 4), 0, Math.PI * 2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+}
+
+(function wireTree() {
+  if (!DASH) return;
+  const c = $('tree');
+  let drag = null;
+  c.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = c.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    const wx = (mx - r.width / 2) / tv.scale + tv.cx, wy = (my - r.height / 2) / tv.scale + tv.cy;
+    tv.scale = Math.max(0.012, Math.min(0.8, tv.scale * (e.deltaY < 0 ? 1.18 : 1 / 1.18)));
+    tv.cx = wx - (mx - r.width / 2) / tv.scale; tv.cy = wy - (my - r.height / 2) / tv.scale;
+    tv.user = true; drawTree();
+  }, { passive: false });
+  c.addEventListener('mousedown', (e) => { drag = { x: e.clientX, y: e.clientY, cx: tv.cx, cy: tv.cy }; c.classList.add('drag'); });
+  window.addEventListener('mouseup', () => { drag = null; c.classList.remove('drag'); });
+  c.addEventListener('mouseleave', () => { tv.hover = null; $('treeTip').classList.add('hidden'); drawTree(); });
+  c.addEventListener('mousemove', (e) => {
+    const r = c.getBoundingClientRect();
+    if (drag) {
+      tv.cx = drag.cx - (e.clientX - drag.x) / tv.scale; tv.cy = drag.cy - (e.clientY - drag.y) / tv.scale;
+      tv.user = true; $('treeTip').classList.add('hidden'); drawTree(); return;
+    }
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    let best = null, bd = 14 * 14;
+    for (const id in TREE.nodes) {
+      const n = TREE.nodes[id];
+      if (n[2] === 4 || n[2] === 5) continue;
+      const [x, y] = toScreen(n[0], n[1], r.width, r.height);
+      const d = (x - mx) ** 2 + (y - my) ** 2;
+      if (d < bd) { bd = d; best = +id; }
+    }
+    if (best !== tv.hover) { tv.hover = best; drawTree(); }
+    const tip = $('treeTip');
+    if (best == null) { tip.classList.add('hidden'); return; }
+    let html = '<b>' + esc(nodeName(best, tv.cls)) + '</b>';
+    html += nodeStats(best, tv.cls).map((s) => '<div class="st">' + esc(s) + '</div>').join('');
+    if (TREE.nodes[best][2] === 6 && tv.attr && tv.attr[best]) html += '<div class="st">Guide: ' + ATTR_NAME[tv.attr[best]] + '</div>';
+    if (tv.off.has(best)) html += '<div class="tg off">Taken, not in the guide</div>';
+    else if (tv.refund.has(best)) html += '<div class="tg refund">Refund: this stage no longer uses it</div>';
+    else if (tv.taken.has(best)) html += '<div class="tg">Taken</div>';
+    else if (tv.guide.has(best)) { const d = tv.dist.get(best); html += '<div class="tg">Guide wants this' + (d != null ? ' · ' + d + ' pt' + (d === 1 ? '' : 's') + ' away' : '') + '</div>'; }
+    tip.innerHTML = html;
+    tip.classList.remove('hidden');
+    const tx = Math.min(mx + 14, r.width - tip.offsetWidth - 4);
+    const ty = my + 14 + tip.offsetHeight > r.height ? my - tip.offsetHeight - 10 : my + 14;
+    tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
+  });
+  c.addEventListener('dblclick', () => { tv.user = false; fitTree(); drawTree(); });
+  $('treeFit').addEventListener('click', () => { tv.user = false; fitTree(); drawTree(); });
+  new ResizeObserver(() => { if (!tv.user) fitTree(); drawTree(); }).observe(c);
+})();
+
+// ---------- gem shopping list ----------
+// What to cut for the stage being viewed: skills from Uncut Skill Gems, auras/buffs from Uncut Spirit Gems,
+// supports engraved from Uncut Support Gems of the right tier. Click a row once you have that gem.
+function renderGemShop(b, idx, lv, rows) {
+  const owned = S.player.gemsOwned || {};
+  const gi = (g) => (b.gemInfo || {})[g];
+  const prev = idx > 0 ? b.phases[idx - 1] : null;
+  const prevSet = new Set(prev ? prev.gems.flatMap(([s, sups]) => [s].concat(sups)) : []);
+  const groups = { skill: [], spirit: [], support: [], special: [] };
+  const seen = new Set();
+  for (const [skill, sups] of rows) {
+    for (const g of [skill].concat(sups)) {
+      if (seen.has(g)) continue; seen.add(g);
+      const u = gi(g);
+      const kind = !u ? 'skill' : u.special ? 'special' : u.support ? 'support' : u.spirit ? 'spirit' : 'skill';
+      groups[kind].push({ g, u, isNew: prev && !prevSet.has(g), locked: u && u.level > lv && !u.approx, soon: u && u.approx && u.level > lv });
+    }
+  }
+  groups.support.sort((x, y) => (x.u ? x.u.tier : 9) - (y.u ? y.u.tier : 9));
+  const title = { skill: 'Uncut Skill Gems', spirit: 'Uncut Spirit Gems', support: 'Uncut Support Gems', special: 'Granted or special drop (not cut)' };
+  let need = 0, have = 0;
+  const html = [];
+  const gotList = [];
+  let firstMissing = null;
+  for (const k of ['skill', 'spirit', 'support', 'special']) {
+    const shown = groups[k].filter((e) => k === 'special' || !owned[e.g]);
+    for (const e of groups[k]) if (k !== 'special') { need++; if (owned[e.g]) { have++; gotList.push(e.g); } }
+    if (!shown.length) continue;
+    html.push('<div class="gshead">' + title[k] + '</div>');
+    for (const e of shown) {
+      const got = false;
+      if (!firstMissing && k !== 'special' && !e.locked && !e.soon) firstMissing = { e, k };
+      let req = '';
+      if (e.u && k === 'support') req = 'tier ' + e.u.tier + (e.soon ? ', drops around lvl ' + e.u.level : '');
+      else if (e.u && (k === 'skill' || k === 'spirit')) req = 'cut at level ' + Math.max(e.u.tier, 1) + '+' + (e.locked ? ', usable at char lvl ' + e.u.level : '');
+      html.push('<div class="gsrow' + (got ? ' got' : '') + (e.locked || e.soon ? ' later' : '') + '"' + (k !== 'special' ? ' data-act="gem" data-name="' + esc(e.g) + '"' : '') + '>' +
+        (k !== 'special' ? '<span class="box"></span>' : '') + '<span class="gn">' + esc(e.g) + '</span>' + (e.isNew ? '<span class="new">NEW</span>' : '') +
+        (req ? '<span class="gr">' + esc(req) + '</span>' : '') + '</div>');
+    }
+  }
+  if (gotList.length) html.push('<div class="gsgot"><span class="k">In hand:</span> ' + gotList.map((g) => '<span class="gchip" data-act="gem" data-name="' + esc(g) + '" title="Click to untick">' + esc(g) + '</span>').join(' ') + '</div>');
+  if (idx === S.phaseIdx) {
+    const from = { skill: 'Uncut Skill Gem', spirit: 'Uncut Spirit Gem', support: 'Uncut Support Gem' };
+    NOW.gem = firstMissing ? 'Cut <b>' + esc(firstMissing.e.g) + '</b> <span class="dim">from an ' + from[firstMissing.k] + '</span>' : null;
+  }
+  $('gemCount').textContent = need ? '· ' + have + '/' + need + ' in hand' : '';
+  let pick = '';
+  const gp = S.gemPick;
+  if (gp) {
+    pick = '<div class="gempick">Copied <b>' + esc(gp.name) + '</b>. Who has it?' + gp.who.map((w) => '<button data-act="gempick" data-who="' + w + '">P' + (w + 1) + '</button>').join('') +
+      (gp.who.length > 1 ? '<button data-act="gempick" data-who="all">Both</button>' : '') + '<button data-act="gempick" data-who="skip">Skip</button></div>';
+  }
+  const how = S.keyHook === 'ctrl+c' ? 'Hover a gem in game and press Ctrl+C.'
+    : 'Hover a gem in game, press Ctrl+C, then ' + (S.keyHookOk ? 'Ctrl+Shift+C' : '<span class="bad">Read copied item</span> (Ctrl+Shift+C is taken by another app)') + '.';
+  // Gems already socketed can't be copied, so offer a one-click "I have these" for everything usable now.
+  const usable = [];
+  for (const k of ['skill', 'spirit', 'support']) for (const e of groups[k]) if (!owned[e.g] && !e.locked && !e.soon) usable.push(e.g);
+  const bulk = usable.length ? '<button class="mini gsbulk" data-act="gemsBulk" data-names="' + esc(usable.join('|')) + '">I already have all ' + usable.length + ' usable now</button>' : '';
+  const scan = '<div class="gsscan">Open the skills window in game and press <b>Ctrl+Shift+G</b> to scan for equipped gems. For a support gem, hover it and press it again. <button class="mini" data-act="scanGems">Scan now</button></div>';
+  $('gemshop').innerHTML = pick + scan + bulk + html.join('') + '<div class="dim gsh">' + how + ' <button class="mini" data-act="readClip">Read copied item</button> Or click a gem to tick it.</div>';
+}
+
+// ---------- Now card: the few things worth a glance ----------
+const NOW = {};
+// Ranked by urgency: things that change what you do right now come first.
+function renderNow() {
+  if (NOW.upgrade && Date.now() - NOW.upgradeAt > 15 * 60 * 1000) NOW.upgrade = null;
+  const items = [];
+  const add = (rank, label, html, cls, sec) => { if (html) items.push({ rank, label, html, cls, sec }); };
+  add(100, 'Gear', NOW.upgrade, 'hot', 'gear');
+  add(90, 'Respec', NOW.refund, 'warn', 'passives');
+  add(NOW.resCls === 'warn' ? 80 : 30, 'Resist', NOW.res, NOW.resCls, 'res');
+  add(75, 'Attributes', NOW.attr, 'warn', 'attrs');
+  add(70, 'Passive', NOW.passive, '', 'passives');
+  add(60, 'Gem', NOW.gem, '', 'gems');
+  add(50, 'Quest', NOW.quest, '', 'quests');
+  add(20, 'Next stage', NOW.stage, 'soft', 'next');
+  items.sort((a, b) => b.rank - a.rank);
+  $('now').innerHTML = items.map((x) => '<div class="nowrow ' + (x.cls || '') + '" data-goto="' + x.sec + '"><span class="nk">' + x.label + '</span><span class="nv">' + x.html + '</span></div>').join('') ||
+    '<div class="dim">Nothing pressing right now.</div>';
+}
+
+// "Less" view: only the Now card, the last copied item and the passive tree. Everything else sits behind one button.
+let LESS = localStorageSafe('less:' + pid) !== '0';
+function applyLess() {
+  document.body.classList.toggle('less', LESS);
+  const b = document.getElementById('moreBtn');
+  if (b) b.textContent = LESS ? 'Show skills, gems, quests, gear and more  \u25BE' : 'Show less  \u25B4';
+  if (typeof render === 'function' && S) requestAnimationFrame(() => render());
+}
+applyLess();
+document.addEventListener('click', (e) => {
+  const row = e.target.closest('.nowrow');
+  if (!row || e.target.closest('[data-act]')) return;
+  const sec = document.querySelector('section[data-sec="' + row.dataset.goto + '"]');
+  if (!sec) return;
+  sec.classList.remove('closed');
+  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  sec.classList.add('flash'); setTimeout(() => sec.classList.remove('flash'), 1200);
+});
+
+// ---------- resistances ----------
+function treeRes(cls) {
+  const r = { fire: 0, cold: 0, lightning: 0, chaos: 0 };
+  if (!TREE) return r;
+  for (const id of S.player.taken || []) {
+    if (!TREE.nodes[id]) continue;
+    for (const st of nodeStats(id, cls)) {
+      let m;
+      if ((m = st.match(/^\+(\d+)% to all Elemental Resistances/i))) { r.fire += +m[1]; r.cold += +m[1]; r.lightning += +m[1]; }
+      else if ((m = st.match(/^\+(\d+)% to (Fire|Cold|Lightning|Chaos) Resistance$/i))) r[m[2].toLowerCase()] += +m[1];
+    }
+  }
+  return r;
+}
+function renderRes(b, idx) {
+  const R = S.res;
+  NOW.res = null;
+  if (!R) { $('res').innerHTML = ''; return; }
+  const t = treeRes(b.className);
+  const ele = ['fire', 'cold', 'lightning'].map((k) => ({ k, v: R.gear[k] + R.quest[k] + t[k] + R.penalty })).sort((x, y) => x.v - y.v);
+  if (ele[0].v < 75) {
+    NOW.res = 'Lowest: <b>' + (ele[0].k === 'lightning' ? 'Lightning' : ele[0].k[0].toUpperCase() + ele[0].k.slice(1)) + ' ' + ele[0].v + '%</b> <span class="dim">of 75' + (R.gearItems ? '' : ', gear not saved') + '</span>';
+    NOW.resCls = ele[0].v < 30 && R.gearItems ? 'warn' : '';
+  }
+  const cell = (k, label) => {
+    const pen = k === 'chaos' ? 0 : R.penalty;
+    const v = R.gear[k] + R.quest[k] + t[k] + pen;
+    const cls = k === 'chaos' ? (v < 0 ? 'short' : '') : v >= 75 ? 'capped' : v < 30 ? 'short' : 'mid';
+    return '<span class="' + cls + '">' + label + ' <b>' + v + '%</b>' + (k !== 'chaos' ? '<span class="dim">/75</span>' : '') + '</span>';
+  };
+  let html = '<div class="attrs res">' + cell('fire', 'Fire') + cell('cold', 'Cold') + cell('lightning', 'Light') + cell('chaos', 'Chaos') + '</div>';
+  const sum = (o) => o.fire + o.cold + o.lightning + o.chaos;
+  html += '<div class="attrnote dim">Gear +' + sum(R.gear) + ', quests +' + sum(R.quest) + ', tree +' + sum(t) + ' (all resists added up), act penalty ' + R.penalty + '% (estimate, ' + esc(R.act || 'no act yet') + ').' +
+    (R.gearItems ? '' : ' <span class="short">No gear saved yet: Ctrl+C a worn item and click "I\'m wearing this".</span>') + ' Your character sheet is the final word.</div>';
+  $('res').innerHTML = html;
+}
+
+// ---------- session stats ----------
+function dur(ms) { const m = Math.round(ms / 60000); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
+function renderStats() {
+  const st = S.stats || {};
+  const parts = [];
+  if (st.sessionStart) parts.push('Session ' + dur(Date.now() - st.sessionStart));
+  if (st.curAct && st.actTime && st.actTime[st.curAct]) parts.push(st.curAct + ' ' + dur(st.actTime[st.curAct]));
+  parts.push('Deaths ' + (st.deathsSession || 0) + ' this session' + (st.deathsTotal > st.deathsSession ? ', ' + st.deathsTotal + ' total' : ''));
+  if (st.worstZone && st.worstCount > 1) parts.push('worst: ' + st.worstZone + ' (' + st.worstCount + ')');
+  $('stats').textContent = parts.join(' · ');
+  const acts = Object.entries(st.actTime || {});
+  $('stats').title = acts.length ? 'Time per act: ' + acts.map(([a, t]) => a + ' ' + dur(t)).join(', ') : '';
+}
+setInterval(() => { if (S) renderStats(); }, 60000);
+
+// ---------- quest rewards ----------
+function renderQuests() {
+  const qs = S.quests || [];
+  const done = qs.filter((q) => q.done).length;
+  const spirit = qs.filter((q) => q.done).reduce((s, q) => { const m = q.reward.match(/\+(\d+) to Spirit/); return s + (m ? +m[1] : 0); }, 0);
+  const wsp = qs.filter((q) => q.done && /Weapon Set Passive/.test(q.reward)).length * 2;
+  $('questCount').textContent = '· ' + done + '/' + qs.length + ' · ' + spirit + ' Spirit, ' + wsp + ' weapon set points earned';
+  const z = (S.zone || '').toLowerCase();
+  const acts = [...new Set(qs.map((q) => q.act))];
+  const here = qs.find((q) => q.area.toLowerCase() === z);
+  const focusAct = here ? here.act : (qs.find((q) => !q.done) || qs[qs.length - 1] || {}).act;
+  const rows = [];
+  for (const act of acts) {
+    const list = qs.filter((q) => q.act === act);
+    const d = list.filter((q) => q.done).length;
+    if (act !== focusAct) { rows.push('<div class="qact dim">' + esc(act) + ' · ' + d + '/' + list.length + '</div>'); continue; }
+    rows.push('<div class="qact">' + esc(act) + ' · ' + d + '/' + list.length + '</div>');
+    const doneQ = list.filter((q) => q.done);
+    if (doneQ.length) rows.push('<div class="gsgot"><span class="k">Done:</span> ' + doneQ.map((q) => '<span class="gchip" data-act="quest" data-key="' + esc(q.key) + '" title="' + esc(q.reward) + '. Click to untick.">' + esc(q.area) + '</span>').join(' ') + '</div>');
+    const nextQ = (here && !here.done) ? here : list.find((q) => !q.done);
+    NOW.quest = nextQ ? (nextQ === here ? 'Here: ' : 'Next: ') + '<b>' + esc(nextQ.area) + '</b> <span class="dim">' + esc(nextQ.reward) + '</span>' +
+      ' <button class="mini nowdone" data-act="quest" data-key="' + esc(nextQ.key) + '" title="Got this reward? Tick it now.">Done</button>' : null;
+    for (const q of list) {
+      if (q.done) continue;
+      const isHere = q.area.toLowerCase() === z;
+      rows.push('<div class="qrow' + (q.done ? ' done' : '') + (isHere ? ' here' : '') + '" data-act="quest" data-key="' + esc(q.key) + '" title="' + (q.manual ? 'Set by you. ' : 'Ticked from the game log. ') + 'Click to toggle.">' +
+        '<span class="box"></span><span class="qa">' + esc(q.area) + '</span> <span class="qn">' + esc(q.name) + '</span>' + (isHere ? ' <span class="qhere">you are here</span>' : '') +
+        '<div class="qr">' + esc(q.reward) + '</div></div>');
+    }
+  }
+  $('quests').innerHTML = rows.join('');
+}
+
+function renderVendor(b) {
+  const v = b.vendor || [];
+  $('vendor').innerHTML = v.length ? v.map((x, i) => '<div class="vrow"><button class="mini" data-act="copy" data-i="' + i + '">Copy</button> <span class="vl">' + esc(x.label) + '</span><code>' + esc(x.text) + '</code></div>').join('') + '<div class="dim vh">Paste into the search box in a vendor window to highlight useful items.</div>' : '<span class="dim">This guide has no vendor search string.</span>';
+}
+
+function ago(iso) {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + ' min ago';
+  const h = Math.round(m / 60);
+  return h < 48 ? h + ' h ago' : Math.round(h / 24) + ' days ago';
+}
+
+// ---------- attributes from the tree you've allocated ----------
+const CLASS_BASE = { Duelist: [11, 11, 7], Ranger: [7, 15, 7], Mercenary: [11, 11, 7], Huntress: [7, 15, 7] };
+function treeAttributes(cls, ph) {
+  const base = (S.build && S.build.classBase) || CLASS_BASE[cls] || [0, 0, 0];
+  const tot = { str: base[0], dex: base[1], int: base[2] };
+  let flex = 0;
+  const guideAttr = Object.fromEntries(((ph.tree && ph.tree.attr) || []).map(([n, a]) => [n, a]));
+  if (!TREE) return { tot, flex };
+  for (const id of S.player.taken || []) {
+    const n = TREE.nodes[id];
+    if (!n) continue;
+    if (n[2] === 6) {
+      const a = guideAttr[id];
+      if (a === 's') tot.str += 5; else if (a === 'd') tot.dex += 5; else if (a === 'i') tot.int += 5; else flex++;
+      continue;
+    }
+    for (const st of nodeStats(id, cls)) {
+      let m;
+      if ((m = st.match(/^\+(\d+) to all Attributes/i))) { tot.str += +m[1]; tot.dex += +m[1]; tot.int += +m[1]; }
+      else if ((m = st.match(/^\+(\d+) to (Strength|Dexterity|Intelligence) and (Strength|Dexterity|Intelligence)/i))) { for (const w of [m[2], m[3]]) tot[w.slice(0, 3).toLowerCase()] += +m[1]; }
+      else if ((m = st.match(/^\+(\d+) to (Strength|Dexterity|Intelligence)$/i))) tot[m[2].slice(0, 3).toLowerCase()] += +m[1];
+    }
+  }
+  return { tot, flex };
+}
+
+function renderAttrs(b, ph, idx) {
+  const { tot, flex } = treeAttributes(b.className, ph);
+  NOW.attr = null;
+  const tracked = (S.player.taken || []).length > 0;
+  const cell = (k, label) => {
+    const need = ph.attrs[k] || 0;
+    const have = tot[k];
+    const short = tracked && have + flex * 5 < need;
+    return '<span class="' + (short ? 'short' : '') + '">' + label + ' ' + (tracked ? '<b>' + have + '</b><span class="dim">/' + need + '</span>' : '<b>' + need + '</b>') + '</span>';
+  };
+  let html = '<div class="attrs">' + cell('str', 'Str') + cell('dex', 'Dex') + cell('int', 'Int') + '</div>';
+  if (tracked) {
+    const shortOn = ['str', 'dex', 'int'].filter((k) => tot[k] < (ph.attrs[k] || 0));
+    html += '<div class="attrnote dim">From your tree vs guide target' + (flex ? ', plus ' + flex + ' flexible +5 point' + (flex > 1 ? 's' : '') : '') + '. Gear adds more.' +
+      (shortOn.length ? ' <span class="short">Short on ' + shortOn.map((k) => k.toUpperCase()).join(', ') + ' without gear.</span>' : '') + '</div>';
+    if (shortOn.length && idx === S.phaseIdx) NOW.attr = 'Short on ' + shortOn.map((k) => '<b>' + k.toUpperCase() + '</b> ' + tot[k] + '/' + ph.attrs[k]).join(', ') + ' <span class="dim">before gear</span>';
+  }
+  $('attrs').innerHTML = html;
+}
+
+function renderTicks(el, kind, list, show, countEl) {
+  const t = Object.assign({}, S.player.ticks || {});
+  if (kind === 'a') for (const n of S.player.ascTaken || []) t['a:' + n] = true;
+  const done = list.filter((n) => t[kind + ':' + n]).length;
+  $(countEl).textContent = done + '/' + list.length;
+  const editing = S.interact;
+  // Locked: show only the next few. Edit: show all so you can tick them.
+  const rows = editing ? list : list.filter((n) => !t[kind + ':' + n]).slice(0, show);
+  const rest = editing ? 0 : list.filter((n) => !t[kind + ':' + n]).length - rows.length;
+  $(el).innerHTML = rows.map((n) => {
+    const isDone = !!t[kind + ':' + n];
+    return '<div class="tick' + (isDone ? ' done' : '') + '" data-act="tick" data-kind="' + kind + '" data-name="' + esc(n) + '"><span class="box"></span>' + esc(n) + '</div>';
+  }).join('') + (rest > 0 ? '<div class="more">+' + rest + ' more</div>' : '') + (!rows.length ? '<span class="dim">All taken.</span>' : '');
+}
+
+function shortMod(m) {
+  return m
+    .replace(/^Adds (\d+) to (\d+) (\w+) [Dd]amage to Attacks$/, '$1-$2 $3 to attacks')
+    .replace(/to maximum Life/, 'life')
+    .replace(/to Level of all (\w+) Skills/, '$1 skills')
+    .replace(/ Resistance$/, ' res')
+    .replace(/increased Movement Speed/, 'move speed')
+    .replace(/increased Attack Speed/, 'attack speed')
+    .replace(/increased Evasion Rating/, 'inc evasion')
+    .replace(/to Evasion Rating/, 'evasion');
+}
+
+// ---------- item card ----------
+function renderItem(ev) {
+  const r = ev.results[pid];
+  const o = ev.results[1 - pid];
+  const card = $('item');
+  if (!r) { card.classList.add('hidden'); return; }
+
+  let html = '<div class="t ' + esc(ev.rarity) + '">' + esc(ev.name) + '</div>';
+  if (ev.base && ev.base !== ev.name) html += '<div class="meta">' + esc(ev.base) + (r.slotLabel ? ' · ' + esc(r.slotLabel) : '') + '</div>';
+  else if (r.slotLabel) html += '<div class="meta">' + esc(r.slotLabel) + '</div>';
+
+  let vt = VERDICT_TEXT[r.verdict] || '';
+  if (r.verdict === 'upgrade' && r.pctEq != null) vt += ' +' + r.pctEq + '%';
+  if (r.verdict === 'skip' && r.pctEq != null) vt += ' ' + r.pctEq + '%';
+  if (r.verdict === 'side' && r.pctEq != null) vt += ' ' + (r.pctEq >= 0 ? '+' : '') + r.pctEq + '%';
+  if (r.verdict === 'na') vt = (r.lines && r.lines[0]) || 'Not for this build';
+  html += '<div class="verdict v-' + r.verdict + '">' + esc(vt) + '</div>';
+
+  const info = [];
+  if (r.pctTarget != null) info.push(r.pctTarget >= 150 ? 'beats guide target' : r.pctTarget + '% of guide target');
+  if (!r.hasEquipped && r.kind === 'item' && r.verdict !== 'na') info.push('no worn item saved');
+  if (r.notes) info.push(...r.notes);
+  if (r.lines && r.verdict !== 'na') info.push(...r.lines);
+  if (info.length) html += '<div class="meta">' + info.map(esc).join(' · ') + '</div>';
+
+  if (r.matched && r.matched.length) {
+    html += '<ul>' + r.matched.map((m) => '<li class="' + (m.ok ? 'ok' : 'miss') + (m.must ? ' must' : '') + '">' + esc(shortMod(m.text)) + '</li>').join('') + '</ul>';
+  }
+
+  if (o && o.verdict && o.verdict !== 'na') {
+    const otherName = pid === 0 ? 'P2' : 'P1';
+    let ot = VERDICT_TEXT[o.verdict] || o.verdict;
+    if (o.pctEq != null && o.verdict === 'upgrade') ot += ' +' + o.pctEq + '%';
+    else if (o.pctTarget != null) ot += o.pctTarget >= 150 ? ' (beats target)' : ' (' + o.pctTarget + '% of target)';
+    html += '<div class="other">' + otherName + ': <b>' + esc(ot) + '</b></div>';
+  }
+
+  if (r.slot && r.kind === 'item' && r.verdict !== 'na') html += '<button class="edit-only" data-act="equip">I\'m wearing this</button>';
+
+  card.innerHTML = html;
+  card.classList.remove('hidden');
+
+  clearTimeout(itemTimer);
+  if (DASH) return; // dashboard keeps the last item until the next copy
+  const quiet = r.verdict === 'na';
+  itemTimer = setTimeout(() => { if (!S || !S.interact) { card.classList.add('hidden'); lastItem = null; } }, quiet ? 6000 : 30000);
+}
+
+window.overlay.onState((s) => {
+  const phaseChanged = S && S.phaseIdx !== s.phaseIdx;
+  S = s;
+  if (phaseChanged) viewIdx = null;
+  render();
+});
+
+window.overlay.onItem((ev) => {
+  lastItem = ev;
+  renderItem(ev);
+  const r = ev.results[pid];
+  if (r && (r.verdict === 'upgrade' || r.verdict === 'unique')) {
+    NOW.upgrade = (r.verdict === 'unique' ? 'Build unique: ' : 'Upgrade: ') + '<b>' + esc(ev.name) + '</b>' + (r.pctEq != null && r.verdict === 'upgrade' ? ' +' + r.pctEq + '%' : '') + (r.slotLabel ? ' <span class="dim">' + esc(r.slotLabel) + '</span>' : '');
+    NOW.upgradeAt = Date.now();
+    renderNow();
+  }
+  const strip = $('strip');
+  if (r && (r.verdict === 'upgrade' || r.verdict === 'unique')) {
+    const cls = r.verdict === 'unique' ? 'flash-unique' : 'flash';
+    strip.classList.add(cls);
+    setTimeout(() => strip.classList.remove(cls), 3500);
+    toast(r.verdict === 'unique' ? 'Build unique' : 'Upgrade: ' + (r.slotLabel || ''));
+  }
+});
+
+window.overlay.onToast((t) => toast(t.text));
+
+function toast(text) {
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3000);
+}

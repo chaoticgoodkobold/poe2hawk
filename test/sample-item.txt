@@ -1,0 +1,17 @@
+Item Class: Gloves
+Rarity: Rare
+Doom Grip
+Stocky Mitts
+--------
+Armour: 61 (augmented)
+--------
+Requirements:
+Level: 24
+Str: 33
+--------
+Item Level: 31
+--------
+Adds 4 to 8 Physical Damage to Attacks
+8% increased Attack Speed
++42 to maximum Life
++18% to Fire Resistance
