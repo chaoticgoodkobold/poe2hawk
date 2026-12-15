@@ -211,6 +211,10 @@ function render() {
 function renderNext(b, idx, lv) {
   const nx = b.phases[idx + 1];
   const ph = b.phases[idx];
+  if (idx === S.phaseIdx) {
+    NOW.prog = NOW.prog || {};
+    NOW.prog.stage = [Math.max(0, Math.min(lv, ph.max) - ph.min + 1), ph.max - ph.min + 1];
+  }
   if (idx === S.phaseIdx) NOW.stage = nx ? '<b>' + esc(nx.name) + '</b> <span class="dim">' + (nx.min - lv > 0 ? 'in ' + (nx.min - lv) + ' level' + (nx.min - lv === 1 ? '' : 's') : 'now') + (nx.note ? ': ' + esc(nx.note) : '') + '</span>' : null;
   if (!nx) { $('nextAt').textContent = ''; $('next').innerHTML = '<span class="dim">This is the final stage.</span>'; return; }
   const toGo = nx.min - lv;
@@ -295,6 +299,7 @@ function renderPassives(b, idx) {
   computeTreeState(b, idx);
   const takenInGuide = [...tv.guide].filter((n) => tv.taken.has(n)).length;
   $('passCount').textContent = takenInGuide + '/' + tv.guide.size + ' guide points' + (S.player.tracking ? '' : ' · waiting for log');
+  if (live) { NOW.prog = NOW.prog || {}; NOW.prog.pass = [takenInGuide, tv.guide.size]; }
   const big = [...tv.guide].filter((n) => !tv.taken.has(n) && [1, 2, 3].includes(TREE.nodes[n][2]));
   big.sort((x, y) => (tv.dist.get(x) ?? 99) - (tv.dist.get(y) ?? 99));
   const nextSmall = [...tv.guide].filter((n) => !tv.taken.has(n) && tv.dist.get(n) === 1);
@@ -540,6 +545,7 @@ function renderGemShop(b, idx, lv, rows) {
     NOW.gem = firstMissing ? 'Cut <b>' + esc(firstMissing.e.g) + '</b> <span class="dim">from an ' + from[firstMissing.k] + '</span>' : null;
   }
   $('gemCount').textContent = need ? '· ' + have + '/' + need + ' in hand' : '';
+  if (idx === S.phaseIdx) { NOW.prog = NOW.prog || {}; NOW.prog.gems = need ? [have, need] : null; }
   let pick = '';
   const gp = S.gemPick;
   if (gp) {
@@ -558,6 +564,24 @@ function renderGemShop(b, idx, lv, rows) {
 
 // ---------- Now card: the few things worth a glance ----------
 const NOW = {};
+// Small line icons for the Now card (inline SVG, drawn with the text color).
+const ICON = {
+  Gear: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
+  Respec: '<path d="M4 12a8 8 0 0 1 13.6-5.7L20 8"/><path d="M20 3v5h-5"/><path d="M20 12a8 8 0 0 1-13.6 5.7L4 16"/><path d="M4 21v-5h5"/>',
+  Resist: '<path d="M12 3c3 4 6 6.5 6 10.5a6 6 0 0 1-12 0C6 9.5 9 7 12 3z"/>',
+  Attributes: '<path d="M5 20V11"/><path d="M12 20V5"/><path d="M19 20v-7"/>',
+  Passive: '<circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',
+  Gem: '<path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18M9 4l3 16 3-16"/>',
+  Quest: '<path d="M6 21V4"/><path d="M6 4h11l-2 4 2 4H6"/>',
+  'Next stage': '<path d="M5 12h13"/><path d="M13 6l6 6-6 6"/>'
+};
+const icon = (k) => ICON[k] ? '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>' : '';
+let nowSeen = new Set();
+function progBar(label, a, b) {
+  const pct = b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0;
+  return '<div class="pbar"><div class="pl"><span>' + label + '</span><b>' + a + ' / ' + b + '</b></div><div class="track"><div class="fill" data-w="' + pct + '"></div></div></div>';
+}
+
 // Ranked by urgency: things that change what you do right now come first.
 function renderNow() {
   if (NOW.upgrade && Date.now() - NOW.upgradeAt > 15 * 60 * 1000) NOW.upgrade = null;
@@ -572,8 +596,24 @@ function renderNow() {
   add(50, 'Quest', NOW.quest, '', 'quests');
   add(20, 'Next stage', NOW.stage, 'soft', 'next');
   items.sort((a, b) => b.rank - a.rank);
-  $('now').innerHTML = items.map((x) => '<div class="nowrow ' + (x.cls || '') + '" data-goto="' + x.sec + '"><span class="nk">' + x.label + '</span><span class="nv">' + x.html + '</span></div>').join('') ||
-    '<div class="dim">Nothing pressing right now.</div>';
+  const P = NOW.prog || {};
+  const bars = [P.stage ? progBar('Stage', P.stage[0], P.stage[1]) : '', P.pass ? progBar('Passives', P.pass[0], P.pass[1]) : '', P.gems ? progBar('Gems in hand', P.gems[0], P.gems[1]) : ''].join('');
+  const seen = new Set();
+  const rows = items.map((x) => {
+    const key = x.label + '|' + x.html.replace(/<[^>]+>/g, '');
+    seen.add(key);
+    return '<div class="nowrow ' + (x.cls || '') + (nowSeen.has(key) ? '' : ' enter') + '" data-goto="' + x.sec + '"><span class="nk">' + icon(x.label) + x.label + '</span><span class="nv">' + x.html + '</span></div>';
+  }).join('');
+  nowSeen = seen;
+  $('now').innerHTML = (bars ? '<div class="prog">' + bars + '</div>' : '') + (rows || '<div class="dim">Nothing pressing right now.</div>');
+  // set widths after insert so the bars slide to their value
+  const prev = renderNow.widths || {};
+  $('now').querySelectorAll('.fill').forEach((f, i) => { f.style.width = (prev[i] != null ? prev[i] : 0) + '%'; });
+  requestAnimationFrame(() => {
+    const w = {};
+    $('now').querySelectorAll('.fill').forEach((f, i) => { f.style.width = f.dataset.w + '%'; w[i] = f.dataset.w; });
+    renderNow.widths = w;
+  });
 }
 
 // "Less" view: only the Now card, the last copied item and the passive tree. Everything else sits behind one button.
@@ -821,6 +861,7 @@ function renderItem(ev) {
 
   card.innerHTML = html;
   card.classList.remove('hidden');
+  if (renderItem.lastKey !== ev.at) { renderItem.lastKey = ev.at; card.classList.remove('enter'); void card.offsetWidth; card.classList.add('enter'); }
 
   clearTimeout(itemTimer);
   if (DASH) return; // dashboard keeps the last item until the next copy

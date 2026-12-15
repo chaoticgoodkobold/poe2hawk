@@ -1,0 +1,109 @@
+/* ===== PoE2-style theme: dark stone panels, gold serif headings, tooltip-like item card ===== */
+:root {
+  --gold: #c8a96a;
+  --gold-hi: #e9d3a0;
+  --edge: #4a3d2a;
+  --stone1: #1c1814;
+  --stone2: #0f0d0b;
+  --text: #e6dccb;
+  --dim: #8f8573;
+  --line: rgba(200, 169, 106, 0.15);
+  --bg2: rgba(255, 236, 200, 0.035);
+  --rare: #ffff77;
+  --magic: #8888ff;
+  --unique: #c87a3d;
+  --serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+}
+body { color: var(--text); }
+
+/* panel */
+.strip {
+  background: linear-gradient(180deg, rgba(30, 25, 20, 0.92), rgba(14, 12, 10, 0.92));
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.05);
+}
+body.dash .strip {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(200, 169, 106, 0.07), transparent 55%),
+    linear-gradient(180deg, var(--stone1), var(--stone2));
+  border-left: 4px solid var(--accent);
+}
+
+/* header */
+.hd { padding-bottom: 4px; border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, var(--accent), rgba(200,169,106,0.35) 40%, transparent) 1; }
+.cls { font-family: var(--serif); color: var(--gold-hi); letter-spacing: 0.02em; }
+.tag { font-family: var(--serif); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent); }
+.lv { font-family: var(--serif); }
+.stats { color: var(--dim); }
+
+/* section headings: gold serif small caps */
+h3 { font-family: var(--serif); font-weight: 600; color: var(--gold); letter-spacing: 0.08em; }
+section { border-top: 1px solid transparent; border-image: linear-gradient(90deg, rgba(200,169,106,0.3), transparent 80%) 1; }
+section:not(.pinned) h3::before { color: var(--gold); opacity: 0.7; }
+.phase { font-family: var(--serif); color: var(--gold-hi); }
+
+/* Now card */
+.now {
+  background: linear-gradient(180deg, rgba(44, 36, 26, 0.85), rgba(20, 17, 13, 0.9));
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.06), 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+.nowrow .nk { display: flex; align-items: center; gap: 6px; font-family: var(--serif); color: var(--gold); letter-spacing: 0.06em; }
+.nowrow .ico { width: 15px; height: 15px; flex: none; opacity: 0.9; }
+.nowrow.warn .nk { color: #e8846a; }
+.nowrow.hot .nk { color: #7ddc8a; }
+.nowrow.soft .nk { color: var(--dim); }
+.nowrow .nv b { color: #fff3dc; }
+body.dash .nowrow { grid-template-columns: 128px 1fr; }
+
+/* progress bars */
+.prog { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 6px; padding-bottom: 7px; border-bottom: 1px solid var(--line); }
+.pbar .pl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--dim); margin-bottom: 3px; }
+.pbar .pl b { color: var(--text); font-weight: 600; }
+.pbar .track { height: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(200, 169, 106, 0.18); overflow: hidden; }
+.pbar .fill { height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, #000), var(--accent)); transition: width 0.6s ease; }
+body.dash .pbar .pl { font-size: 11.5px; }
+body.dash .pbar .track { height: 8px; }
+
+/* item card in the style of a game tooltip */
+.card {
+  background: linear-gradient(180deg, rgba(12, 10, 8, 0.96), rgba(8, 7, 6, 0.96));
+  border: 1px solid #5a4a2e;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 8px 22px rgba(0, 0, 0, 0.4);
+  padding: 0 9px 8px;
+}
+.card .t {
+  margin: 0 -9px 4px; padding: 6px 9px 5px; text-align: center; font-family: var(--serif); font-size: 15px; letter-spacing: 0.02em;
+  border-bottom: 1px solid #3c3122;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.04), transparent);
+}
+.card .t.Rare { background: linear-gradient(90deg, transparent, rgba(255, 255, 119, 0.09), transparent); }
+.card .t.Magic { background: linear-gradient(90deg, transparent, rgba(136, 136, 255, 0.12), transparent); }
+.card .t.Unique { background: linear-gradient(90deg, transparent, rgba(200, 122, 61, 0.16), transparent); }
+.card .t + .meta { text-align: center; margin-top: -2px; }
+body.dash .card .t { font-size: 17px; }
+.verdict { font-family: var(--serif); letter-spacing: 0.06em; }
+.card .other { border-top-color: #3c3122; }
+.craft { border-top-color: #3c3122; }
+.craft .k { font-family: var(--serif); }
+
+/* buttons */
+button.mini, .morebar button, footer button {
+  background: linear-gradient(180deg, #2a2219, #17130e); color: var(--gold-hi);
+  border: 1px solid #5a4a2e; border-radius: 4px;
+}
+button.mini:hover, footer button:hover { border-color: var(--gold); color: #fff3dc; }
+.morebar button { color: var(--gold); font-family: var(--serif); letter-spacing: 0.04em; border-style: solid; }
+
+/* passive tree frame */
+#tree { background: radial-gradient(ellipse at center, #14110d, #090807); border: 1px solid #3c3122; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8); }
+
+/* gentle animations */
+@keyframes enterUp { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes glowIn { 0% { box-shadow: 0 0 0 1px var(--gold), 0 0 22px rgba(200, 169, 106, 0.35); } 100% { box-shadow: inset 0 0 0 1px rgba(0,0,0,0.6), 0 8px 22px rgba(0, 0, 0, 0.4); } }
+.nowrow.enter { animation: enterUp 0.35s ease both; }
+.card.enter { animation: enterUp 0.3s ease both, glowIn 1.2s ease both; }
+.toast { transition: opacity 0.3s, transform 0.3s; }
+@media (prefers-reduced-motion: reduce) { .nowrow.enter, .card.enter { animation: none; } .pbar .fill { transition: none; } }
