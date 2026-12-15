@@ -300,6 +300,35 @@ function phaseFor(build, level) {
 function gearKey(slot) { return slot === 'ring' ? 'ring' : slot; }
 
 // Full evaluation for one player. equipped: {slot: parsedItem | [ring1, ring2]}
+// ---------- gear comparison: item level first, then the build's priority stats, everything else neutral ----------
+function itemLevelOf(it) { return (it && it.req && it.req.level) || (it && it.itemLevel) || 0; }
+// Priority stats: the guide's mods for this slot plus the build's most heavily weighted stats.
+function priorityKeys(build, phase, slot) {
+  const keys = new Set();
+  for (const line of (phase.gear[gearKey(slot)] || [])) {
+    if (/^U:/.test(line)) continue;
+    for (const st of statsFromLine(line.replace(/^!/, ''))) keys.add(st.key);
+  }
+  Object.entries(build.weights || {}).filter(([k, v]) => v > 0 && !/^base_/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 6).forEach(([k]) => keys.add(k));
+  return keys;
+}
+function priorityScore(item, build, phase, slot) {
+  const w = build.weights || {};
+  const keys = priorityKeys(build, phase, slot);
+  const weapon = isWeaponSlot(slot), armourPiece = ARMOUR_SLOTS.has(slot);
+  const lines = item.mods.map((m) => m.text);
+  const { stats } = collectStats(lines, weapon ? 'weapon' : armourPiece ? 'armour' : 'all');
+  let total = 0;
+  for (const [k, v] of Object.entries(stats)) if (keys.has(k)) total += v * (w[k] || 1);
+  if (weapon) total += weaponDps(item, build.dpsWeights).weighted * 1.5; // damage is always a priority on a weapon
+  if (armourPiece) { // the build's own defence type on the base
+    const want = DEF_WANT[build.defence];
+    const bd = baseDefence(item);
+    if (want && bd[want]) total += bd[want] * Math.max(w[want] || 0, BASE_DEF_WEIGHT[want]);
+  }
+  return total;
+}
+
 function evaluate(item, build, player) {
   const level = player.level || 1;
   const phaseIdx = phaseFor(build, level);
@@ -355,24 +384,24 @@ function evaluate(item, build, player) {
   else if (sc.defenceFit === 'hybrid') notes.push('Hybrid base');
 
   let eq = player.equipped && player.equipped[sc.slot];
-  let eqScore = null, eqItem = null;
+  let eqItem = null;
   if (eq) {
-    const list = Array.isArray(eq) ? eq : [eq];
-    for (const e of list.filter(Boolean)) {
-      const t = (scoreItem(e, build) || { total: 0 }).total;
-      if (eqScore == null || t < eqScore) { eqScore = t; eqItem = e; }
-    }
+    // compare against the weakest worn piece (for rings: the lower level one, then fewer priority stats)
+    const list = (Array.isArray(eq) ? eq : [eq]).filter(Boolean);
+    eqItem = list.sort((a, b) => itemLevelOf(a) - itemLevelOf(b) || priorityScore(a, build, phase, sc.slot) - priorityScore(b, build, phase, sc.slot))[0] || null;
   }
-  const levelGap = eqItem && item.req.level && eqItem.req ? item.req.level - (eqItem.req.level || 0) : 0;
-  if (levelGap >= 5) notes.push('Newer base: Lv ' + item.req.level + ' vs worn Lv ' + (eqItem.req.level || 1));
-  else if (levelGap <= -5) notes.push('Older base: Lv ' + (item.req.level || 1) + ' vs worn Lv ' + eqItem.req.level);
+  const newLv = itemLevelOf(item), wornLv = itemLevelOf(eqItem);
+  const levelGap = eqItem && newLv && wornLv ? newLv - wornLv : 0;
 
   let pctEq = null, verdict;
-  if (eqScore != null) {
-    pctEq = eqScore > 0 ? Math.round(((sc.total - eqScore) / eqScore) * 100) : 100;
-    verdict = pctEq >= 10 ? 'upgrade' : pctEq > -10 ? 'side' : 'skip';
-    // Close call on a clearly newer base of the right type: take the newer one.
-    if (verdict === 'side' && pctEq >= 0 && levelGap >= 8 && sc.defenceFit !== 'off') verdict = 'upgrade';
+  if (eqItem) {
+    // 1) item level  2) the build's priority stats  3) everything else counts for nothing
+    const pNew = priorityScore(item, build, phase, sc.slot), pOld = priorityScore(eqItem, build, phase, sc.slot);
+    pctEq = pOld > 0 ? Math.round(((pNew - pOld) / pOld) * 100) : (pNew > 0 ? 100 : 0);
+    if (levelGap <= -5) { verdict = 'skip'; notes.unshift('Lower level: Lv ' + newLv + ' vs worn Lv ' + wornLv); }
+    else if (levelGap >= 5) { verdict = pctEq >= -10 ? 'upgrade' : 'side'; notes.unshift('Higher level: Lv ' + newLv + ' vs worn Lv ' + wornLv); }
+    else verdict = pctEq >= 10 ? 'upgrade' : pctEq > -10 ? 'side' : 'skip';
+    notes.push('Build priority stats ' + (pctEq >= 0 ? '+' : '') + pctEq + '% vs worn');
   } else if (pctTarget != null) {
     verdict = pctTarget >= 70 ? 'good' : pctTarget >= 35 ? 'side' : 'skip';
   } else {
@@ -382,12 +411,14 @@ function evaluate(item, build, player) {
   if (missingMust) notes.push('Missing a must-have mod');
   // A white item of the right type is a crafting base, not a skip.
   if (item.rarity === 'Normal' && verdict === 'skip' && sc.defenceFit !== 'off' && !(item.req.level && item.req.level < level - 15)) verdict = 'base';
+  // With nothing worn to compare: an item far below your level is only a stopgap.
+  if (!eqItem && newLv && newLv < level - 15 && (verdict === 'good' || verdict === 'upgrade')) { verdict = 'side'; notes.push('Low level for you: Lv ' + newLv); }
   // Wrong defence type: never better than a sidegrade unless it is a big jump over what is worn.
   if (sc.defenceFit === 'off' && (verdict === 'good' || (verdict === 'upgrade' && (pctEq == null || pctEq < 25)))) verdict = 'side';
 
   const out = {
     kind: 'item', verdict, title: item.name, slot: sc.slot, slotLabel: SLOT_LABEL[sc.slot] || sc.slot,
-    pctEq, pctTarget, matched, notes, total: Math.round(sc.total), hasEquipped: eqScore != null
+    pctEq, pctTarget, matched, notes, total: Math.round(sc.total), hasEquipped: !!eqItem
   };
   out.craft = craftAdvice(item, build, player, out);
   return out;
