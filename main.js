@@ -405,13 +405,22 @@ function gearCheck(i) {
   return out;
 }
 
+// ---------- where each player's build came from ----------
+function buildLinks(i) {
+  const b = BUILDS[i];
+  const sp = (state.setup.players || [])[i] || {};
+  if (sp.urls && sp.urls.length) return { links: sp.urls, preset: null };
+  if (sp.preset) { const src = (guideRefresh.SOURCES[b.id] || []).map((x) => x.url); return { links: src, preset: (PRESETS[sp.preset] || {}).name || sp.preset }; }
+  return { links: [], preset: null };
+}
+
 function push(i) {
   try { const w = wc(i); if (w) w.setZoomFactor(uiState().scale); } catch (_) {}
   send(i, 'state', {
     pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus,
     interact: isDash() ? true : interact, mode: state.mode,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
-    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus), ui: uiState(), gearCheck: gearCheck(i), flasks: FLASKS,
+    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus), ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
     lastRecap: state.lastRecap && !state.lastRecap.seen ? state.lastRecap : null, recapNow: recapView()
   });
 }
@@ -786,6 +795,7 @@ ipcMain.on('action', (e, a) => {
       state.questManual[a.key] = !q.done;
       saveState(); pushAll(); return;
     }
+    case 'openLink': if (/^https:\/\/(www\.)?mobalytics\.gg\//.test(String(a.url))) shell.openExternal(String(a.url)); return;
     case 'copy': lastClip = String(a.text || ''); clipboard.writeText(lastClip); send(i, 'toast', { kind: 'copy', text: 'Copied: ' + (a.label || 'text') }); return;
     case 'readClip': readClipboardOnce(true); return;
     case 'filter': writeFilter(true); return;

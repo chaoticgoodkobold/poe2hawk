@@ -77,7 +77,9 @@ document.addEventListener('click', (e) => {
   else if (a === 'theme') act({ type: 'ui', theme: b.dataset.theme });
   else if (a === 'pin') act({ type: 'pin', k: b.dataset.k, id: b.dataset.id, name: b.dataset.name });
   else if (a === 'unpin') act({ type: 'unpin', k: b.dataset.k, id: b.dataset.id });
-  else if (a === 'changeOpen') { $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
+  else if (a === 'openLink') act({ type: 'openLink', url: b.dataset.url });
+  else if (a === 'copyLink') act({ type: 'copy', text: b.dataset.url, label: 'build link' });
+  else if (a === 'changeOpen') { renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
   else if (a === 'changeCancel') $('changeBox').classList.add('hidden');
   else if (a === 'preset') { act({ type: 'changeBuild', preset: b.dataset.key }); $('changeBox').classList.add('hidden'); }
   else if (a === 'changeGo') {
@@ -822,6 +824,18 @@ function renderFlasks(b, lv) {
     ? 'Swap to <b>' + esc(life.name) + '</b>' + (mana && mana.level === newest ? ' and <b>' + esc(mana.name) + '</b>' : '') + ' <button class="mini" data-act="flaskAck" data-level="' + newest + '">Got it</button>'
     : null;
 }
+
+// ---------- the build links this player is using ----------
+function renderCurBuild() {
+  const L = S.buildLinks || { links: [] };
+  const rows = (L.links || []).map((u) => '<div class="cblink"><span class="cbu">' + esc(u.replace(/^https:\/\/(www\.)?/, '')) + '</span>' +
+    '<button class="mini" data-act="openLink" data-url="' + esc(u) + '" title="Open the guide in your browser">Open</button>' +
+    '<button class="mini" data-act="copyLink" data-url="' + esc(u) + '" title="Copy the link">Copy</button></div>').join('');
+  $('curBuild').innerHTML = '<div class="cbh">Current build: <b>' + esc(S.build.title || '') + '</b>' + (L.preset ? ' <span class="dim">(' + esc(L.preset) + ')</span>' : '') + '</div>' +
+    (rows || '<div class="dim">No link saved for this build.</div>');
+}
+const _cls = document.getElementById('cls');
+if (_cls) _cls.addEventListener('click', () => { renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; });
 
 // ---------- gear capture banner ----------
 function renderCapture() {
