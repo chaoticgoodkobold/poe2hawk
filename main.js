@@ -291,16 +291,23 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || []
   };
 }
 
+// Look settings shared by both panels: color theme and text size (page zoom).
+const THEMES = ['gold', 'vaal', 'azure', 'verdant', 'midnight'];
+function uiState() {
+  const u = state.ui || {};
+  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)) };
+}
 function push(i) {
+  try { const w = wc(i); if (w) w.setZoomFactor(uiState().scale); } catch (_) {}
   send(i, 'state', {
     pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus,
     interact: isDash() ? true : interact, mode: state.mode,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
-    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus)
+    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus), ui: uiState()
   });
 }
 function pushAll() { BUILDS.forEach((_, i) => push(i)); }
@@ -623,6 +630,19 @@ ipcMain.on('action', (e, a) => {
     case 'installUpdate': installUpdate(); return;
     case 'checkUpdate': checkForUpdate(true); return;
     case 'playerCount': setTimeout(() => setPlayerCount(+a.n), 0); return;
+    case 'ui': {
+      state.ui = Object.assign({}, state.ui || {});
+      if (a.theme && THEMES.includes(a.theme)) state.ui.theme = a.theme;
+      if (a.scale) state.ui.scale = Math.min(1.5, Math.max(0.8, +a.scale));
+      saveState(); pushAll(); return;
+    }
+    case 'pin': {
+      p.pins = (p.pins || []).filter((x) => !(x.k === a.k && String(x.id) === String(a.id)));
+      p.pins.unshift({ k: a.k === 'gem' ? 'gem' : 'node', id: String(a.id), name: String(a.name || a.id) });
+      p.pins = p.pins.slice(0, 5);
+      break;
+    }
+    case 'unpin': p.pins = (p.pins || []).filter((x) => !(x.k === a.k && String(x.id) === String(a.id))); break;
     case 'changeBuild': changeBuild(i, a.urls); return;
     case 'filterAuto': state.filterAuto = state.filterAuto === false; break;
     case 'scanGems': scanGems(); return;

@@ -10,6 +10,16 @@
 <body>
   <div id="strip" class="strip">
     <div id="toast" class="toast"></div>
+    <div id="settingsBox" class="modal hidden">
+      <div class="mbox">
+        <div class="mt">Settings</div>
+        <div class="srow"><span class="sl">Color theme</span><div id="themeRow" class="themes"></div></div>
+        <div class="srow"><span class="sl">Text size</span><input id="scaleIn" type="range" min="80" max="150" step="5"><b id="scaleVal"></b></div>
+        <div class="srow"><span class="sl">Loot filter</span><span><button data-act="filter">Update now</button> <button data-act="filterAuto" id="setFilterAuto"></button></span></div>
+        <div class="srow"><span class="sl">Updates</span><span><button data-act="updBtn" id="setUpd"></button></span></div>
+        <div class="mbtns"><button data-act="settingsClose">Done</button></div>
+      </div>
+    </div>
     <div id="changeBox" class="modal hidden">
       <div class="mbox">
         <div class="mt">Change build</div>
@@ -25,6 +35,7 @@
         <span id="cls" class="cls"></span>
       </div>
       <button class="hdbtn upd" id="updBtn" data-act="updBtn" title="Check for a newer version"></button>
+      <button class="hdbtn gear" data-act="settingsOpen" title="Settings: colors and text size">&#9881;</button>
       <button class="hdbtn" data-act="changeOpen" title="Load a different build for this player">Change build</button>
       <div class="pcount" title="Solo or couch co-op">
         <button data-act="pcount" data-n="1" title="1 build (solo)">1 build</button><button data-act="pcount" data-n="2" title="2 builds (couch co-op split screen)">2 builds</button>
@@ -90,7 +101,7 @@
           <div class="treewrap">
             <canvas id="tree"></canvas>
             <div id="treeTip" class="treetip hidden"></div>
-            <button id="treeFit" class="treefit" title="Fit to build">Fit</button>
+            <button id="treeNext" class="treefit treenext" title="Zoom to the next passive to take">Next</button><button id="treeFit" class="treefit" title="Fit to build">Fit</button>
           </div>
           <div class="legend"><span class="sw alloc"></span>taken <span class="sw ring"></span>guide wants it <span class="sw refund"></span>refund <span class="sw off"></span>off guide · scroll to zoom, drag to pan, hover for details</div>
         </div>

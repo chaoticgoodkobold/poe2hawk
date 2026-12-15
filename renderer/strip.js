@@ -58,6 +58,11 @@ document.addEventListener('click', (e) => {
   else if (a === 'installUpdate') act({ type: 'installUpdate' });
   else if (a === 'pcount') act({ type: 'playerCount', n: +b.dataset.n });
   else if (a === 'updBtn') act({ type: (S.update && S.update.available) ? 'installUpdate' : 'checkUpdate' });
+  else if (a === 'settingsOpen') { renderSettings(); $('settingsBox').classList.remove('hidden'); }
+  else if (a === 'settingsClose') $('settingsBox').classList.add('hidden');
+  else if (a === 'theme') act({ type: 'ui', theme: b.dataset.theme });
+  else if (a === 'pin') act({ type: 'pin', k: b.dataset.k, id: b.dataset.id, name: b.dataset.name });
+  else if (a === 'unpin') act({ type: 'unpin', k: b.dataset.k, id: b.dataset.id });
   else if (a === 'changeOpen') { $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
   else if (a === 'changeCancel') $('changeBox').classList.add('hidden');
   else if (a === 'changeGo') {
@@ -162,6 +167,8 @@ function render() {
   renderQuests();
   renderGemShop(b, idx, lv, gemRows);
   renderStats();
+  applyUi();
+  if (!$('settingsBox').classList.contains('hidden')) renderSettings();
   renderUpdate();
   document.querySelectorAll('.pcount button').forEach((x) => x.classList.toggle('on', +x.dataset.n === (S.playerCount || 1)));
   renderRes(b, idx);
@@ -327,7 +334,7 @@ function renderPassives(b, idx) {
   const limit = DASH ? 10 : 5;
   rows.push(...big.slice(0, limit).map((n) => {
     const d = tv.dist.get(n);
-    return '<div class="prow"><span class="pn">' + esc(nodeName(n, tv.cls)) + '</span><span class="pd">' + (d == null ? 'not linked yet' : d + ' pt' + (d === 1 ? '' : 's')) + '</span></div>';
+    return '<div class="prow">' + pinBtn('node', n, nodeName(n, tv.cls)) + '<span class="pn">' + esc(nodeName(n, tv.cls)) + '</span><span class="pd">' + (d == null ? 'not linked yet' : d + ' pt' + (d === 1 ? '' : 's')) + '</span></div>';
   }));
   if (big.length > limit) rows.push('<div class="more">+' + (big.length - limit) + ' more notables</div>');
   const doneBig = [...tv.guide].filter((n) => tv.taken.has(n) && [1, 2].includes(TREE.nodes[n][2])).map((n) => nodeName(n, tv.cls));
@@ -349,8 +356,40 @@ function renderTree(b, idx) {
   computeTreeState(b, idx);
   const key = pid + ':' + idx + ':' + tv.guide.size + ':' + $('tree').clientHeight;
   $('treeCount').textContent = ph.tree ? '· ' + [...tv.guide].filter((n) => tv.taken.has(n)).length + ' of ' + tv.guide.size + ' taken' + (tv.refund.size ? ', ' + tv.refund.size + ' to refund' : '') + (tv.off.size ? ', ' + tv.off.size + ' off guide' : '') : '· no tree for this stage';
-  if (tv.key !== key) { tv.key = key; tv.user = false; fitTree(); }
+  if (tv.key !== key) { tv.key = key; tv.user = false; fitTree(); tv.nextKey = null; }
   drawTree();
+  // Auto-center on the next passive to take whenever it changes (unless you have moved the view yourself).
+  const nk = nextNodes().join(',');
+  if (nk && nk !== tv.nextKey && !tv.user) { tv.nextKey = nk; setTimeout(() => focusNext(true), 500); }
+}
+
+function nextNodes() {
+  if (!tv.guide) return [];
+  const near = [...tv.guide].filter((n) => !tv.taken.has(n) && tv.dist.get(n) === 1);
+  if (near.length) return near;
+  const rest = [...tv.guide].filter((n) => !tv.taken.has(n) && tv.dist.get(n) != null).sort((a, b) => tv.dist.get(a) - tv.dist.get(b));
+  return rest.slice(0, 1);
+}
+let focusAnim = 0;
+function focusNext(auto) {
+  const ids = nextNodes();
+  const { w, h } = treeCanvas();
+  if (!ids.length || !w) { if (!auto) toast('Nothing left to take on this stage'); return; }
+  const pts = ids.map((n) => TREE.nodes[n]).filter(Boolean);
+  if (tv.start != null && TREE.nodes[tv.start]) { /* keep the start out: center on what to take */ }
+  const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const target = Math.max(tv.scale, Math.min(w, h) / 3200);
+  const from = { cx: tv.cx, cy: tv.cy, scale: tv.scale };
+  const t0 = performance.now(), dur = 600, my = ++focusAnim;
+  const ease = (t) => 1 - Math.pow(1 - t, 3);
+  const step = (now) => {
+    if (my !== focusAnim) return;
+    const k = ease(Math.min(1, (now - t0) / dur));
+    tv.cx = from.cx + (cx - from.cx) * k; tv.cy = from.cy + (cy - from.cy) * k; tv.scale = from.scale + (target - from.scale) * k;
+    drawTree();
+    if (k < 1) requestAnimationFrame(step); else if (!auto) tv.user = true;
+  };
+  requestAnimationFrame(step);
 }
 
 function treeCanvas() {
@@ -507,7 +546,8 @@ function drawTree() {
     tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
   });
   c.addEventListener('dblclick', () => { tv.user = false; fitTree(); drawTree(); });
-  $('treeFit').addEventListener('click', () => { tv.user = false; fitTree(); drawTree(); });
+  $('treeFit').addEventListener('click', () => { focusAnim++; tv.user = false; fitTree(); drawTree(); });
+  $('treeNext').addEventListener('click', () => { focusAnim++; focusNext(false); });
   new ResizeObserver(() => { if (!tv.user) fitTree(); drawTree(); }).observe(c);
 })();
 
@@ -547,7 +587,7 @@ function renderGemShop(b, idx, lv, rows) {
       if (e.u && k === 'support') req = 'tier ' + e.u.tier + (e.soon ? ', drops around lvl ' + e.u.level : '');
       else if (e.u && (k === 'skill' || k === 'spirit')) req = 'cut at level ' + Math.max(e.u.tier, 1) + '+' + (e.locked ? ', usable at char lvl ' + e.u.level : '');
       html.push('<div class="gsrow' + (got ? ' got' : '') + (e.locked || e.soon ? ' later' : '') + '"' + (k !== 'special' ? ' data-act="gem" data-name="' + esc(e.g) + '"' : '') + '>' +
-        (k !== 'special' ? '<span class="box"></span>' : '') + '<span class="gn">' + esc(e.g) + '</span>' + (e.isNew ? '<span class="new">NEW</span>' : '') +
+        (k !== 'special' ? '<span class="box"></span>' : '') + '<span class="gn">' + esc(e.g) + '</span>' + (k !== 'special' ? pinBtn('gem', e.g, e.g) : '') + (e.isNew ? '<span class="new">NEW</span>' : '') +
         (req ? '<span class="gr">' + esc(req) + '</span>' : '') + '</div>');
     }
   }
@@ -576,6 +616,33 @@ function renderGemShop(b, idx, lv, rows) {
 
 // ---------- Now card: the few things worth a glance ----------
 const NOW = {};
+// ---------- pinned goals ----------
+const PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg>';
+function pinBtn(k, id, name) {
+  const on = (S.player.pins || []).some((x) => x.k === k && String(x.id) === String(id));
+  return '<span class="pinbtn' + (on ? ' on' : '') + '" data-act="' + (on ? 'unpin' : 'pin') + '" data-k="' + k + '" data-id="' + esc(String(id)) + '" data-name="' + esc(name) + '" title="' + (on ? 'Unpin' : 'Pin to the top of the Now card') + '">' + PIN_SVG + '</span>';
+}
+const pinDone = new Set();
+function pinRows() {
+  const out = [];
+  for (const x of S.player.pins || []) {
+    let done = false, html;
+    if (x.k === 'node') {
+      const id = +x.id;
+      done = (S.player.taken || []).includes(id);
+      const dd = tv.dist && tv.dist.get(id);
+      html = '<b>' + esc(x.name) + '</b> <span class="dim">' + (done ? 'taken' : dd != null ? dd + ' point' + (dd === 1 ? '' : 's') + ' away' : 'not on this stage\'s path') + '</span>';
+    } else {
+      done = !!(S.player.gemsOwned || {})[x.id];
+      html = 'Get <b>' + esc(x.name) + '</b>' + (done ? ' <span class="dim">in hand</span>' : '');
+    }
+    const key = x.k + ':' + x.id;
+    if (done && !pinDone.has(key)) { pinDone.add(key); toast('Goal done: ' + x.name); setTimeout(() => act({ type: 'unpin', k: x.k, id: x.id }), 1500); }
+    out.push({ rank: 200, label: 'Pinned', html: html + ' <span class="pinx" data-act="unpin" data-k="' + x.k + '" data-id="' + esc(String(x.id)) + '" title="Unpin">\u2715</span>', cls: 'pinned' + (done ? ' hot' : ''), sec: x.k === 'node' ? 'passives' : 'gems' });
+  }
+  return out;
+}
+
 // Small line icons for the Now card (inline SVG, drawn with the text color).
 const ICON = {
   Gear: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
@@ -585,7 +652,8 @@ const ICON = {
   Passive: '<circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',
   Gem: '<path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18M9 4l3 16 3-16"/>',
   Quest: '<path d="M6 21V4"/><path d="M6 4h11l-2 4 2 4H6"/>',
-  'Next stage': '<path d="M5 12h13"/><path d="M13 6l6 6-6 6"/>'
+  'Next stage': '<path d="M5 12h13"/><path d="M13 6l6 6-6 6"/>',
+  Pinned: '<path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/>'
 };
 const icon = (k) => ICON[k] ? '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>' : '';
 let nowSeen = new Set();
@@ -607,6 +675,7 @@ function renderNow() {
   add(60, 'Gem', NOW.gem, '', 'gems');
   add(50, 'Quest', NOW.quest, '', 'quests');
   add(20, 'Next stage', NOW.stage, 'soft', 'next');
+  items.push(...pinRows());
   items.sort((a, b) => b.rank - a.rank);
   const P = NOW.prog || {};
   const bars = [P.stage ? progBar('Stage', P.stage[0], P.stage[1]) : '', P.pass ? progBar('Passives', P.pass[0], P.pass[1]) : '', P.gems ? progBar('Gems in hand', P.gems[0], P.gems[1]) : ''].join('');
@@ -683,6 +752,26 @@ function renderRes(b, idx) {
     (R.gearItems ? '' : ' <span class="short">No gear saved yet: Ctrl+C a worn item and click "I\'m wearing this".</span>') + ' Your character sheet is the final word.</div>';
   $('res').innerHTML = html;
 }
+
+// ---------- settings: theme and text size ----------
+const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
+function applyUi() {
+  const u = S.ui || {};
+  document.body.dataset.theme = u.theme || 'gold';
+}
+function renderSettings() {
+  const u = S.ui || { theme: 'gold', scale: 1 };
+  $('themeRow').innerHTML = Object.entries(THEME_NAMES).map(([k, n]) => '<button class="sw sw-' + k + (u.theme === k ? ' on' : '') + '" data-act="theme" data-theme="' + k + '"><i></i>' + n + '</button>').join('');
+  const pct = Math.round((u.scale || 1) * 100);
+  if (document.activeElement !== $('scaleIn')) $('scaleIn').value = pct;
+  $('scaleVal').textContent = pct + '%';
+  const f = S.filter || {};
+  if ($('setFilterAuto')) $('setFilterAuto').textContent = 'Auto: ' + (f.auto ? 'on' : 'off');
+  const up = S.update || {};
+  if ($('setUpd')) $('setUpd').textContent = up.available ? 'Install ' + up.available.version : 'Check (you have ' + (up.current || '?') + ')';
+}
+$('scaleIn').addEventListener('input', () => { $('scaleVal').textContent = $('scaleIn').value + '%'; });
+$('scaleIn').addEventListener('change', () => act({ type: 'ui', scale: +$('scaleIn').value / 100 }));
 
 // ---------- update banner ----------
 function renderUpdate() {
