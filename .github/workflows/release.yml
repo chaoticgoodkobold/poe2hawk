@@ -1,4 +1,5 @@
-# Builds the Windows app and publishes a GitHub Release whenever a version tag (v1.2.3) is pushed.
+# Builds the Windows app whenever a version tag (v1.2.3) is created, for example by publishing a release on the
+# website, and attaches the downloads to that release (or creates the release if there isn't one yet).
 name: Release
 
 on:
@@ -54,4 +55,9 @@ jobs:
           NOTES="$(git log -1 --pretty=%B)
 
           Download PoE2-Build-Overlay-$VER.zip, unzip it, and run PoE2 Build Overlay.exe. Already have it? The app offers Install and restart on its own."
-          gh release create "$GITHUB_REF_NAME" out/* --title "PoE2 Build Overlay $VER" --notes "$NOTES"
+          # If the release was published on the website (which also creates the tag), just attach the files.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" out/* --title "PoE2 Build Overlay $VER" --notes "$NOTES"
+          fi
