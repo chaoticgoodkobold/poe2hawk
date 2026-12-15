@@ -59,6 +59,11 @@ function saveState() {
   }, 300);
 }
 
+function saveStateNow() {
+  clearTimeout(saveTimer);
+  try { fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); } catch (_) {}
+}
+
 // ---------- runtime ----------
 const strips = [];   // strip-mode BrowserWindows, one per player
 const views = [];    // dashboard-mode WebContentsViews, one per player
@@ -295,7 +300,7 @@ function push(i) {
     pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus,
     interact: isDash() ? true : interact, mode: state.mode,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
-    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus)
+    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus)
   });
 }
 function pushAll() { BUILDS.forEach((_, i) => push(i)); }
@@ -615,6 +620,7 @@ ipcMain.on('action', (e, a) => {
     case 'copy': lastClip = String(a.text || ''); clipboard.writeText(lastClip); send(i, 'toast', { kind: 'copy', text: 'Copied: ' + (a.label || 'text') }); return;
     case 'readClip': readClipboardOnce(true); return;
     case 'filter': writeFilter(true); return;
+    case 'installUpdate': installUpdate(); return;
     case 'filterAuto': state.filterAuto = state.filterAuto === false; break;
     case 'scanGems': scanGems(); return;
     case 'gemPick': {
@@ -647,6 +653,32 @@ ipcMain.on('action', (e, a) => {
 });
 
 // ---------- tray ----------
+// ---------- updates from GitHub Releases ----------
+const updater = require('./src/updater');
+const updateStatus = { current: app.getVersion(), available: null, busy: false, error: null, checkedAt: null };
+async function checkForUpdate() {
+  try {
+    updateStatus.available = await updater.check((u, o) => net.fetch(u, o), updateStatus.current);
+    updateStatus.error = null;
+  } catch (e) { updateStatus.error = e.message; }
+  updateStatus.checkedAt = new Date().toISOString();
+  updateTray(); pushAll();
+}
+async function installUpdate() {
+  const info = updateStatus.available;
+  if (!info || updateStatus.busy) return;
+  if (!app.isPackaged) { updateStatus.error = 'Running from source: use git pull instead'; pushAll(); return; }
+  updateStatus.busy = true; updateStatus.error = null; pushAll();
+  try {
+    await updater.install((u, o) => net.fetch(u, o), info, __dirname);
+    saveStateNow();
+    app.relaunch();
+    app.exit(0);
+  } catch (e) {
+    updateStatus.busy = false; updateStatus.error = e.message; pushAll();
+  }
+}
+
 function updateTray() {
   if (!tray) return;
   const dash = isDash();
@@ -664,6 +696,8 @@ function updateTray() {
   items.push({ label: 'Build setup...', click: openSetup });
   items.push({ label: 'Show / hide (' + state.hotkeys.visible + ')', click: () => setVisible(!visible) });
   items.push({ label: 'Refresh builds from Mobalytics now', click: () => refreshGuides(true) });
+  if (updateStatus.available) items.push({ type: 'separator' }, { label: 'Install update ' + updateStatus.available.version + ' and restart', click: installUpdate });
+  else items.push({ label: 'Check for updates (v' + updateStatus.current + ')', click: checkForUpdate });
   items.push({ type: 'separator' }, { label: 'Quit', click: () => app.quit() });
   tray.setContextMenu(Menu.buildFromTemplate(items));
 }
@@ -702,6 +736,8 @@ app.whenReady().then(() => {
     watchForUpdates();
     setTimeout(() => refreshGuides(false), 8000);
     if (state.filterAuto !== false) setTimeout(() => writeFilter(false), 4000);
+    setTimeout(checkForUpdate, 10000);
+    setInterval(checkForUpdate, 6 * 3600 * 1000);
     setInterval(() => refreshGuides(false), 6 * 3600 * 1000);
   }
 });
@@ -772,7 +808,7 @@ function rebuildBuilds() {
     try { const b = buildFor(i, state.setup.players[i] || {}); if (b) list.push(b); } catch (e) { guideStatus.errors = [e.message]; }
   }
   BUILDS.length = 0;
-  list.forEach((b) => BUILDS.push(b));
+  list.forEach((b) => { b.defence = guessDefence(b); BUILDS.push(b); });
   tracker.setBuilds(BUILDS);
   rebuildQuests();
   const times = Object.values(PAGES).map((p) => p.fetchedAt).sort();

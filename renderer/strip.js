@@ -55,6 +55,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'gempick') act({ type: 'gemPick', who: b.dataset.who });
   else if (a === 'readClip') act({ type: 'readClip' });
   else if (a === 'filter') act({ type: 'filter' });
+  else if (a === 'installUpdate') act({ type: 'installUpdate' });
   else if (a === 'filterAuto') act({ type: 'filterAuto' });
   else if (a === 'more') { LESS = !LESS; localStorageSafe('less:' + pid, LESS ? '1' : '0'); applyLess(); }
   else if (a === 'scanGems') act({ type: 'scanGems' });
@@ -150,6 +151,7 @@ function render() {
   renderQuests();
   renderGemShop(b, idx, lv, gemRows);
   renderStats();
+  renderUpdate();
   renderRes(b, idx);
   renderVendor(b);
   renderTree(b, idx);
@@ -628,6 +630,17 @@ function renderRes(b, idx) {
   html += '<div class="attrnote dim">Gear +' + sum(R.gear) + ', quests +' + sum(R.quest) + ', tree +' + sum(t) + ' (all resists added up), act penalty ' + R.penalty + '% (estimate, ' + esc(R.act || 'no act yet') + ').' +
     (R.gearItems ? '' : ' <span class="short">No gear saved yet: Ctrl+C a worn item and click "I\'m wearing this".</span>') + ' Your character sheet is the final word.</div>';
   $('res').innerHTML = html;
+}
+
+// ---------- update banner ----------
+function renderUpdate() {
+  const u = S.update || {};
+  const el = $('updateBar');
+  if (!u.available) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  el.innerHTML = 'Update <b>' + esc(u.available.version) + '</b> is ready' + (u.available.notes ? ': ' + esc(u.available.notes) : '') +
+    (u.busy ? ' <span class="dim">installing...</span>' : ' <button class="mini" data-act="installUpdate">Install and restart</button>') +
+    (u.error ? ' <span class="bad">' + esc(u.error) + '</span>' : '');
 }
 
 // ---------- session stats ----------
