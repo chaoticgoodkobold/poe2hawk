@@ -163,6 +163,7 @@ function statsView(i) {
 // GGG's overlay rules allow reading the screen once per manual key press while the player knows what it is for.
 // Split screen is side by side: the left half is P1, the right half is P2.
 let scanning = false;
+let scanKeyOk = false;
 let lastOcrError = '';
 function runOcr(file) {
   return new Promise((resolve) => {
@@ -210,21 +211,47 @@ async function scanGems() {
     const found = [];
     for (let i = 0; i < n; i++) {
       const w = Math.floor(width / n);
-      let part = img.crop({ x: i * w, y: 0, width: i === n - 1 ? width - i * w : w, height });
-      // Small UI text reads better a bit larger; stay under the OCR engine's size limit.
+      const part = img.crop({ x: i * w, y: 0, width: i === n - 1 ? width - i * w : w, height });
+      // Windows OCR ignores images over 2600 px, and small UI text reads better enlarged,
+      // so read each half in overlapping top and bottom pieces, each enlarged up to 2x.
       const ps = part.getSize();
-      const k = Math.min(2, 4000 / Math.max(ps.width, ps.height));
-      if (k > 1.1) part = part.resize({ width: Math.round(ps.width * k), height: Math.round(ps.height * k), quality: 'best' });
-      const f = path.join(os.tmpdir(), 'poe2-overlay-scan-' + i + '-' + Date.now() + '.png');
-      fs.writeFileSync(f, part.toPNG()); tmp.push(f);
-      const text = await runOcr(f);
+      const pieceH = Math.ceil(ps.height / 2) + 80;
+      let text = '';
+      for (const y0 of [0, Math.max(0, ps.height - pieceH)]) {
+        let piece = part.crop({ x: 0, y: y0, width: ps.width, height: Math.min(pieceH, ps.height - y0) });
+        const q = piece.getSize();
+        const k = Math.min(2, 2590 / Math.max(q.width, q.height));
+        if (k > 1.05) piece = piece.resize({ width: Math.floor(q.width * k), height: Math.floor(q.height * k), quality: 'best' });
+        const f = path.join(os.tmpdir(), 'poe2-overlay-scan-' + i + '-' + y0 + '-' + Date.now() + '.png');
+        fs.writeFileSync(f, piece.toPNG()); tmp.push(f);
+        const t = await runOcr(f);
+        if (t == null) { text = null; break; }
+        text += t + '\n';
+      }
+      // Keep what the last scan saw (a small picture and the text it read) next to the app, for troubleshooting.
+      try {
+        const dir = path.join(__dirname, 'logs');
+        fs.mkdirSync(dir, { recursive: true });
+        const small = part.resize({ width: Math.round(part.getSize().width / 2) });
+        fs.writeFileSync(path.join(dir, 'last-scan-p' + (i + 1) + '.jpg'), small.toJPEG(70));
+        const meanDark = (() => { const bmp = small.toBitmap(); let sum = 0, n = 0; for (let k = 0; k < bmp.length; k += 4 * 97) { sum += bmp[k] + bmp[k + 1] + bmp[k + 2]; n++; } return n ? sum / n / 3 : 0; })();
+        fs.writeFileSync(path.join(dir, 'last-scan-p' + (i + 1) + '.txt'), new Date().toISOString() + '\ndisplay ' + d.id + ' ' + width + 'x' + height + ' brightness ' + meanDark.toFixed(1) + '\n---\n' + (text || '(no text)') + '\n');
+        if (meanDark < 3) lastOcrError = 'black screenshot';
+      } catch (_) {}
       if (text == null) throw new Error('Windows OCR: ' + (lastOcrError.split(/\r?\n/).find((l) => l.trim()) || 'did not run').slice(0, 120));
       const hits = gemScan.findGems(text, scanCandidates(i));
       for (const g of hits) markGem(i, g);
-      found.push(hits);
+      // also note gems it saw that were already ticked, so the message can say so
+      const allNames = [...new Set(BUILDS[i].phases.flatMap((ph) => ph.gems.flatMap(([sk, sups]) => [sk].concat(sups))))];
+      const seenOld = gemScan.findGems(text, allNames).filter((g) => !hits.includes(g));
+      found.push({ hits, seenOld });
     }
     saveState(); pushAll();
-    found.forEach((hits, i) => send(i, 'toast', { text: hits.length ? 'Found ' + hits.length + ': ' + hits.slice(0, 4).join(', ') + (hits.length > 4 ? '...' : '') : 'No new gems found on your half of the screen' }));
+    found.forEach(({ hits, seenOld }, i) => send(i, 'toast', { text: hits.length ? 'Ticked ' + hits.length + ' new: ' + hits.slice(0, 4).join(', ') + (hits.length > 4 ? '...' : '') + (seenOld.length ? ' (' + seenOld.length + ' already ticked)' : '')
+      : seenOld.length ? 'Saw ' + seenOld.join(', ') + ': all already ticked'
+      : lastOcrError === 'black screenshot' ? 'The screenshot came out black. Set PoE2 to Windowed Fullscreen so the scan can see it.'
+      : 'No new gem names found on your half of the screen' }));
+    lastOcrError = '';
   } catch (e) {
     BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Gem scan failed: ' + e.message }));
   } finally {
@@ -513,6 +540,7 @@ function registerHotkeys() {
   const tryReg = (acc, fn) => { try { if (acc) globalShortcut.register(acc, fn); } catch (_) {} };
   if (keyHook === 'ctrl+shift+c') keyHookOk = registerCopyKey();
   tryReg(hk.scan || 'Control+Shift+G', () => scanGems());
+  scanKeyOk = globalShortcut.isRegistered(hk.scan || 'Control+Shift+G');
   tryReg(hk.interact, () => setInteract(!interact));
   tryReg(hk.visible, () => setVisible(!visible));
   tryReg(hk.collapse, () => {
