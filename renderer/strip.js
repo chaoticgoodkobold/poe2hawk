@@ -58,6 +58,11 @@ document.addEventListener('click', (e) => {
   else if (a === 'installUpdate') act({ type: 'installUpdate' });
   else if (a === 'pcount') act({ type: 'playerCount', n: +b.dataset.n });
   else if (a === 'updBtn') act({ type: (S.update && S.update.available) ? 'installUpdate' : 'checkUpdate' });
+  else if (a === 'trade') act({ type: 'trade', slot: b.dataset.slot, resShort: resShortNow() });
+  else if (a === 'leagueSave') { act({ type: 'ui', league: $('leagueIn').value }); toast('Trade league saved'); }
+  else if (a === 'egTick') act({ type: 'egTick', key: b.dataset.key });
+  else if (a === 'tourNext') tourStep(tourIdx + 1);
+  else if (a === 'tourSkip') tourEnd();
   else if (a === 'checkOpen') { renderCheck(); $('checkBox').classList.remove('hidden'); }
   else if (a === 'checkClose') $('checkBox').classList.add('hidden');
   else if (a === 'recapOpen') { $('settingsBox').classList.add('hidden'); showRecap(S.recapNow, false); }
@@ -177,6 +182,8 @@ function render() {
   renderStats();
   applyUi();
   if (S.lastRecap && !recapShown) { recapShown = true; showRecap(S.lastRecap, true); }
+  else if (pid === 0 && S.ui && !S.ui.tourDone && tourIdx < 0 && !tourStarted) { tourStarted = true; setTimeout(() => tourStep(0), 1200); }
+  addHints();
   if (!$('checkBox').classList.contains('hidden')) renderCheck();
   if (!$('settingsBox').classList.contains('hidden')) renderSettings();
   renderUpdate();
@@ -825,7 +832,8 @@ function renderCheck() {
     else if (g.pct == null || g.pct >= 70) { st = grade(true); txt = esc(g.worn.join(', ')) + (g.pct != null ? ' <span class="dim">' + Math.min(g.pct, 999) + '% of target</span>' : ''); score(1, 1); }
     else { st = grade(false, g.pct >= 35); txt = esc(g.worn.join(', ')) + ' <span class="dim">' + g.pct + '% of target</span>'; if (g.pct < 35) fixes.push([60, 'Upgrade ' + g.label + ' (' + g.pct + '% of the guide target)']); score(g.pct / 100, 1); }
     if (g.old && g.worn.length) { txt += ' <span class="warnc">old base</span>'; fixes.push([40, g.label + ' is an old base, look for a newer one']); }
-    return '<div class="crow">' + st + '<span class="ck">' + esc(g.label) + '</span><span>' + txt + '</span></div>';
+    const weak = !g.worn.length || g.wrong || g.must || g.old || (g.pct != null && g.pct < 70);
+    return '<div class="crow">' + st + '<span class="ck">' + esc(g.label) + '</span><span>' + txt + '</span>' + (weak ? '<button class="mini tradebtn" data-act="trade" data-slot="' + esc(g.slot) + '" title="Open the official trade site with this slot\'s guide mods and the resists you need">Find upgrade</button>' : '') + '</div>';
   });
   if (G.some((g) => !g.worn.length)) fixes.push([30, 'Save your worn gear: Ctrl+C each item, then "I\'m wearing this"']);
   blocks.push(['Gear', gRows.join('') || '<span class="dim">No gear targets for this stage.</span>']);
@@ -869,6 +877,58 @@ function renderCheck() {
   fixes.sort((x, y) => y[0] - x[0]);
   const fixHtml = fixes.length ? '<div class="cfix"><div class="cfh">Fix first</div><ol>' + fixes.slice(0, 5).map((f) => '<li>' + esc(f[1]) + '</li>').join('') + '</ol></div>' : '<div class="cfix ok">Nothing to fix. You are on track.</div>';
   $('checkBody').innerHTML = fixHtml + '<div class="cgrid">' + blocks.map(([t, h]) => '<div class="cblock"><div class="cbt">' + t + '</div>' + h + '</div>').join('') + '</div>';
+}
+
+// ---------- first-run tour and hover hints ----------
+const TOUR = [
+  ['.now', 'Your next steps', 'The most useful things to do right now, most urgent first. Click a line to jump to its details.'],
+  ['#tree', 'Passive tree', 'Solid = taken, rings = what the guide wants. It zooms to the next node to take. Scroll to zoom, drag to move.'],
+  ['[data-act=checkOpen]', 'Build check', 'Grades your gear, resists, gems and passives against the guide, and lists what to fix first. "Find upgrade" opens the trade site with the right filters.'],
+  ['[data-act=changeOpen]', 'Change build', 'Paste a new Mobalytics link for this player, or pick a ready-made preset.'],
+  ['.morebar', 'Everything else', 'Skills, gem shopping list, quests, flasks, resists, gear targets and more. In game: hover an item, Ctrl+C, then Ctrl+Shift+C to rate it.'],
+  ['[data-act=settingsOpen]', 'Settings', 'Colors, text size, sound, trade league and the loot filter. This tour won\'t show again.']
+];
+let tourIdx = -1, tourStarted = false;
+function tourStep(n) {
+  const box = $('tour');
+  if (n >= TOUR.length) { tourEnd(); return; }
+  const [sel, title, text] = TOUR[n];
+  const el = document.querySelector(sel);
+  if (!el || !el.offsetParent) { tourStep(n + 1); return; }
+  tourIdx = n;
+  box.classList.remove('hidden');
+  const r = el.getBoundingClientRect();
+  const ring = box.querySelector('.tring');
+  Object.assign(ring.style, { left: (r.left - 6) + 'px', top: (r.top - 6) + 'px', width: (r.width + 12) + 'px', height: Math.min(r.height + 12, window.innerHeight - r.top) + 'px' });
+  box.querySelector('.tt').textContent = title;
+  box.querySelector('.tx').textContent = text;
+  box.querySelector('.tn').textContent = (n + 1) + ' of ' + TOUR.length;
+  box.querySelector('[data-act=tourNext]').textContent = n === TOUR.length - 1 ? 'Done' : 'Next';
+  const tb = box.querySelector('.tbox');
+  const below = r.bottom + 180 < window.innerHeight;
+  tb.style.left = Math.max(12, Math.min(r.left, window.innerWidth - 380)) + 'px';
+  tb.style.top = (below ? r.bottom + 14 : Math.max(12, r.top - 170)) + 'px';
+}
+function tourEnd() { $('tour').classList.add('hidden'); tourIdx = 99; act({ type: 'tourDone' }); }
+
+// Plain one-line explanations on mouse-over for anything that doesn't have one yet.
+const HINTS = {
+  '.now .nowrow': 'Click to jump to the details',
+  '.pbar': 'Your progress on this stage',
+  '#treeFit': 'Show the whole build',
+  '#treeNext': 'Zoom to the next passive to take',
+  '[data-act=readClip]': 'Read the item you copied with Ctrl+C in game',
+  '[data-act=scanGems]': 'Read gem names from the skills window on screen',
+  '[data-act=gemsBulk]': 'Tick every gem you can use right now',
+  '.gsrow': 'Click when you have this gem cut',
+  '.qrow': 'Click to tick or untick',
+  '[data-act=equip]': 'Save this item as what you are wearing, so new items get compared to it',
+  '[data-act=more]': 'Show or hide the rest of the sections',
+  '.pcount button': 'Show one player or two',
+  '[data-act=copy]': 'Copy this text, then paste it in a vendor\'s search box'
+};
+function addHints() {
+  for (const [sel, txt] of Object.entries(HINTS)) document.querySelectorAll(sel).forEach((el) => { if (!el.title) el.title = txt; });
 }
 
 // ---------- session recap ----------
@@ -917,6 +977,7 @@ function renderSettings() {
   const f = S.filter || {};
   if ($('setFilterAuto')) $('setFilterAuto').textContent = 'Auto: ' + (f.auto ? 'on' : 'off');
   $('setSound').textContent = (u.sound !== false) ? 'On' : 'Off';
+  if (document.activeElement !== $('leagueIn')) $('leagueIn').value = u.league || 'Conquerors of Wraeclast';
   const up = S.update || {};
   if ($('setUpd')) $('setUpd').textContent = up.available ? 'Install ' + up.available.version : 'Check (you have ' + (up.current || '?') + ')';
 }
@@ -956,7 +1017,50 @@ function renderStats() {
 setInterval(() => { if (S) renderStats(); }, 60000);
 
 // ---------- quest rewards ----------
+// ---------- endgame checklist (replaces the quest list once the campaign is behind you) ----------
+function isEndgame() { return (S.player.level || 1) >= 65; }
+function resShortNow() {
+  const rv = NOW.resVals || {};
+  const o = {};
+  for (const k of ['fire', 'cold', 'lightning']) o[k] = Math.max(0, 75 - (rv[k] ?? 0));
+  return o;
+}
+function endgameItems() {
+  const rv = NOW.resVals || {};
+  const G = S.gearCheck || [];
+  const b = S.build;
+  const capped = ['fire', 'cold', 'lightning'].every((k) => (rv[k] ?? 0) >= 75);
+  const gearOk = G.length && G.every((g) => g.worn.length && !g.wrong && (g.pct == null || g.pct >= 70));
+  const lastStage = S.phaseIdx === b.phases.length - 1;
+  return [
+    { key: 'maps', text: 'Reach the endgame map device and run your first Waystones' },
+    { key: 'res', text: 'Elemental resistances capped at 75%', auto: capped, hint: capped ? '' : 'lowest is ' + Math.min(...['fire', 'cold', 'lightning'].map((k) => rv[k] ?? 0)) + '%' },
+    { key: 'chaos', text: 'Chaos resistance at 0% or higher', auto: (rv.chaos ?? 0) >= 0 },
+    { key: 'stage', text: 'Following the guide\'s endgame stage', auto: lastStage },
+    { key: 'gear', text: 'Every gear slot at 70%+ of the guide target', auto: !!gearOk },
+    { key: 'trials', text: 'Third and fourth ascendancy trials done (8 points)' },
+    { key: 'atlas', text: 'Spend your atlas passive points' },
+    { key: 't5', text: 'Waystones tier 1 to 5' },
+    { key: 't10', text: 'Waystones tier 6 to 10' },
+    { key: 't15', text: 'Waystones tier 11 to 15' },
+    { key: 't16', text: 'Tier 16 Waystones and pinnacle boss prep' }
+  ];
+}
+function renderEndgame() {
+  const ticks = S.player.endgame || {};
+  const items = endgameItems();
+  const done = (x) => x.auto != null ? x.auto : !!ticks[x.key];
+  const n = items.filter(done).length;
+  $('questCount').textContent = '· endgame ' + n + '/' + items.length;
+  $('quests').innerHTML = items.map((x) => '<div class="qrow' + (done(x) ? ' done' : '') + '"' + (x.auto == null ? ' data-act="egTick" data-key="' + x.key + '" title="Click to tick"' : ' title="Checked automatically"') + '><span class="box"></span><span class="qa">' + esc(x.text) + '</span>' + (x.auto != null ? ' <span class="dim">auto</span>' : '') + (x.hint ? ' <span class="dim">· ' + esc(x.hint) + '</span>' : '') + '</div>').join('');
+  const nx = items.find((x) => !done(x));
+  NOW.quest = nx ? 'Endgame: <b>' + esc(nx.text) + '</b>' : null;
+  document.querySelector('section[data-sec="quests"] h3').firstChild.textContent = 'Endgame checklist ';
+}
+
 function renderQuests() {
+  if (isEndgame()) { renderEndgame(); return; }
+  { const h = document.querySelector('section[data-sec="quests"] h3'); if (h && h.firstChild) h.firstChild.textContent = 'Quest rewards '; }
   const qs = S.quests || [];
   const done = qs.filter((q) => q.done).length;
   const spirit = qs.filter((q) => q.done).reduce((s, q) => { const m = q.reward.match(/\+(\d+) to Spirit/); return s + (m ? +m[1] : 0); }, 0);

@@ -9,6 +9,8 @@
 const { execFile } = require('child_process');
 const os = require('os');
 const gemScan = require('./src/gemScan');
+const tradeLink = require('./src/tradeLink');
+const { shell } = require('electron');
 const { app, BrowserWindow, WebContentsView, globalShortcut, clipboard, desktopCapturer, ipcMain, screen, Tray, Menu, nativeImage, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -316,7 +318,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}
   };
 }
 
@@ -324,7 +326,7 @@ function playerView(i) {
 const THEMES = ['gold', 'vaal', 'azure', 'verdant', 'midnight'];
 function uiState() {
   const u = state.ui || {};
-  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false };
+  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false, league: u.league || 'Conquerors of Wraeclast', tourDone: !!u.tourDone };
 }
 // ---------- build check: worn gear against this stage's targets ----------
 const FLASKS = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'flasks.json'), 'utf8'));
@@ -684,10 +686,23 @@ ipcMain.on('action', (e, a) => {
     case 'checkUpdate': checkForUpdate(true); return;
     case 'playerCount': setTimeout(() => setPlayerCount(+a.n), 0); return;
     case 'recapSeen': if (state.lastRecap) state.lastRecap.seen = true; break;
+    case 'trade': {
+      // Upgrade finder: open the official trade site with this slot's guide targets and the resists you need.
+      const b = BUILDS[i];
+      const ph = b.phases[engine.phaseFor(b, p.level)];
+      const slot = String(a.slot || '');
+      const url = tradeLink.tradeUrl({ league: uiState().league, slot, build: b, level: p.level, targets: (ph.gear || {})[slot] || [], resShort: a.resShort || {} });
+      if (/^https:\/\/www\.pathofexile\.com\/trade2\//.test(url)) shell.openExternal(url);
+      send(i, 'toast', { text: 'Opened the trade site for ' + (engine.SLOT_LABEL[slot] || slot) });
+      return;
+    }
+    case 'egTick': { p.endgame = p.endgame || {}; const k = String(a.key); if (p.endgame[k]) delete p.endgame[k]; else p.endgame[k] = true; break; }
+    case 'tourDone': state.ui = Object.assign({}, state.ui || {}, { tourDone: true }); saveState(); pushAll(); return;
     case 'flaskAck': p.flaskAck = Math.max(p.flaskAck || 0, +a.level || 0); break;
     case 'ui': {
       state.ui = Object.assign({}, state.ui || {});
       if (a.sound != null) state.ui.sound = !!a.sound;
+      if (a.league != null) state.ui.league = String(a.league).trim().slice(0, 60) || 'Standard';
       if (a.theme && THEMES.includes(a.theme)) state.ui.theme = a.theme;
       if (a.scale) state.ui.scale = Math.min(1.5, Math.max(0.8, +a.scale));
       saveState(); pushAll(); return;

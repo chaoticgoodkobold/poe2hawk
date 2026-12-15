@@ -12,11 +12,13 @@
     <div id="toast" class="toast"></div>
     <div id="checkBox" class="modal hidden"><div class="mbox wide"><div class="mt">Build check <span id="checkScore" class="dim"></span></div><div id="checkBody"></div><div class="mbtns"><button data-act="checkClose">Done</button></div></div></div>
     <div id="recapBox" class="modal hidden"><div class="mbox"><div class="mt" id="recapTitle">Session recap</div><div id="recapBody"></div><div class="mbtns"><button data-act="recapClose">Done</button></div></div></div>
+    <div id="tour" class="tour hidden"><div class="tring"></div><div class="tbox"><div class="tt"></div><div class="tx"></div><div class="tbtns"><span class="tn dim"></span><button data-act="tourSkip">Skip</button><button data-act="tourNext">Next</button></div></div></div>
     <div id="settingsBox" class="modal hidden">
       <div class="mbox">
         <div class="mt">Settings</div>
         <div class="srow"><span class="sl">Color theme</span><div id="themeRow" class="themes"></div></div>
         <div class="srow"><span class="sl">Text size</span><input id="scaleIn" type="range" min="80" max="150" step="5"><b id="scaleVal"></b></div>
+        <div class="srow"><span class="sl">Trade league</span><input id="leagueIn" type="text" spellcheck="false" title="The league name the trade site searches, exactly as the site lists it"><button data-act="leagueSave">Save</button></div>
         <div class="srow"><span class="sl">Unlock sound</span><span><button data-act="soundToggle" id="setSound"></button> <button data-act="soundTest">Test</button></span></div>
         <div class="srow"><span class="sl">Session</span><span><button data-act="recapOpen">Session recap</button></span></div>
         <div class="srow"><span class="sl">Loot filter</span><span><button data-act="filter">Update now</button> <button data-act="filterAuto" id="setFilterAuto"></button></span></div>

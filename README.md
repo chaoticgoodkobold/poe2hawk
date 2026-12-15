@@ -23,6 +23,8 @@ To update, download the newest release and unzip it over the old folder. Your se
 - **Change build**: paste a new Mobalytics link for one player, or pick a ready-made preset (Cyclone Duelist, Lightning Arrow Deadeye with an optional Tame Beast).
 - **Settings** (gear icon): five color themes, text size, unlock sound, session recap, loot filter.
 - **Pin a goal**: pin a notable passive or a gem so it stays at the top until you have it.
+- **Find upgrade**: in Build check, opens the official PoE2 trade site with your weakest slot's guide mods and the resistances you need. Set your league under Settings.
+- **Endgame checklist**: after level 65 the quest list turns into an endgame checklist (maps, resist caps, trials, Waystone tiers).
 - **Flasks and charms**: the best flask bases for your level and which charms to use.
 - **Levels, passives, zones and deaths** come from the game's log file. Steam installs are found automatically.
 - **Tray icon**: Build setup, dashboard or slim strips, refresh builds, quit. **Ctrl+Home** shows or hides the overlay.
@@ -38,6 +40,8 @@ It follows Grinding Gear Games' rules for overlays:
 GGG doesn't certify third-party tools, so use it at your own judgment.
 
 ## Credits
+
+- Trade site stat ids: [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) public data.
 
 - Loot filter base: [NeverSink's PoE2 filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2), MIT License, Copyright (c) 2026 NeverSink. See `data/NEVERSINK-LICENSE.txt`.
 - Passive tree and gem data: Path of Building Community (PoE2).
