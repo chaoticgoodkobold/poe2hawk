@@ -1233,7 +1233,8 @@ function renderTicks(el, kind, list, show, countEl) {
   $(el).innerHTML = rows.map((n) => {
     const isDone = !!t[kind + ':' + n];
     return '<div class="tick' + (isDone ? ' done' : '') + '" data-act="tick" data-kind="' + kind + '" data-name="' + esc(n) + '"><span class="box"></span>' + esc(n) + '</div>';
-  }).join('') + (rest > 0 ? '<div class="more">+' + rest + ' more</div>' : '') + (!rows.length ? '<span class="dim">All taken.</span>' : '');
+  }).join('') + (rest > 0 ? '<div class="more">+' + rest + ' more</div>' : '') + (!rows.length ? '<span class="dim">All taken.</span>' : '') +
+    (kind === 'a' ? '<div class="dim asch">In the guide\'s order. Ticks itself if the game logs the point; otherwise click one when you take it.</div>' : '');
 }
 
 function shortMod(m) {
