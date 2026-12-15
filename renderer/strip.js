@@ -57,6 +57,16 @@ document.addEventListener('click', (e) => {
   else if (a === 'filter') act({ type: 'filter' });
   else if (a === 'installUpdate') act({ type: 'installUpdate' });
   else if (a === 'pcount') act({ type: 'playerCount', n: +b.dataset.n });
+  else if (a === 'updBtn') act({ type: (S.update && S.update.available) ? 'installUpdate' : 'checkUpdate' });
+  else if (a === 'changeOpen') { $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
+  else if (a === 'changeCancel') $('changeBox').classList.add('hidden');
+  else if (a === 'changeGo') {
+    const urls = $('changeUrls').value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
+    if (!urls.some((u) => /mobalytics\.gg\/poe-2\/builds\//i.test(u))) { toast('Paste a mobalytics.gg/poe-2/builds/ link'); return; }
+    act({ type: 'changeBuild', urls });
+    $('changeBox').classList.add('hidden');
+  }
+  else if (a === 'restoreGuide') { act({ type: 'restoreGuide' }); $('changeBox').classList.add('hidden'); }
   else if (a === 'filterAuto') act({ type: 'filterAuto' });
   else if (a === 'more') { LESS = !LESS; localStorageSafe('less:' + pid, LESS ? '1' : '0'); applyLess(); }
   else if (a === 'scanGems') act({ type: 'scanGems' });
@@ -677,6 +687,12 @@ function renderRes(b, idx) {
 // ---------- update banner ----------
 function renderUpdate() {
   const u = S.update || {};
+  const ub = $('updBtn');
+  if (ub) {
+    ub.classList.toggle('ready', !!u.available);
+    ub.textContent = u.busy ? 'Updating...' : u.checking ? 'Checking...' : u.available ? 'Update to ' + u.available.version : 'v' + (u.current || '?') + '  \u21BB';
+    ub.title = u.available ? 'Install version ' + u.available.version + ' and restart' : 'You have version ' + (u.current || '?') + '. Click to check for a newer one.';
+  }
   const el = $('updateBar');
   if (!u.available) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');

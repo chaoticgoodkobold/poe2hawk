@@ -115,3 +115,23 @@ button.mini:hover, footer button:hover { border-color: var(--gold); color: #fff3
 .pcount button.on { background: linear-gradient(180deg, #4a3b24, #2c2216); color: var(--gold-hi); }
 .pcount button:hover:not(.on) { color: var(--text); }
 body.dash .pcount button { font-size: 12.5px; padding: 3px 12px; }
+
+/* Change build */
+.hdbtn { margin-left: auto; margin-right: 8px; font: inherit; font-family: var(--serif); font-size: 11px; padding: 2px 9px; border-radius: 5px; border: 1px solid #5a4a2e; background: linear-gradient(180deg, #221c15, #120f0c); color: var(--gold); cursor: pointer; -webkit-app-region: no-drag; }
+.hdbtn:hover { color: var(--gold-hi); border-color: var(--gold); }
+body.dash .hdbtn { font-size: 12.5px; padding: 3px 12px; }
+.hdbtn + .pcount { margin-left: 0; }
+.modal { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.55); display: flex; align-items: flex-start; justify-content: center; padding-top: 70px; }
+.mbox { width: min(560px, 92%); background: linear-gradient(180deg, #221c15, #120f0c); border: 1px solid #5a4a2e; border-radius: 8px; padding: 14px 16px; box-shadow: 0 14px 40px rgba(0,0,0,0.6); font-size: 13px; }
+.mbox .mt { font-family: var(--serif); color: var(--gold-hi); font-size: 17px; margin-bottom: 6px; }
+.mbox textarea { width: 100%; margin: 8px 0; font: 12px/1.4 Consolas, monospace; color: var(--text); background: rgba(0,0,0,0.45); border: 1px solid #5a4a2e; border-radius: 5px; padding: 6px 8px; resize: vertical; user-select: text; }
+.mwarn { color: #e8a86a; font-size: 12px; }
+.mbtns { display: flex; gap: 8px; margin-top: 10px; }
+.mbtns button { font: inherit; font-family: var(--serif); padding: 5px 14px; border-radius: 5px; border: 1px solid #5a4a2e; background: linear-gradient(180deg, #2a2219, #17130e); color: var(--gold-hi); cursor: pointer; }
+.mbtns button:first-child { background: linear-gradient(180deg, #5a4626, #33281a); border-color: var(--gold); }
+.mbtns button:hover { border-color: var(--gold); }
+
+.hdbtn.upd { color: var(--dim); }
+.hdbtn.upd.ready { color: #0f1a12; background: linear-gradient(180deg, #8fe0a0, #5fb874); border-color: #7ddc8a; font-weight: 600; animation: updPulse 2s ease-in-out infinite; }
+.hdbtn.upd + .hdbtn { margin-left: 0; }
+@keyframes updPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(125, 220, 138, 0.0); } 50% { box-shadow: 0 0 12px 2px rgba(125, 220, 138, 0.45); } }

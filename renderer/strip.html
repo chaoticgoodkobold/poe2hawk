@@ -10,11 +10,22 @@
 <body>
   <div id="strip" class="strip">
     <div id="toast" class="toast"></div>
+    <div id="changeBox" class="modal hidden">
+      <div class="mbox">
+        <div class="mt">Change build</div>
+        <div class="dim">Paste a Mobalytics PoE 2 build link. If the guide has separate leveling and endgame pages, paste both, one per line.</div>
+        <textarea id="changeUrls" rows="3" spellcheck="false" placeholder="https://mobalytics.gg/poe-2/builds/..."></textarea>
+        <div class="mwarn">This resets this player's gems in hand, saved gear, character name and passive tracking, plus the quest checklist.</div>
+        <div class="mbtns"><button data-act="changeGo">Load and reset</button><button data-act="changeCancel">Cancel</button></div>
+      </div>
+    </div>
     <header class="hd">
       <div class="who">
         <span id="tag" class="tag">P1</span>
         <span id="cls" class="cls"></span>
       </div>
+      <button class="hdbtn upd" id="updBtn" data-act="updBtn" title="Check for a newer version"></button>
+      <button class="hdbtn" data-act="changeOpen" title="Load a different build for this player">Change build</button>
       <div class="pcount" title="Solo or couch co-op">
         <button data-act="pcount" data-n="1" title="1 build (solo)">1 build</button><button data-act="pcount" data-n="2" title="2 builds (couch co-op split screen)">2 builds</button>
       </div>

@@ -621,7 +621,9 @@ ipcMain.on('action', (e, a) => {
     case 'readClip': readClipboardOnce(true); return;
     case 'filter': writeFilter(true); return;
     case 'installUpdate': installUpdate(); return;
+    case 'checkUpdate': checkForUpdate(true); return;
     case 'playerCount': setTimeout(() => setPlayerCount(+a.n), 0); return;
+    case 'changeBuild': changeBuild(i, a.urls); return;
     case 'filterAuto': state.filterAuto = state.filterAuto === false; break;
     case 'scanGems': scanGems(); return;
     case 'gemPick': {
@@ -657,12 +659,21 @@ ipcMain.on('action', (e, a) => {
 // ---------- updates from GitHub Releases ----------
 const updater = require('./src/updater');
 const updateStatus = { current: app.getVersion(), available: null, busy: false, error: null, checkedAt: null };
-async function checkForUpdate() {
+async function checkForUpdate(manual) {
+  if (updateStatus.checking) return;
+  updateStatus.checking = true; pushAll();
   try {
     updateStatus.available = await updater.check((u, o) => net.fetch(u, o), updateStatus.current);
     updateStatus.error = null;
   } catch (e) { updateStatus.error = e.message; }
+  updateStatus.checking = false;
   updateStatus.checkedAt = new Date().toISOString();
+  if (manual === true) {
+    const msg = updateStatus.error ? 'Update check failed: ' + updateStatus.error
+      : updateStatus.available ? 'Version ' + updateStatus.available.version + ' is ready. Click Update to install it.'
+      : 'You have the newest version (' + updateStatus.current + ').';
+    BUILDS.forEach((_, i) => send(i, 'toast', { text: msg }));
+  }
   updateTray(); pushAll();
 }
 async function installUpdate() {
@@ -702,7 +713,7 @@ function updateTray() {
   items.push({ label: 'Show / hide (' + state.hotkeys.visible + ')', click: () => setVisible(!visible) });
   items.push({ label: 'Refresh builds from Mobalytics now', click: () => refreshGuides(true) });
   if (updateStatus.available) items.push({ type: 'separator' }, { label: 'Install update ' + updateStatus.available.version + ' and restart', click: installUpdate });
-  else items.push({ label: 'Check for updates (v' + updateStatus.current + ')', click: checkForUpdate });
+  else items.push({ label: 'Check for updates (v' + updateStatus.current + ')', click: () => checkForUpdate(true) });
   items.push({ type: 'separator' }, { label: 'Quit', click: () => app.quit() });
   tray.setContextMenu(Menu.buildFromTemplate(items));
 }
@@ -839,6 +850,42 @@ async function refreshGuides(force) {
 
 // ---------- setup window ----------
 let setupWin = null;
+// ---------- change one player's build from the panel ----------
+// Clears what belongs to the old character: gems in hand, saved gear, name, passive tracking, quest checklist.
+function resetPlayer(i) {
+  const p = state.players[i];
+  Object.assign(p, { charName: '', level: 1, equipped: {}, ticks: {}, gemsOwned: {}, variants: {} });
+  if (tracker.taken && tracker.taken[i]) tracker.taken[i].clear();
+  if (tracker.asc && tracker.asc[i]) tracker.asc[i].clear();
+  state.questManual = {};
+  questAuto.clear();
+  gemPick = null;
+}
+let changing = false;
+async function changeBuild(i, urls) {
+  if (changing) return;
+  urls = [...new Set((urls || []).map((u) => String(u).trim()).filter((u) => /^https:\/\/(www\.)?mobalytics\.gg\/poe-2\/builds\//i.test(u)))].slice(0, 4);
+  if (!urls.length) { send(i, 'toast', { text: 'Paste a mobalytics.gg/poe-2/builds/ link' }); return; }
+  changing = true;
+  send(i, 'toast', { text: 'Loading the new build...' });
+  try {
+    for (const u of urls) await fetchPage(u);
+    const b = buildFor(i, { urls, levels: {} });
+    if (!b) throw new Error('no build found on that page');
+    state.setup.players[i] = { urls, levels: {} };
+    resetPlayer(i);
+    saveState();
+    rebuildBuilds();
+    updateTray();
+    pushAll();
+    if (state.filterAuto !== false) writeFilter(false);
+    send(i, 'toast', { text: 'Loaded: ' + b.title + '. Level up once in game to link your character.' });
+  } catch (e) {
+    send(i, 'toast', { text: 'Could not load that build: ' + e.message });
+  }
+  changing = false;
+}
+
 // Switch between one build (solo) and two builds (couch co-op split screen).
 // P2's links and progress stay saved, so switching back to 2 restores them.
 function setPlayerCount(n) {
