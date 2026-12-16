@@ -59,7 +59,7 @@ module.exports = {
     'Muster gives 7% more damage per different reviving Undead type. The endgame army runs 6 types (Warrior, Arsonist, Storm Mage, Brute, Reaver, Cleric), so Muster is worth 42% more.',
     'Damage mix at endgame: about 60% fire (Raging Spirits, Arsonist, Hound, Flame Wall), 16% lightning (Storm Mages, which also shock) and 24% physical (Warriors, Brute, Reaver). Elemental Weakness covers fire and lightning.',
     'Keep the Rattling Sceptre from The Riverbank until you find a better one: its 2 Skeletal Warriors cost no Spirit. Do not reserve Spirit on the Skeletal Warrior gem early. Sceptre priority: minion skill levels, then Spirit, then minion damage.',
-    'Act 1: cast Flame Wall between your Snipers and the pack. Their arrows gain fire damage flying through it and ignite. Stand behind the wall, not in front of it.',
+    'Leveling: cast Flame Wall between your Arsonists and the pack. Their fire bombs gain fire damage flying through it and ignite. Stand behind the wall, not in front of it.',
     'Act 1 boss hits with cold and Act 2 boss with lightning: pick up those resistances before each one.',
     'Defence is Energy Shield plus Altered Flesh. Cap fire resistance first, since Altered Flesh turns some hits into fire.',
     'Spirit is the limit at every stage. Higher gem levels cost less Spirit, so level your minion gems before you add more minions.'
@@ -68,10 +68,10 @@ module.exports = {
     {
       name: 'Lvl 1-11', min: 1, max: 11,
       attrs: { str: 0, dex: 0, int: 30 },
-      note: 'Warriors come free from the Rattling Sceptre. Put your 100 Spirit into Skeletal Snipers: a level 1 gem costs 90, a level 3 gem 50, so your first level 3 uncut gem becomes Sniper and you run 2. Spam Flame Wall in front of them. Raging Spirits (30 Spirit) at level 10.',
+      note: 'Warriors come free from the Rattling Sceptre. From level 6, put your 100 Spirit into Skeletal Arsonists: a level 1 gem costs 90, a level 3 gem 50, so make your first level 3 uncut gem an Arsonist and run 2. Spam Flame Wall in front of them. Raging Spirits (30 Spirit) at level 10.',
       gems: [
         ['Flame Wall', ['Ignite I']],
-        ['Skeletal Sniper', []],
+        ['Skeletal Arsonist', []],
         ['Skeletal Warrior', []],
         ['Raging Spirits', []]
       ],
@@ -90,12 +90,11 @@ module.exports = {
     {
       name: 'Lvl 12-25', min: 12, max: 25,
       attrs: { str: 10, dex: 0, int: 60 },
-      note: '2 Snipers and 1 Arsonist behind Flame Wall, the sceptre\'s Warriors in front, Raging Spirits on top. First trial: Vassal of K\'Tash (Demon Magus casts Elemental Weakness for you).',
+      note: '2-3 Arsonists behind Flame Wall, the sceptre\'s Warriors in front, Raging Spirits on top. First trial: Vassal of K\'Tash (Demon Magus casts Elemental Weakness for you).',
       gems: [
         ['Flame Wall', ['Fortress I', 'Ignite I']],
         ['Raging Spirits', ['Feeding Frenzy I']],
-        ['Skeletal Sniper', ['Multishot I']],
-        ['Skeletal Arsonist', ['Concentrated Area']],
+        ['Skeletal Arsonist', ['Concentrated Area', 'Multishot I']],
         ['Skeletal Warrior', ['Meat Shield I']],
         ['Pain Offering', []],
         ['Demon Magus', ['Elemental Weakness']]
