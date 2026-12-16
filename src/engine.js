@@ -135,6 +135,9 @@ function statsFromLine(text) {
   else if ((m = t.match(/^(\d+)% increased Spell Damage/i))) push('spell_dmg', +m[1]);
   else if ((m = t.match(/^(\d+)% increased Cast Speed/i))) push('cast_speed', +m[1]);
   else if ((m = t.match(/^Minions deal (\d+)% increased Damage/i))) push('minion_dmg', +m[1]);
+  else if ((m = t.match(/^Minions have (\d+)% increased maximum Life/i))) push('minion_life', +m[1]);
+  else if ((m = t.match(/^Minions have \+(\d+)% to all Elemental Resistances/i))) push('minion_res', +m[1]);
+  else if ((m = t.match(/^Minions have (\d+)% increased (?:Attack and Cast )?Speed/i))) push('minion_speed', +m[1]);
   else if ((m = t.match(/^(\d+)% increased (Cold|Fire|Chaos) Damage$/i))) push(m[2].toLowerCase() + '_pct', +m[1]);
   else if ((m = t.match(/^\+(\d+) to Spirit/i))) push('spirit', +m[1]);
   else if ((m = t.match(/^(\d+)% increased Critical Hit Chance/i))) push('crit_chance', +m[1], true);
@@ -381,7 +384,7 @@ function evaluate(item, build, player) {
   if (item.req.level && item.req.level > level) notes.push('Needs Lv ' + item.req.level);
   if (item.unidentified) notes.push('Unidentified');
   if (item.corrupted) notes.push('Corrupted');
-  if (sc.dps) notes.push('DPS ' + sc.dps.total);
+  if (sc.dps && sc.dps.total) notes.push('DPS ' + sc.dps.total);
 
   const targets = phase.gear[gearKey(sc.slot)] || null;
   let pctTarget = null, matched = [];

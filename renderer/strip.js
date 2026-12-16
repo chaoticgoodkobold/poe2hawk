@@ -84,6 +84,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'changeOpen') { renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
   else if (a === 'changeCancel') $('changeBox').classList.add('hidden');
   else if (a === 'preset') { act({ type: 'changeBuild', preset: b.dataset.key }); $('changeBox').classList.add('hidden'); }
+  else if (a === 'presetGo') { const k = $('presetPick').value; if (k) { act({ type: 'changeBuild', preset: k }); $('changeBox').classList.add('hidden'); } }
   else if (a === 'changeGo') {
     const urls = $('changeUrls').value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
     if (!urls.some((u) => /mobalytics\.gg\/poe-2\/builds\//i.test(u))) { toast('Paste a mobalytics.gg/poe-2/builds/ link'); return; }

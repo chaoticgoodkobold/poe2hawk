@@ -208,6 +208,8 @@ body[data-theme="midnight"] { --gold: #ae96e6; --gold-hi: #ddd2f8; --gold-rgb: 1
 .presets .dim { width: 100%; }
 .presets button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 5px; border: 1px solid var(--edge2); background: linear-gradient(180deg, var(--btn1), var(--btn2)); color: var(--gold-hi); cursor: pointer; }
 .presets button:hover { border-color: var(--gold); }
+.presets select { flex: 1; min-width: 220px; font: inherit; font-size: 12.5px; color: var(--text); background: rgba(0,0,0,0.45); border: 1px solid var(--edge2); border-radius: 5px; padding: 4px 6px; }
+.presets select option { background: #1b1a21; color: var(--text); }
 
 /* upgrade finder */
 .tradebtn { margin-left: auto; font-size: 11px; }
