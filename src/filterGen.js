@@ -11,6 +11,10 @@ const GEAR_CLASSES = '"Body Armours" "Boots" "Bows" "Bucklers" "Crest Shields" "
   '"One Hand Swords" "Quarterstaves" "Quivers" "Sceptres" "Spears" "Staves" "Talismans" "Targes" "Tower Shields" "Traps" "Two Hand Maces" "Two Hand Swords" "Wands"';
 const DEF_KEY = { armour: 'BaseArmour', evasion: 'BaseEvasion', es: 'BaseEnergyShield', energy_shield: 'BaseEnergyShield' };
 const SHARED = { rgb: [205, 160, 255], name: 'Purple' };
+// Off-hand item classes as the builds name them, mapped to the class names the game's filter uses.
+const OFFHAND_CLASSES = { Shields: ['Crest Shields', 'Tower Shields', 'Targes'], 'Crest Shields': ['Crest Shields'], 'Tower Shields': ['Tower Shields'], Targes: ['Targes'], Bucklers: ['Bucklers'], Foci: ['Foci'] };
+// Shields come in every defence type, so they are split by the player's defence. Foci and Bucklers are not.
+const SPLIT_BY_DEFENCE = new Set(['Crest Shields', 'Tower Shields', 'Targes']);
 
 function hexToRgb(hex) {
   const m = String(hex || '').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
@@ -55,6 +59,7 @@ function duoLayer(players) {
     label: p.label || 'P' + (i + 1), cls: p.className || '', rgb: hexToRgb(p.accent),
     def: DEF_KEY[p.defence] || null,
     weapons: Object.entries(p.weaponClasses || {}).filter(([, role]) => role !== 'offhand').map(([c]) => c),
+    offhands: [...new Set(Object.entries(p.weaponClasses || {}).filter(([, role]) => role === 'offhand').flatMap(([c]) => OFFHAND_CLASSES[c] || []))],
     sound: i === 0 ? 1 : 3
   }));
   ps.forEach((p) => { p.name = colorName(p.rgb); });
@@ -75,6 +80,23 @@ function duoLayer(players) {
 
   // Armour by defence type. A base with both players' defence types is shared.
   const defs = [...new Set(ps.map((p) => p.def).filter(Boolean))];
+
+  // Off-hands. Foci and Bucklers go to whoever uses them (purple if both do). Shields go by defence type,
+  // like armour, so an Energy Shield crest shield is the caster's and an Armour one is the melee player's.
+  const oCount = {};
+  ps.forEach((p) => p.offhands.filter((c) => !SPLIT_BY_DEFENCE.has(c)).forEach((c) => { oCount[c] = (oCount[c] || 0) + 1; }));
+  const sharedO = Object.keys(oCount).filter((c) => oCount[c] > 1);
+  if (sharedO.length) out.push(block('duo: shared off-hands rare', ['Rarity Rare', 'Class == ' + sharedO.map((c) => '"' + c + '"').join(' ')], style(SHARED.rgb, SHARED.name, true, 2)));
+  for (const p of ps) {
+    const plain = p.offhands.filter((c) => !SPLIT_BY_DEFENCE.has(c) && !sharedO.includes(c));
+    if (plain.length) out.push(block('duo: ' + p.label + ' ' + p.cls + ' off-hands rare', ['Rarity Rare', 'Class == ' + plain.map((c) => '"' + c + '"').join(' ')], style(p.rgb, p.name, true, p.sound)));
+    const shields = p.offhands.filter((c) => SPLIT_BY_DEFENCE.has(c));
+    if (shields.length && p.def) {
+      const others = defs.filter((d) => d !== p.def);
+      out.push(block('duo: ' + p.label + ' ' + p.cls + ' shields rare', ['Rarity Rare', 'Class == ' + shields.map((c) => '"' + c + '"').join(' '), p.def + ' > 0'].concat(ps.length > 1 ? others.map((d) => d + ' 0') : []), style(p.rgb, p.name, true, p.sound)));
+    }
+  }
+
   for (const rare of [true]) {
     const rar = 'Rarity Rare';
     const extra = [];
