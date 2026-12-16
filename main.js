@@ -182,9 +182,9 @@ function statsView(i) {
 let scanning = false;
 let scanKeyOk = false;
 let lastOcrError = '';
-function runOcr(file) {
+function runOcr(file, boxes) {
   return new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'scripts', 'ocr.ps1'), file],
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'scripts', 'ocr.ps1'), file].concat(boxes ? ['-Boxes'] : []),
       { timeout: 20000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, out, errOut) => {
         if (err) {
           // Keep the full error next to the app so it can be read and fixed.
@@ -210,6 +210,41 @@ function scanCandidates(i) {
   for (const o of Object.values(b.optional || {})) for (const st of o.steps || []) if (st.gem) [st.gem[0]].concat(st.gem[1] || []).forEach((g) => names.add(g));
   return [...names].filter((g) => !owned.has(g.toLowerCase()));
 }
+// Find the word "Resistances" on a piece of the screenshot, crop the row of numbers under it, enlarge, read left to right.
+async function readResistStrip(file, piece, tmp) {
+  const out = await runOcr(file, true);
+  if (!out) return null;
+  const words = screenRead.parseBoxes(out);
+  const lab = words.find((w) => /^resistances$/i.test(w.text));
+  if (!lab) return null;
+  const sz = piece.getSize();
+  const cx = lab.x + lab.w / 2;
+  const x0 = Math.max(0, Math.round(cx - lab.w * 1.15)), x1 = Math.min(sz.width, Math.round(cx + lab.w * 1.15));
+  const y0 = Math.max(0, Math.round(lab.y + lab.h * 0.9)), y1 = Math.min(sz.height, Math.round(lab.y + lab.h * 3.4));
+  if (x1 - x0 < 20 || y1 - y0 < 8) return null;
+  let crop = piece.crop({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
+  const k = Math.min(4, 2400 / Math.max(x1 - x0, y1 - y0));
+  crop = crop.resize({ width: Math.round((x1 - x0) * k), height: Math.round((y1 - y0) * k), quality: 'best' });
+  const f2 = file.replace(/\.png$/, '-res.png');
+  fs.writeFileSync(f2, crop.toPNG()); tmp.push(f2);
+  const out2 = await runOcr(f2, true);
+  // the attribute circles sit to the right of the resists on the same row
+  let out3 = null;
+  const ax0 = Math.min(sz.width - 10, Math.round(cx + lab.w * 1.1)), ax1 = Math.min(sz.width, Math.round(cx + lab.w * 4.2));
+  const ay0 = Math.max(0, Math.round(lab.y - lab.h * 0.6)), ay1 = Math.min(sz.height, Math.round(lab.y + lab.h * 4.2));
+  if (ax1 - ax0 > 20) {
+    let c2 = piece.crop({ x: ax0, y: ay0, width: ax1 - ax0, height: ay1 - ay0 });
+    const k2 = Math.min(4, 2400 / Math.max(ax1 - ax0, ay1 - ay0));
+    c2 = c2.resize({ width: Math.round((ax1 - ax0) * k2), height: Math.round((ay1 - ay0) * k2), quality: 'best' });
+    const f3 = file.replace(/\.png$/, '-attr.png');
+    fs.writeFileSync(f3, c2.toPNG()); tmp.push(f3);
+    out3 = await runOcr(f3, false);
+  }
+  try { fs.writeFileSync(path.join(__dirname, 'logs', 'last-scan-resists.txt'), new Date().toISOString() + '\n' + (out2 || '(nothing)') + '\n--- attributes ---\n' + (out3 || '(nothing)')); } catch (_) {}
+  const res = out2 ? screenRead.readResistWords(screenRead.parseBoxes(out2)) : null;
+  return { res, attrText: out3 || '' };
+}
+
 async function scanGems() {
   if (scanning) return;
   if (process.platform !== 'win32') { BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Gem scan needs Windows' })); return; }
@@ -234,6 +269,7 @@ async function scanGems() {
       const ps = part.getSize();
       const pieceH = Math.ceil(ps.height / 2) + 80;
       let text = '';
+      let resist = null;
       for (const y0 of [0, Math.max(0, ps.height - pieceH)]) {
         let piece = part.crop({ x: 0, y: y0, width: ps.width, height: Math.min(pieceH, ps.height - y0) });
         const q = piece.getSize();
@@ -244,6 +280,8 @@ async function scanGems() {
         const t = await runOcr(f);
         if (t == null) { text = null; break; }
         text += t + '\n';
+        // Character panel open: the resist numbers are small, so find the label and read that strip again, zoomed in.
+        if (!resist && /resistances/i.test(t)) { try { resist = await readResistStrip(f, piece, tmp); } catch (_) {} }
       }
       // Keep what the last scan saw (a small picture and the text it read) next to the app, for troubleshooting.
       try {
@@ -261,7 +299,7 @@ async function scanGems() {
       // the same picture also feeds the character panel, the passive point counter and the quest list
       const p = state.players[i];
       const extra = [];
-      const sheet = screenRead.readCharSheet(text);
+      const sheet = screenRead.readCharSheet(text + (resist && resist.attrText ? '\n' + resist.attrText : ''), resist && resist.res);
       if (sheet) { p.sheet = Object.assign({}, p.sheet || {}, sheet, { at: Date.now(), level: p.level }); extra.push(sheet.res ? 'resists' : null, sheet.attrs ? 'attributes' : null, sheet.life ? 'life' : null); }
       const pts = screenRead.readPassivePoints(text);
       if (pts) { p.treePoints = Object.assign({ at: Date.now() }, pts); extra.push(pts.unspent + ' unspent point' + (pts.unspent === 1 ? '' : 's')); }
@@ -381,7 +419,7 @@ function playerView(i) {
 const THEMES = ['gold', 'vaal', 'azure', 'verdant', 'midnight'];
 function uiState() {
   const u = state.ui || {};
-  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false, league: u.league || 'Conquerors of Wraeclast', tourDone: !!u.tourDone };
+  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false, league: u.league || 'Conquerors of Wraeclast', tourDone: !!u.tourDone, tv: !!u.tv };
 }
 // ---------- build check: worn gear against this stage's targets ----------
 const FLASKS = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'flasks.json'), 'utf8'));
@@ -433,7 +471,7 @@ function push(i) {
     interact: isDash() ? true : interact, mode: state.mode,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
     hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus), ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
-    lastRecap: state.lastRecap && !state.lastRecap.seen ? state.lastRecap : null, recapNow: recapView()
+    loot: lootView(), zoneInfo: zoneView(i), lastRecap: state.lastRecap && !state.lastRecap.seen ? state.lastRecap : null, recapNow: recapView()
   });
 }
 function pushAll() { BUILDS.forEach((_, i) => push(i)); }
@@ -609,6 +647,35 @@ function startKeyHook() {
   }
 }
 function readClipboardOnce(manual) { try { readClipboardInner(manual === true); } catch (e) { console.error('clipboard read failed', e); } }
+// ---------- loot mode: copy a pile of drops, see who should take each one ----------
+const loot = { on: false, items: [] };
+const VERDICT_RANK = { unique: 5, upgrade: 4, good: 3, side: 2, base: 1, skip: 0, na: -1 };
+function lootAdd(item, results) {
+  if (loot.items.some((x) => x.raw === item.raw)) return;
+  const vis = visibleCount();
+  const per = results.slice(0, vis).map((r, i) => ({ i, verdict: r.verdict, pct: r.pctEq, slot: r.slotLabel || '', score: (VERDICT_RANK[r.verdict] != null ? VERDICT_RANK[r.verdict] : -1) * 1000 + (r.pctEq || 0) }));
+  const best = per.slice().sort((a, b) => b.score - a.score)[0];
+  const keep = best && VERDICT_RANK[best.verdict] >= 2;
+  loot.items.unshift({ raw: item.raw, at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, per, to: keep ? best.i : null, why: keep ? best.verdict : 'sell' });
+  loot.items = loot.items.slice(0, 30);
+}
+function lootView() {
+  return { on: loot.on, items: loot.items.map((x) => ({ name: x.name, base: x.base, rarity: x.rarity, per: x.per, to: x.to, why: x.why, at: x.at })) };
+}
+
+// ---------- zone guide: the quest here and how often you died here ----------
+function zoneView(i) {
+  if (!zone) return null;
+  const z = zone.toLowerCase();
+  const qs = questView().filter((q) => q.area.toLowerCase() === z);
+  const p = state.players[i];
+  const list = stats.deaths[(p && p.charName || '').toLowerCase()] || [];
+  const all = Object.values(stats.deaths).flat();
+  const here = all.filter((d) => String(d.zone).toLowerCase() === z).length;
+  const mine = list.filter((d) => String(d.zone).toLowerCase() === z).length;
+  return { zone, quests: qs.map((q) => ({ name: q.name, reward: q.reward, done: q.done, key: q.key })), deathsHere: here, mineHere: mine };
+}
+
 // ---------- gear capture mode ----------
 // While on, every item you copy is saved as worn for one player. Ends when the slots are full or after 2 idle minutes.
 let capture = null; // { i, last, slots: Set }
@@ -695,6 +762,7 @@ function readClipboardInner(manual) {
   lastItem = item;
   const results = BUILDS.map((b, i) => engine.evaluate(item, b, state.players[i]));
   lastEval = { at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, itemClass: item.itemClass, results };
+  if (loot.on) lootAdd(item, results);
   BUILDS.forEach((_, i) => send(i, 'item', lastEval));
 }
 
@@ -843,6 +911,9 @@ ipcMain.on('action', (e, a) => {
     case 'playerCount': setTimeout(() => setPlayerCount(+a.n), 0); return;
     case 'captureStart': capture = { i, last: Date.now(), slots: new Set() }; pushAll(); send(i, 'toast', { text: 'Gear capture on for ' + BUILDS[i].label + ': hover each equipped item, Ctrl+C, then Ctrl+Shift+C' }); return;
     case 'captureStop': captureStop('Gear capture off'); return;
+    case 'lootToggle': loot.on = !loot.on; pushAll(); BUILDS.forEach((_, k) => send(k, 'toast', { text: loot.on ? 'Loot mode on: Ctrl+C then Ctrl+Shift+C on each drop' : 'Loot mode off' })); return;
+    case 'lootClear': loot.items = []; pushAll(); return;
+    case 'lootDrop': loot.items.splice(+a.idx, 1); pushAll(); return;
     case 'recapSeen': if (state.lastRecap) state.lastRecap.seen = true; break;
     case 'trade': {
       // Upgrade finder: open the official trade site with this slot's guide targets and the resists you need.
@@ -863,6 +934,7 @@ ipcMain.on('action', (e, a) => {
       if (a.league != null) state.ui.league = String(a.league).trim().slice(0, 60) || 'Standard';
       if (a.theme && THEMES.includes(a.theme)) state.ui.theme = a.theme;
       if (a.scale) state.ui.scale = Math.min(1.5, Math.max(0.8, +a.scale));
+      if (a.tv != null) state.ui.tv = !!a.tv;
       saveState(); pushAll(); return;
     }
     case 'pin': {

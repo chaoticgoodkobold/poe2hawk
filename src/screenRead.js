@@ -7,7 +7,31 @@ const num = (s) => +String(s).replace(/[^\d-]/g, '');
 
 // Character panel (C): "Fire Resistance 30%" style lines. Item tooltips put the number first
 // ("+12% to Fire Resistance"), so we only accept a number after the label, on the same line.
-function readCharSheet(text) {
+// OCR word boxes from ocr.ps1 -Boxes: "x,y,w,h<TAB>line<TAB>text" per word.
+function parseBoxes(out) {
+  return String(out || '').split(/\r?\n/).map((row) => {
+    const m = row.match(/^(-?\d+),(-?\d+),(\d+),(\d+)\t(\d+)\t(.*)$/);
+    return m ? { x: +m[1], y: +m[2], w: +m[3], h: +m[4], line: +m[5], text: m[6].trim() } : null;
+  }).filter(Boolean);
+}
+// The zoomed resist strip reads like "39% 16% 4% 19%": fire, cold, lightning, chaos from left to right.
+function readResistWords(words) {
+  const toks = [];
+  const sorted = words.slice().sort((a, b) => a.x - b.x);
+  for (let k = 0; k < sorted.length; k++) {
+    let t = sorted[k].text.replace(/[Oo]/g, '0').replace(/[lI|]/g, '1').replace(/\s/g, '');
+    if (/^-?\d{1,3}$/.test(t) && sorted[k + 1] && /^%$/.test(sorted[k + 1].text)) { t += '%'; k++; }
+    const m = t.match(/^(-?\d{1,3})%$/) || t.match(/^(-?\d{1,2})9[56]$/); // "%" sometimes reads as 96
+    if (m) toks.push(+m[1]);
+  }
+  if (toks.length < 3) return null;
+  const keys = ['fire', 'cold', 'lightning', 'chaos'];
+  const res = {};
+  toks.slice(0, 4).forEach((v, i) => { res[keys[i]] = v; });
+  return res;
+}
+
+function readCharSheet(text, resistStrip) {
   const t = String(text || '');
   const res = {};
   for (const k of ['Fire', 'Cold', 'Lightning', 'Chaos']) {
@@ -23,15 +47,37 @@ function readCharSheet(text) {
   const life = one(/(?:^|\n)[^\n\d+]{0,10}(?:Maximum )?Life[^\d\n]{0,8}(\d{2,5})\b/i);
   const spirit = one(/(?:^|\n)[^\n\d+]{0,10}(?:Maximum )?Spirit[^\d\n]{0,8}(\d{1,4})\b/i);
   const es = one(/(?:^|\n)[^\n\d+]{0,10}(?:Maximum )?Energy Shield[^\d\n]{0,8}(\d{1,5})\b/i);
+  // Controller layout of the panel: big labels on their own line with the number next to them.
+  const lines = t.split(/\r?\n/).map((l) => l.trim());
+  const isNum = (l) => /^-?\d{1,5}$/.test(l || '');
+  const after = (label) => { const i = lines.findIndex((l) => l.toUpperCase() === label); return i >= 0 && isNum(lines[i + 1]) ? +lines[i + 1] : null; };
+  const before = (label) => {
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].toUpperCase() === label && isNum(lines[i - 1])) return +lines[i - 1];
+      const m = lines[i].match(new RegExp('^(\\d{1,4})\\s+' + label + '$', 'i')); if (m) return +m[1];
+    }
+    return null;
+  };
+  for (const [lab, key] of [['STR', 'str'], ['DEX', 'dex'], ['INT', 'int']]) if (attrs[key] == null) { const v = before(lab); if (v != null) attrs[key] = v; }
+  if (attrs.str == null && attrs.dex == null && attrs.int == null) {
+    const i = lines.findIndex((l) => /^DEX\s+INT\s+STR$/i.test(l));
+    const nums = i > 0 ? (lines[i - 1].match(/\d{1,4}/g) || []) : [];
+    if (nums.length === 3) { attrs.dex = +nums[0]; attrs.int = +nums[1]; attrs.str = +nums[2]; }
+  }
+  if (resistStrip) Object.assign(res, resistStrip);
   const okRes = Object.keys(res).length >= 2;      // one stray line is not a character sheet
   const okAttr = Object.keys(attrs).length >= 2;
-  if (!okRes && !okAttr) return null;
   const out = {};
   if (okRes) out.res = res;
   if (okAttr) out.attrs = attrs;
-  if (life) out.life = life;
-  if (spirit != null) out.spirit = spirit;
-  if (es) out.es = es;
+  const lifeC = after('LIFE'), spiritC = after('SPIRIT'), esC = after('ENERGY SHIELD'), manaC = after('MANA');
+  if (lifeC || life) out.life = lifeC || life;
+  if (spiritC != null) out.spirit = spiritC;
+  if (esC != null) out.es = esC;
+  if (manaC != null) out.mana = manaC;
+  if (!okRes && !okAttr && !lifeC) return null;
+  if (spirit != null && out.spirit == null) out.spirit = spirit;
+  if (es && out.es == null) out.es = es;
   return out;
 }
 
@@ -61,4 +107,4 @@ function readQuests(text, quests) {
   return done;
 }
 
-module.exports = { readCharSheet, readPassivePoints, readQuests };
+module.exports = { parseBoxes, readResistWords, readCharSheet, readPassivePoints, readQuests };

@@ -132,3 +132,65 @@ body:not(.dash):not(.edit) .card .craft { display: none !important; }
 /* never let the dashboard grid squash these cards (overflow:hidden let them shrink to nothing) */
 .now, .card { overflow: visible; }
 body.dash #item, body.dash .now { flex-shrink: 0; }
+
+/* ---------- header Loot button ---------- */
+.hd .hdbtn.on { color: #10140f; background: var(--ok); border-color: var(--ok); }
+
+/* ---------- zone guide ---------- */
+.zdanger { color: #e8846a; font-weight: 600; }
+
+/* ---------- loot split ---------- */
+.lootcard { margin-top: 8px; background: linear-gradient(180deg, var(--card1), rgba(20, 17, 13, 0.9)); border: 1px solid var(--edge); border-radius: 6px; padding: 0 0 6px; position: relative; }
+.lootcard::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--frame); }
+.lhead { display: flex; align-items: center; gap: 10px; padding: 7px 12px 6px; border-bottom: 1px solid var(--edge3); }
+.lhead > span:first-child { font-family: var(--serif); color: var(--gold-hi); letter-spacing: 0.12em; text-transform: uppercase; font-size: 11.5px; }
+.lhead .dim { font-size: 11px; flex: 1; }
+.lrow { display: grid; grid-template-columns: 1fr auto 16px; gap: 2px 10px; align-items: baseline; padding: 5px 12px; border-bottom: 1px solid rgba(var(--gold-rgb), 0.07); }
+.lrow.mine { background: linear-gradient(90deg, rgba(134, 220, 149, 0.10), transparent 70%); }
+.lname { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lname.Rare { color: var(--rare); } .lname.Magic { color: var(--magic); } .lname.Unique { color: var(--unique); }
+.ldest { font-size: 12.5px; white-space: nowrap; }
+.lsell { color: var(--dim); }
+.ltag { display: inline-block; font-weight: 700; font-size: 10.5px; border-radius: 3px; padding: 0 5px; color: #111; }
+.ltag.p1 { background: #e3a54a; } .ltag.p2 { background: #5ec8e8; }
+.lx { color: var(--dim); cursor: pointer; text-align: center; }
+.lx:hover { color: var(--text); }
+.lme { grid-column: 1 / -1; font-size: 11.5px; }
+.lempty, .lsum { padding: 6px 12px 0; font-size: 12px; }
+body.dash .lrow { font-size: 14px; }
+
+/* dashboard grid with the loot card under the item card */
+body.dash.less .strip { grid-template-rows: auto auto auto auto auto auto 1fr; }
+body.dash.less #loot { grid-column: 1; grid-row: 5; align-self: start; }
+body.dash.less .morebar { grid-row: 6; }
+body.dash.less .colB { grid-row: 3 / span 5; }
+body.dash:not(.less) .strip { grid-template-rows: auto auto auto auto auto auto 1fr; }
+body.dash:not(.less) #loot { grid-column: 2; grid-row: 6; align-self: start; }
+body.dash:not(.less) .colA { grid-row: 5 / span 3; }
+body.dash:not(.less) .colB { grid-row: 7; }
+
+/* ---------- controller view: big text from the couch ---------- */
+body.tvmode .strip > *:not(.hd):not(#tv):not(.modal):not(.toast):not(.tour) { display: none !important; }
+body.tvmode .hd .hdbtn:not(.gear), body.tvmode .hd .pcount, body.tvmode .hd .lv button { display: none !important; }
+body.tvmode .strip { grid-template-rows: auto 1fr !important; }
+body.tvmode .cls { font-size: 30px !important; }
+body.tvmode .hd > .lv { font-size: 28px !important; }
+body.tvmode .hd > .lv #lv { line-height: 36px; padding: 0 14px; border-radius: 18px; }
+body.tvmode .tag { font-size: 22px !important; padding: 2px 12px !important; }
+.tv { grid-column: 1 / -1; grid-row: 2; align-self: start; margin-top: 22px; display: grid; gap: 18px; }
+.tvitem { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 18px 26px; border-radius: 10px; color: #111; }
+.tvitem .tvn { font-family: var(--serif); font-size: 30px; font-weight: 700; }
+.tvitem .tvv { font-family: var(--serif); font-size: 36px; font-weight: 800; letter-spacing: 0.1em; }
+.tvitem.v-skip { background: #4a443c; color: #e6dccb; }
+.tvrow { background: linear-gradient(180deg, var(--card1), rgba(20, 17, 13, 0.9)); border: 1px solid var(--edge); border-left: 6px solid var(--accent); border-radius: 10px; padding: 18px 26px; animation: enterUp 0.4s ease both; }
+.tvrow.hot { border-left-color: var(--ok); } .tvrow.warn { border-left-color: #e8846a; }
+.tvk { display: flex; align-items: center; gap: 12px; font-family: var(--serif); font-size: 18px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+.tvrow.hot .tvk { color: var(--ok); } .tvrow.warn .tvk { color: #e8846a; }
+.tvk .ico { width: 24px; height: 24px; }
+.tvt { font-size: 34px; line-height: 1.3; }
+.tvt b { color: #fff3dc; }
+.tvt .dim { color: var(--dim); }
+.tvt button { display: none; }
+.tvdots { display: flex; gap: 10px; justify-content: center; }
+.tvdots i { width: 11px; height: 11px; border-radius: 50%; background: rgba(var(--gold-rgb), 0.25); }
+.tvdots i.on { background: var(--gold); }

@@ -92,6 +92,10 @@ document.addEventListener('click', (e) => {
   }
   else if (a === 'restoreGuide') { act({ type: 'restoreGuide' }); $('changeBox').classList.add('hidden'); }
   else if (a === 'filterAuto') act({ type: 'filterAuto' });
+  else if (a === 'lootToggle') act({ type: 'lootToggle' });
+  else if (a === 'lootClear') act({ type: 'lootClear' });
+  else if (a === 'lootDrop') act({ type: 'lootDrop', idx: +b.dataset.idx });
+  else if (a === 'tvToggle') act({ type: 'ui', tv: !(S.ui && S.ui.tv) });
   else if (a === 'nowMore') { NOW_ALL = !NOW_ALL; renderNow(); }
   else if (a === 'more') { LESS = !LESS; localStorageSafe('less:' + pid, LESS ? '1' : '0'); applyLess(); }
   else if (a === 'scanGems') act({ type: 'scanGems' });
@@ -205,7 +209,10 @@ function render() {
 
   renderAttrs(b, ph, idx);
   renderFlasks(b, lv);
+  renderZone();
   renderNow();
+  renderLoot();
+  renderTv();
 
   const slots = Object.keys(ph.gear).sort((x, y) => SLOT_ORDER.indexOf(x) - SLOT_ORDER.indexOf(y));
   const wornSlots = Object.keys(p.equipped || {}).filter((s) => !ph.gear[s] && (p.equipped[s] || []).length);
@@ -687,6 +694,7 @@ const ICON = {
 };
 const icon = (k) => ICON[k] ? '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>' : '';
 ICON.Points = ICON.Passive;
+ICON.Zone = ICON.Quest;
 let nowSeen = new Set();
 function progBar(label, a, b) {
   const pct = b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0;
@@ -700,6 +708,7 @@ function renderNow() {
   const items = [];
   const add = (rank, label, html, cls, sec) => { if (html) items.push({ rank, label, html, cls, sec }); };
   add(100, 'Gear', NOW.upgrade, 'hot', 'gear');
+  add(NOW.zoneRank || 0, 'Zone', NOW.zone, NOW.zoneCls, 'quests');
   add(90, 'Respec', NOW.refund, 'warn', 'passives');
   add(NOW.resCls === 'warn' ? 80 : 30, 'Resist', NOW.res, NOW.resCls, 'res');
   add(75, 'Attributes', NOW.attr, 'warn', 'attrs');
@@ -717,6 +726,7 @@ function renderNow() {
     ' <button class="mini" data-act="trade" data-slot="' + esc(up.slot) + '">Find</button>', '', 'gear');
   items.push(...pinRows());
   items.sort((a, b) => b.rank - a.rank);
+  NOW.items = items;
   const P = NOW.prog || {};
   const bars = [P.stage ? progBar('Stage', P.stage[0], P.stage[1]) : '', P.pass ? progBar('Passives', P.pass[0], P.pass[1]) : '', P.gems ? progBar('Gems', P.gems[0], P.gems[1]) : ''].join('');
   const seen = new Set();
@@ -1078,9 +1088,80 @@ function chime(force) {
 
 // ---------- settings: theme and text size ----------
 const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
+// ---------- zone guide ----------
+function renderZone() {
+  const z = S.zoneInfo;
+  NOW.zone = null; NOW.zoneCls = ''; NOW.zoneRank = 0;
+  if (!z) return;
+  const open = z.quests.filter((q) => !q.done);
+  const parts = [];
+  if (open.length) parts.push(open.map((q) => '<b>' + esc(q.name) + '</b> <span class="dim">· ' + esc(q.reward) + '</span>').join('; '));
+  const danger = z.deathsHere >= 2;
+  if (danger) parts.push('<span class="zdanger">Careful: ' + z.deathsHere + ' deaths here' + (z.mineHere ? ' (' + z.mineHere + ' yours)' : '') + '</span>');
+  if (!parts.length) return;
+  NOW.zone = '<span class="dim">' + esc(z.zone) + ':</span> ' + parts.join(' · ');
+  NOW.zoneCls = danger ? 'warn' : '';
+  NOW.zoneRank = open.length ? 88 : 40;
+}
+
+// ---------- loot mode ----------
+const LOOT_WORD = { unique: 'Build unique', upgrade: 'Upgrade', good: 'Good fit', side: 'Sidegrade', base: 'Craft base' };
+function renderLoot() {
+  const L = S.loot || { on: false, items: [] };
+  const btn = $('lootBtn');
+  if (btn) { btn.classList.toggle('on', L.on); btn.textContent = L.on ? 'Loot: on' + (L.items.length ? ' (' + L.items.length + ')' : '') : 'Loot'; }
+  const el = $('loot');
+  if (!L.on && !L.items.length) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const tag = (i) => '<span class="ltag p' + (i + 1) + '">P' + (i + 1) + '</span>';
+  const rows = L.items.map((x, idx) => {
+    const me = x.per.find((r) => r.i === pid);
+    const pct = (r) => (r && r.pct != null && (r.verdict === 'upgrade' || r.verdict === 'side') ? ' ' + (r.pct >= 0 ? '+' : '') + r.pct + '%' : '');
+    const dest = x.to == null ? '<span class="lsell">Sell / salvage</span>' : tag(x.to) + ' <b>' + (LOOT_WORD[x.why] || x.why) + '</b>' + pct(x.per.find((r) => r.i === x.to));
+    const mine = x.to === pid ? ' mine' : '';
+    return '<div class="lrow' + mine + '"><span class="lname ' + esc(x.rarity || '') + '">' + esc(x.name) + '</span><span class="ldest">' + dest + '</span>' +
+      '<span class="lx" data-act="lootDrop" data-idx="' + idx + '" title="Remove">\u00d7</span>' +
+      (me && x.to !== pid && me.verdict !== 'na' && me.verdict !== 'skip' ? '<div class="lme dim">You: ' + (LOOT_WORD[me.verdict] || me.verdict) + pct(me) + (me.slot ? ' · ' + esc(me.slot) : '') + '</div>' : '') + '</div>';
+  }).join('');
+  const mineCount = L.items.filter((x) => x.to === pid).length;
+  el.innerHTML = '<div class="lhead"><span>Loot split</span><span class="dim">' + (L.on ? 'Ctrl+C then Ctrl+Shift+C on each drop' : 'loot mode off') + '</span>' +
+    (L.items.length ? '<button class="mini" data-act="lootClear">Clear</button>' : '') + '</div>' +
+    (rows || '<div class="dim lempty">No drops yet. Hover one in game, Ctrl+C, then Ctrl+Shift+C.</div>') +
+    (L.items.length ? '<div class="lsum dim">' + mineCount + ' for you · ' + L.items.filter((x) => x.to == null).length + ' to sell</div>' : '');
+}
+
+// ---------- controller view: big text, pages through the top steps ----------
+let tvPage = 0, tvTimer = null;
+function renderTv() {
+  const el = $('tv');
+  if (!(S.ui && S.ui.tv && DASH)) { el.classList.add('hidden'); clearInterval(tvTimer); tvTimer = null; return; }
+  el.classList.remove('hidden');
+  if (!tvTimer) tvTimer = setInterval(() => { tvPage++; drawTv(); }, 8000);
+  drawTv();
+}
+function drawTv() {
+  const el = $('tv');
+  const r0 = lastItem && lastItem.results ? lastItem.results[pid] : null;
+  const banner = r0 && r0.kind === 'item' && Date.now() - lastItem.at < 60000;
+  const items = (NOW.items || []).filter((x) => x.cls !== 'soft' && !(banner && x.label === 'Gear'));
+  const per = 2, pages = Math.max(1, Math.ceil(items.length / per));
+  const pg = tvPage % pages;
+  const show = items.slice(pg * per, pg * per + per);
+  let html = '';
+  const r = lastItem && lastItem.results ? lastItem.results[pid] : null;
+  if (r && r.kind === 'item' && Date.now() - lastItem.at < 60000) {
+    html += '<div class="tvitem v-' + r.verdict + '"><span class="tvn">' + esc(lastItem.name) + '</span><span class="tvv">' + (VERDICT_TEXT[r.verdict] || '') + (r.pctEq != null && r.verdict === 'upgrade' ? ' +' + r.pctEq + '%' : '') + '</span></div>';
+  }
+  html += show.map((x) => '<div class="tvrow ' + (x.cls || '') + '"><div class="tvk">' + icon(x.label) + x.label + '</div><div class="tvt">' + x.html + '</div></div>').join('') || '<div class="tvrow"><div class="tvt dim">Nothing pressing right now.</div></div>';
+  if (pages > 1) html += '<div class="tvdots">' + Array.from({ length: pages }, (_, k) => '<i class="' + (k === pg ? 'on' : '') + '"></i>').join('') + '</div>';
+  el.innerHTML = html;
+}
+
 function applyUi() {
   const u = S.ui || {};
   document.body.dataset.theme = u.theme || 'gold';
+  document.body.classList.toggle('tvmode', !!u.tv && DASH);
+  if ($('setTv')) $('setTv').textContent = u.tv ? 'On' : 'Off';
 }
 function renderSettings() {
   const u = S.ui || { theme: 'gold', scale: 1 };
@@ -1364,6 +1445,7 @@ window.overlay.onState((s) => {
 window.overlay.onItem((ev) => {
   lastItem = ev;
   renderItem(ev);
+  if (S && S.ui && S.ui.tv) drawTv();
   const r = ev.results[pid];
   if (r && (r.verdict === 'upgrade' || r.verdict === 'unique')) {
     NOW.upgrade = (r.verdict === 'unique' ? 'Build unique: ' : 'Upgrade: ') + '<b>' + esc(ev.name) + '</b>' + (r.pctEq != null && r.verdict === 'upgrade' ? ' +' + r.pctEq + '%' : '') + (r.slotLabel ? ' <span class="dim">' + esc(r.slotLabel) + '</span>' : '');

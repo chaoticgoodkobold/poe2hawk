@@ -20,6 +20,7 @@
         <div class="srow"><span class="sl">Color theme</span><div id="themeRow" class="themes"></div></div>
         <div class="srow"><span class="sl">Text size</span><input id="scaleIn" type="range" min="80" max="150" step="5"><b id="scaleVal"></b></div>
         <div class="srow"><span class="sl">Trade league</span><input id="leagueIn" type="text" spellcheck="false" title="The league name the trade site searches, exactly as the site lists it"><button data-act="leagueSave">Save</button></div>
+        <div class="srow"><span class="sl">Controller view</span><span><button data-act="tvToggle" id="setTv"></button> <span class="dim">big text, top steps cycle on their own</span></span></div>
         <div class="srow"><span class="sl">Unlock sound</span><span><button data-act="soundToggle" id="setSound"></button> <button data-act="soundTest">Test</button></span></div>
         <div class="srow"><span class="sl">Session</span><span><button data-act="recapOpen">Session recap</button></span></div>
         <div class="srow"><span class="sl">Loot filter</span><span><button data-act="filter">Update now</button> <button data-act="filterAuto" id="setFilterAuto"></button></span></div>
@@ -48,6 +49,7 @@
       </div>
       <button class="hdbtn upd" id="updBtn" data-act="updBtn" title="Check for a newer version"></button>
       <button class="hdbtn gear" data-act="settingsOpen" title="Settings: colors and text size">&#9881;</button>
+      <button class="hdbtn" id="lootBtn" data-act="lootToggle" title="Loot mode: copy several drops in a row and see who should take each one">Loot</button>
       <button class="hdbtn" data-act="checkOpen" title="Grade gear, resists, gems, skills and passives against the guide">Build check</button>
       <button class="hdbtn" data-act="changeOpen" title="Load a different build for this player">Change build</button>
       <div class="pcount" title="Solo or couch co-op">
@@ -71,6 +73,8 @@
     <div id="moreBar" class="morebar"><button data-act="more" id="moreBtn"></button></div>
 
     <div id="item" class="card hidden"></div>
+    <div id="loot" class="lootcard hidden"></div>
+    <div id="tv" class="tv hidden"></div>
 
     <div id="body">
      <div class="colA">
