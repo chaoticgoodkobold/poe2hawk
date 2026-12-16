@@ -70,10 +70,10 @@ module.exports = {
       attrs: { str: 0, dex: 0, int: 30 },
       note: 'Warriors come free from the Rattling Sceptre. From level 6, put your 100 Spirit into Skeletal Arsonists: a level 1 gem costs 90, a level 3 gem 50, so make your first level 3 uncut gem an Arsonist and run 2. Spam Flame Wall in front of them. Raging Spirits (30 Spirit) at level 10.',
       gems: [
-        ['Flame Wall', ['Ignite I']],
-        ['Skeletal Arsonist', []],
-        ['Skeletal Warrior', []],
-        ['Raging Spirits', []]
+        ['Flame Wall', ['Ignite I', 'Rapid Casting I']],
+        ['Skeletal Arsonist', ['Fire Attunement']],
+        ['Skeletal Warrior', ['Meat Shield I']],
+        ['Raging Spirits', ['Fire Attunement']]
       ],
       passives: ["Emboldening Lead"],
       ascendancy: [],
@@ -92,11 +92,11 @@ module.exports = {
       attrs: { str: 10, dex: 0, int: 60 },
       note: '2-3 Arsonists behind Flame Wall, the sceptre\'s Warriors in front, Raging Spirits on top. First trial: Vassal of K\'Tash (Demon Magus casts Elemental Weakness for you).',
       gems: [
-        ['Flame Wall', ['Fortress I', 'Ignite I']],
-        ['Raging Spirits', ['Feeding Frenzy I']],
-        ['Skeletal Arsonist', ['Concentrated Area', 'Multishot I']],
+        ['Flame Wall', ['Ignite I', 'Rapid Casting I']],
+        ['Raging Spirits', ['Feeding Frenzy I', 'Fire Attunement']],
+        ['Skeletal Arsonist', ['Fire Attunement', 'Concentrated Area', 'Multishot I']],
         ['Skeletal Warrior', ['Meat Shield I']],
-        ['Pain Offering', []],
+        ['Pain Offering', ['Magnified Area I']],
         ['Demon Magus', ['Elemental Weakness']]
       ],
       passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army"],
