@@ -90,6 +90,7 @@ document.addEventListener('click', (e) => {
   }
   else if (a === 'restoreGuide') { act({ type: 'restoreGuide' }); $('changeBox').classList.add('hidden'); }
   else if (a === 'filterAuto') act({ type: 'filterAuto' });
+  else if (a === 'nowMore') { NOW_ALL = !NOW_ALL; renderNow(); }
   else if (a === 'more') { LESS = !LESS; localStorageSafe('less:' + pid, LESS ? '1' : '0'); applyLess(); }
   else if (a === 'scanGems') act({ type: 'scanGems' });
   else if (a === 'gemsBulk') act({ type: 'gemsBulk', names: (b.dataset.names || '').split('|').filter(Boolean) });
@@ -686,10 +687,11 @@ const icon = (k) => ICON[k] ? '<svg class="ico" viewBox="0 0 24 24" fill="none" 
 let nowSeen = new Set();
 function progBar(label, a, b) {
   const pct = b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0;
-  return '<div class="pbar"><div class="pl"><span>' + label + '</span><b>' + a + ' / ' + b + '</b></div><div class="track"><div class="fill" data-w="' + pct + '"></div></div></div>';
+  return '<div class="pbar" title="' + label + ': ' + a + ' of ' + b + '"><div class="pl"><span>' + label + '</span><b>' + a + '/' + b + '</b></div><div class="track"><div class="fill" data-w="' + pct + '"></div></div></div>';
 }
 
 // Ranked by urgency: things that change what you do right now come first.
+let NOW_ALL = false;
 function renderNow() {
   if (NOW.upgrade && Date.now() - NOW.upgradeAt > 15 * 60 * 1000) NOW.upgrade = null;
   const items = [];
@@ -704,22 +706,27 @@ function renderNow() {
   add(20, 'Next stage', NOW.stage, 'soft', 'next');
   add(65, 'Flask', NOW.flask, '', 'flasks');
   const savedAny = (S.gearCheck || []).some((g) => g.worn.length);
-  if (!savedAny && !(S.player.capture && S.player.capture.mine)) add(84, 'Upgrade', 'Save what you are wearing so upgrade advice is accurate ' + CAPTURE_BTN, '', 'gear');
+  if (!savedAny && !(S.player.capture && S.player.capture.mine)) add(35, 'Setup', 'Save what you wear so upgrade advice is accurate ' + CAPTURE_BTN, 'soft', 'gear');
   const up = savedAny ? upgradePlan()[0] : null;
   if (up && up.score >= 15) add(85, 'Upgrade', '<b>' + esc(up.label) + '</b>: ' + esc(up.why) + (up.want.length ? ' <span class="dim">· look for ' + esc(up.want.join(', ')) + '</span>' : '') +
     ' <button class="mini" data-act="trade" data-slot="' + esc(up.slot) + '">Find</button>', '', 'gear');
   items.push(...pinRows());
   items.sort((a, b) => b.rank - a.rank);
   const P = NOW.prog || {};
-  const bars = [P.stage ? progBar('Stage', P.stage[0], P.stage[1]) : '', P.pass ? progBar('Passives', P.pass[0], P.pass[1]) : '', P.gems ? progBar('Gems in hand', P.gems[0], P.gems[1]) : ''].join('');
+  const bars = [P.stage ? progBar('Stage', P.stage[0], P.stage[1]) : '', P.pass ? progBar('Passives', P.pass[0], P.pass[1]) : '', P.gems ? progBar('Gems', P.gems[0], P.gems[1]) : ''].join('');
   const seen = new Set();
-  const rows = items.map((x) => {
+  const LIMIT = DASH ? 4 : 2;
+  const extra = Math.max(0, items.length - LIMIT);
+  const rows = items.map((x, idx) => {
     const key = x.label + '|' + x.html.replace(/<[^>]+>/g, '');
     seen.add(key);
-    return '<div class="nowrow ' + (x.cls || '') + (nowSeen.has(key) ? '' : ' enter') + '" data-goto="' + x.sec + '"><span class="nk">' + icon(x.label) + x.label + '</span><span class="nv">' + x.html + '</span></div>';
+    return '<div class="nowrow ' + (x.cls || '') + (idx === 0 ? ' top' : '') + (idx >= LIMIT ? ' over' : '') + (nowSeen.has(key) ? '' : ' enter') + '" data-goto="' + x.sec + '"><span class="nk">' + icon(x.label) + x.label + '</span><span class="nv"><i class="nl">' + x.label + '</i>' + x.html + '</span></div>';
   }).join('');
   nowSeen = seen;
-  $('now').innerHTML = (bars ? '<div class="prog">' + bars + '</div>' : '') + (rows || '<div class="dim">Nothing pressing right now.</div>');
+  const head = '<div class="nowhead"><span>Next steps</span>' + (bars ? '<div class="prog">' + bars + '</div>' : '') + '</div>';
+  const more = extra ? '<button class="nowmore" data-act="nowMore">' + (NOW_ALL ? 'Show fewer' : '+' + extra + ' more') + '</button>' : '';
+  $('now').classList.toggle('all', NOW_ALL);
+  $('now').innerHTML = head + (rows || '<div class="dim nowempty">Nothing pressing right now.</div>') + more;
   // set widths after insert so the bars slide to their value
   const prev = renderNow.widths || {};
   $('now').querySelectorAll('.fill').forEach((f, i) => { f.style.width = (prev[i] != null ? prev[i] : 0) + '%'; });
@@ -1282,11 +1289,11 @@ function renderItem(ev) {
   html += '<div class="verdict v-' + r.verdict + '">' + esc(vt) + '</div>';
 
   const info = [];
-  if (r.pctTarget != null && r.verdict !== 'skip') info.push(r.pctTarget >= 150 ? 'beats guide target' : r.pctTarget + '% of guide target');
-  if (!r.hasEquipped && r.kind === 'item' && r.verdict !== 'na') info.push('no worn item saved');
   if (r.notes) info.push(...r.notes);
+  if (r.pctTarget != null && r.verdict !== 'skip') info.push(r.pctTarget >= 150 ? 'Beats the guide target' : r.pctTarget + '% of guide target');
+  if (!r.hasEquipped && r.kind === 'item' && r.verdict !== 'na') info.push('No worn item saved for this slot');
   if (r.lines && r.verdict !== 'na') info.push(...r.lines);
-  if (info.length) html += '<div class="meta">' + info.map(esc).join(' · ') + '</div>';
+  if (info.length) html += '<ul class="notes">' + info.map((t) => '<li class="' + (/^(Lower|Higher) level|A bit low/.test(t) ? 'lvl' : /^Wrong base|Missing a must/.test(t) ? 'warnl' : '') + '">' + esc(t) + '</li>').join('') + '</ul>';
 
   if (r.matched && r.matched.length) {
     html += '<ul>' + r.matched.map((m) => '<li class="' + (m.ok ? 'ok' : 'miss') + (m.must ? ' must' : '') + '">' + esc(shortMod(m.text)) + '</li>').join('') + '</ul>';
