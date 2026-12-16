@@ -80,10 +80,11 @@ function parseItem(text) {
       if (/^Note: /.test(l)) continue;
       const pm = l.match(/^([A-Za-z' ]+): (.+)$/);
       if (pm && !/^Adds /.test(l)) { item.props[pm[1]] = pm[2]; continue; }
-      const clean = l.replace(/\s*\((implicit|rune|enchant|crafted|fractured|desecrated|augmented|unmet)\)\s*/gi, '').trim();
+      const clean = l.replace(/\s*\((implicit|rune|enchant|crafted|fractured|desecrated|augmented|unmet)\)\s*/gi, '').trim()
+      const cleanText = stripRanges(clean);
       const isImplicit = /\(implicit\)/i.test(l);
       const isSocketed = /\((rune|enchant)\)/i.test(l); // from runes or enchants, not an affix slot
-      item.mods.push({ text: clean, implicit: isImplicit, socketed: isSocketed });
+      item.mods.push({ text: cleanText, implicit: isImplicit, socketed: isSocketed });
     }
   }
   return item;
@@ -97,8 +98,11 @@ const ATTR = { Strength: 'str', Dexterity: 'dex', Intelligence: 'int' };
 function addStat(out, key, val) { out[key] = (out[key] || 0) + val; }
 
 // Returns list of {key, value, local} for one mod line.
+// Advanced copies show roll ranges: "+27(20-30)% to Fire Resistance". Keep only the rolled value.
+function stripRanges(text) { return String(text).replace(/\(-?[\d.]+\s*[-\u2013]\s*-?[\d.]+\)/g, '').replace(/\s{2,}/g, ' ').trim(); }
+
 function statsFromLine(text) {
-  const t = text;
+  const t = stripRanges(text);
   const out = [];
   let m;
   const push = (key, value, local) => out.push({ key, value, local: !!local });
@@ -316,6 +320,8 @@ function priorityKeys(build, phase, slot) {
     for (const st of statsFromLine(line.replace(/^!/, ''))) keys.add(st.key);
   }
   Object.entries(build.weights || {}).filter(([k, v]) => v > 0 && !/^base_/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 6).forEach(([k]) => keys.add(k));
+  // life and resistances matter for every build
+  ['life', 'life_pct', 'res_fire', 'res_cold', 'res_lightning', 'res_ele', 'res_all'].forEach((k) => keys.add(k));
   return keys;
 }
 function priorityScore(item, build, phase, slot) {
@@ -545,4 +551,4 @@ function newlyUnlocked(build, prevLv, nowLv) {
   return out;
 }
 
-module.exports = { craftAdvice, parseItem, statsFromLine, scoreItem, evaluate, phaseFor, slotFor, SLOT_LABEL, targetScore, enrichBuild, newlyUnlocked, gemUnlock };
+module.exports = { stripRanges, craftAdvice, parseItem, statsFromLine, scoreItem, evaluate, phaseFor, slotFor, SLOT_LABEL, targetScore, enrichBuild, newlyUnlocked, gemUnlock };
