@@ -27,7 +27,7 @@ body.dash .hd > .lv { font-size: 17px; }
 body.dash .stats { color: var(--dim); opacity: 0.85; }
 
 /* ---------- Now card: a short ranked list ---------- */
-.now { position: relative; padding: 0 0 4px; gap: 0; border-left-width: 1px; overflow: hidden; }
+.now { position: relative; padding: 0 0 4px; gap: 0; border-left-width: 1px; }
 .now::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--frame); }
 .nowhead { display: flex; align-items: center; gap: 12px; padding: 7px 12px 6px; border-bottom: 1px solid var(--edge3); background: linear-gradient(180deg, rgba(var(--gold-rgb), 0.07), transparent); }
 .nowhead > span { font-family: var(--serif); color: var(--gold-hi); letter-spacing: 0.12em; text-transform: uppercase; font-size: 11.5px; white-space: nowrap; }
@@ -65,7 +65,7 @@ body.dash .nowrow.top .nv { font-size: 17px; }
 body.dash .nowrow.soft .nv { font-size: 13.5px; }
 
 /* ---------- item card: verdict first, then why ---------- */
-.card { padding: 0 0 8px; overflow: hidden; }
+.card { padding: 0 0 8px; }
 .card .t { margin: 0 0 2px; font-size: 16px; }
 .card .t + .meta { margin: 0 10px 2px; }
 .card .meta { padding: 0 10px; }
@@ -128,3 +128,7 @@ body:not(.dash):not(.edit) .card .craft { display: none !important; }
 .qrow, .gsrow { padding-left: 21px; }
 .tick .box:hover, .qrow .box:hover, .gsrow .box:hover { border-color: var(--gold-hi); box-shadow: 0 0 0 3px rgba(var(--gold-rgb), 0.18); }
 .qrow[title], .gsrow[title] { cursor: default; }
+
+/* never let the dashboard grid squash these cards (overflow:hidden let them shrink to nothing) */
+.now, .card { overflow: visible; }
+body.dash #item, body.dash .now { flex-shrink: 0; }
