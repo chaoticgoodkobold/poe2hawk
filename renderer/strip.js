@@ -84,7 +84,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'changeOpen') { renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
   else if (a === 'changeCancel') $('changeBox').classList.add('hidden');
   else if (a === 'preset') { act({ type: 'changeBuild', preset: b.dataset.key }); $('changeBox').classList.add('hidden'); }
-  else if (a === 'presetGo') { const k = $('presetPick').value; if (k) { act({ type: 'changeBuild', preset: k }); $('changeBox').classList.add('hidden'); } }
+  else if (a === 'presetGo') { const k = $('presetPick').value; if (k) { act({ type: 'pickBuild', id: k }); $('changeBox').classList.add('hidden'); } }
   else if (a === 'changeGo') {
     const urls = $('changeUrls').value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
     if (!urls.some((u) => /mobalytics\.gg\/poe-2\/builds\//i.test(u))) { toast('Paste a mobalytics.gg/poe-2/builds/ link'); return; }
@@ -875,6 +875,13 @@ function renderCurBuild() {
     '<button class="mini" data-act="copyLink" data-url="' + esc(u) + '" title="Copy the link">Copy</button></div>').join('');
   $('curBuild').innerHTML = '<div class="cbh">Current build: <b>' + esc(S.build.title || '') + '</b>' + (L.preset ? ' <span class="dim">(' + esc(L.preset) + ')</span>' : '') + '</div>' +
     (rows || '<div class="dim">No link saved for this build.</div>');
+  renderChoices(L);
+}
+function renderChoices(L) {
+  const sel = $('presetPick'); if (!sel) return;
+  const list = L.choices || []; const groups = [];
+  for (const c of list) { let g = groups.find((x) => x.name === c.group); if (!g) groups.push(g = { name: c.group, items: [] }); g.items.push(c); }
+  sel.innerHTML = groups.map((g) => '<optgroup label="' + esc(g.name) + '">' + g.items.map((c) => '<option value="' + esc(c.id) + '"' + (c.id === L.current ? ' selected' : '') + '>' + esc(c.label) + (c.id === L.current ? ' (current)' : '') + '</option>').join('') + '</optgroup>').join('');
 }
 const _cls = document.getElementById('cls');
 if (_cls) _cls.addEventListener('click', () => { renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; });

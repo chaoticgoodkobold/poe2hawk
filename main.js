@@ -459,9 +459,11 @@ function gearCheck(i) {
 function buildLinks(i) {
   const b = BUILDS[i];
   const sp = (state.setup.players || [])[i] || {};
-  if (sp.urls && sp.urls.length) return { links: sp.urls, preset: null };
-  if (sp.preset) { const src = (guideRefresh.SOURCES[b.id] || []).map((x) => x.url); return { links: src, preset: (PRESETS[sp.preset] || {}).name || sp.preset }; }
-  return { links: [], preset: null };
+  const ch = buildChoices(i);
+  if (b && sp.urls && sp.urls.length && !(state.savedBuilds || []).some((x) => x.urls.join('|') === sp.urls.join('|'))) { rememberLinks(b, sp.urls); Object.assign(ch, buildChoices(i)); }
+  if (sp.urls && sp.urls.length) return Object.assign({ links: sp.urls, preset: null }, ch);
+  if (sp.preset) { const src = (guideRefresh.SOURCES[b.id] || []).map((x) => x.url); return Object.assign({ links: src, preset: (PRESETS[sp.preset] || {}).name || sp.preset }, ch); }
+  return Object.assign({ links: [], preset: null }, ch);
 }
 
 function push(i) {
@@ -945,6 +947,7 @@ ipcMain.on('action', (e, a) => {
     }
     case 'unpin': p.pins = (p.pins || []).filter((x) => !(x.k === a.k && String(x.id) === String(a.id))); break;
     case 'changeBuild': changeBuild(i, a.urls, a.preset); return;
+    case 'pickBuild': pickBuild(i, a.id); return;
     case 'filterAuto': state.filterAuto = state.filterAuto === false; break;
     case 'scanGems': scanGems(); return;
     case 'gemPick': {
@@ -1218,15 +1221,55 @@ function resetPlayer(i) {
   questAuto.clear();
   gemPick = null;
 }
+// ---------- saved builds: every build a player loads stays in the dropdown, with that character's progress ----------
+function snapKey(i) {
+  const sp = (state.setup.players || [])[i] || {};
+  return sp.preset ? 'preset:' + sp.preset : 'urls:' + (sp.urls || []).join('|');
+}
+function saveSnap(i) {
+  const p = state.players[i]; if (!p) return;
+  state.buildSnaps = state.buildSnaps || {};
+  state.buildSnaps[snapKey(i)] = { charName: p.charName, level: p.level, equipped: p.equipped || {}, ticks: p.ticks || {}, gemsOwned: p.gemsOwned || {}, variants: p.variants || {},
+    taken: [...((tracker.taken && tracker.taken[i]) || [])], asc: [...((tracker.asc && tracker.asc[i]) || [])], at: Date.now() };
+}
+// Clears the player, then brings back what they had on this build last time, if anything. Returns true when restored.
+function loadSnap(i) {
+  resetPlayer(i);
+  const sn = (state.buildSnaps || {})[snapKey(i)];
+  if (!sn) return false;
+  Object.assign(state.players[i], { charName: sn.charName || '', level: sn.level || 1, equipped: sn.equipped || {}, ticks: sn.ticks || {}, gemsOwned: sn.gemsOwned || {}, variants: sn.variants || {} });
+  if (tracker.taken && tracker.taken[i]) for (const n of sn.taken || []) tracker.taken[i].add(n);
+  if (tracker.asc && tracker.asc[i]) for (const n of sn.asc || []) tracker.asc[i].add(n);
+  return true;
+}
+function rememberLinks(b, urls) {
+  const key = urls.join('|');
+  state.savedBuilds = (state.savedBuilds || []).filter((x) => x.urls.join('|') !== key);
+  state.savedBuilds.unshift({ title: b.title, cls: b.className + (b.ascendancy ? ' / ' + b.ascendancy : ''), urls, at: Date.now() });
+  state.savedBuilds = state.savedBuilds.slice(0, 15);
+}
+function buildChoices(i) {
+  const sp = (state.setup.players || [])[i] || {};
+  const out = Object.entries(PRESETS).map(([k, p]) => ({ id: 'preset:' + k, label: p.name, group: 'Ready-made' }));
+  (state.savedBuilds || []).forEach((x, k) => out.push({ id: 'saved:' + k, label: x.title + ' (' + x.cls + ')', group: 'Your saved links' }));
+  const cur = sp.preset ? 'preset:' + sp.preset : (() => { const k = (state.savedBuilds || []).findIndex((x) => x.urls.join('|') === (sp.urls || []).join('|')); return k >= 0 ? 'saved:' + k : ''; })();
+  return { choices: out, current: cur };
+}
+function pickBuild(i, id) {
+  id = String(id || '');
+  if (id.startsWith('preset:')) return changeBuild(i, null, id.slice(7));
+  if (id.startsWith('saved:')) { const sv = (state.savedBuilds || [])[+id.slice(6)]; if (sv) return changeBuild(i, sv.urls); }
+}
 let changing = false;
 async function changeBuild(i, urls, preset) {
   if (changing) return;
   if (preset && PRESETS[preset]) {
+    saveSnap(i);
     state.setup.players[i] = { urls: [], levels: {}, preset };
-    resetPlayer(i);
+    const backP = loadSnap(i);
     saveState(); rebuildBuilds(); updateTray(); pushAll();
     if (state.filterAuto !== false) writeFilter(false);
-    send(i, 'toast', { text: 'Loaded preset: ' + PRESETS[preset].name });
+    send(i, 'toast', { text: 'Loaded preset: ' + PRESETS[preset].name + (backP ? '. Your progress on it is back.' : '') });
     refreshGuides(false);
     return;
   }
@@ -1235,17 +1278,19 @@ async function changeBuild(i, urls, preset) {
   changing = true;
   send(i, 'toast', { text: 'Loading the new build...' });
   try {
-    for (const u of urls) await fetchPage(u);
+    for (const u of urls) if (!(PAGES[u] && PAGES[u].page)) await fetchPage(u);
     const b = buildFor(i, { urls, levels: {} });
     if (!b) throw new Error('no build found on that page');
+    saveSnap(i);
     state.setup.players[i] = { urls, levels: {} };
-    resetPlayer(i);
+    rememberLinks(b, urls);
+    const back = loadSnap(i);
     saveState();
     rebuildBuilds();
     updateTray();
     pushAll();
     if (state.filterAuto !== false) writeFilter(false);
-    send(i, 'toast', { text: 'Loaded: ' + b.title + '. Level up once in game to link your character.' });
+    send(i, 'toast', { text: 'Loaded: ' + b.title + (back ? '. Your progress on it is back.' : '. Level up once in game to link your character.') });
   } catch (e) {
     send(i, 'toast', { text: 'Could not load that build: ' + e.message });
   }
