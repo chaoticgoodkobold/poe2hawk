@@ -301,7 +301,13 @@ function gearKey(slot) { return slot === 'ring' ? 'ring' : slot; }
 
 // Full evaluation for one player. equipped: {slot: parsedItem | [ring1, ring2]}
 // ---------- gear comparison: item level first, then the build's priority stats, everything else neutral ----------
-function itemLevelOf(it) { return (it && it.req && it.req.level) || (it && it.itemLevel) || 0; }
+// Item level comes first. Compare like with like: Item Level when both items show it, else the required level.
+function itemLevelOf(it) { return (it && it.itemLevel) || (it && it.req && it.req.level) || 0; }
+function levelPair(a, b) {
+  if (a.itemLevel && b.itemLevel) return [a.itemLevel, b.itemLevel];
+  if (a.req && a.req.level && b.req && b.req.level) return [a.req.level, b.req.level];
+  return [itemLevelOf(a), itemLevelOf(b)];
+}
 // Priority stats: the guide's mods for this slot plus the build's most heavily weighted stats.
 function priorityKeys(build, phase, slot) {
   const keys = new Set();
@@ -390,18 +396,22 @@ function evaluate(item, build, player) {
     const list = (Array.isArray(eq) ? eq : [eq]).filter(Boolean);
     eqItem = list.sort((a, b) => itemLevelOf(a) - itemLevelOf(b) || priorityScore(a, build, phase, sc.slot) - priorityScore(b, build, phase, sc.slot))[0] || null;
   }
-  const newLv = itemLevelOf(item), wornLv = itemLevelOf(eqItem);
+  const [newLv, wornLv] = eqItem ? levelPair(item, eqItem) : [itemLevelOf(item), 0];
   const levelGap = eqItem && newLv && wornLv ? newLv - wornLv : 0;
+  // How far the item sits below your character (item level tracks the area it dropped in)
+  const belowChar = item.itemLevel ? level - item.itemLevel : 0;
 
   let pctEq = null, verdict;
   if (eqItem) {
     // 1) item level  2) the build's priority stats  3) everything else counts for nothing
     const pNew = priorityScore(item, build, phase, sc.slot), pOld = priorityScore(eqItem, build, phase, sc.slot);
-    pctEq = pOld > 0 ? Math.round(((pNew - pOld) / pOld) * 100) : (pNew > 0 ? 100 : 0);
+    pctEq = pOld > 0 ? Math.round(((pNew - pOld) / pOld) * 100) : null;
     if (levelGap <= -5) { verdict = 'skip'; notes.unshift('Lower level: Lv ' + newLv + ' vs worn Lv ' + wornLv); }
     else if (levelGap >= 5) { verdict = pctEq >= -10 ? 'upgrade' : 'side'; notes.unshift('Higher level: Lv ' + newLv + ' vs worn Lv ' + wornLv); }
+    else if (pctEq == null) verdict = pNew > 0 ? 'upgrade' : 'side';
     else verdict = pctEq >= 10 ? 'upgrade' : pctEq > -10 ? 'side' : 'skip';
-    notes.push('Build priority stats ' + (pctEq >= 0 ? '+' : '') + pctEq + '% vs worn');
+    if (levelGap >= 5 && pctEq == null) verdict = 'upgrade';
+    notes.push(pctEq == null ? (pNew > 0 ? 'Worn item has none of the build priority stats' : 'Neither has build priority stats') : 'Build priority stats ' + (pctEq >= 0 ? '+' : '') + pctEq + '% vs worn');
   } else if (pctTarget != null) {
     verdict = pctTarget >= 70 ? 'good' : pctTarget >= 35 ? 'side' : 'skip';
   } else {
@@ -411,8 +421,9 @@ function evaluate(item, build, player) {
   if (missingMust) notes.push('Missing a must-have mod');
   // A white item of the right type is a crafting base, not a skip.
   if (item.rarity === 'Normal' && verdict === 'skip' && sc.defenceFit !== 'off' && !(item.req.level && item.req.level < level - 15)) verdict = 'base';
-  // With nothing worn to compare: an item far below your level is only a stopgap.
-  if (!eqItem && newLv && newLv < level - 15 && (verdict === 'good' || verdict === 'upgrade')) { verdict = 'side'; notes.push('Low level for you: Lv ' + newLv); }
+  // With nothing worn saved: judge the level against your character first.
+  if (!eqItem && belowChar >= 10 && verdict !== 'base') { verdict = 'skip'; notes.unshift('Lower level: item Lv ' + item.itemLevel + ', you are Lv ' + level); }
+  else if (!eqItem && belowChar >= 5 && (verdict === 'good' || verdict === 'upgrade')) { verdict = 'side'; notes.unshift('A bit low: item Lv ' + item.itemLevel + ', you are Lv ' + level); }
   // Wrong defence type: never better than a sidegrade unless it is a big jump over what is worn.
   if (sc.defenceFit === 'off' && (verdict === 'good' || (verdict === 'upgrade' && (pctEq == null || pctEq < 25)))) verdict = 'side';
 

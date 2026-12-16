@@ -1276,13 +1276,13 @@ function renderItem(ev) {
 
   let vt = VERDICT_TEXT[r.verdict] || '';
   if (r.verdict === 'upgrade' && r.pctEq != null) vt += ' +' + r.pctEq + '%';
-  if (r.verdict === 'skip' && r.pctEq != null) vt += ' ' + r.pctEq + '%';
+  if (r.verdict === 'skip' && r.pctEq != null && r.pctEq < 0) vt += ' ' + r.pctEq + '%';
   if (r.verdict === 'side' && r.pctEq != null) vt += ' ' + (r.pctEq >= 0 ? '+' : '') + r.pctEq + '%';
   if (r.verdict === 'na') vt = (r.lines && r.lines[0]) || 'Not for this build';
   html += '<div class="verdict v-' + r.verdict + '">' + esc(vt) + '</div>';
 
   const info = [];
-  if (r.pctTarget != null) info.push(r.pctTarget >= 150 ? 'beats guide target' : r.pctTarget + '% of guide target');
+  if (r.pctTarget != null && r.verdict !== 'skip') info.push(r.pctTarget >= 150 ? 'beats guide target' : r.pctTarget + '% of guide target');
   if (!r.hasEquipped && r.kind === 'item' && r.verdict !== 'na') info.push('no worn item saved');
   if (r.notes) info.push(...r.notes);
   if (r.lines && r.verdict !== 'na') info.push(...r.lines);
@@ -1296,7 +1296,7 @@ function renderItem(ev) {
     const otherName = pid === 0 ? 'P2' : 'P1';
     let ot = VERDICT_TEXT[o.verdict] || o.verdict;
     if (o.pctEq != null && o.verdict === 'upgrade') ot += ' +' + o.pctEq + '%';
-    else if (o.pctTarget != null) ot += o.pctTarget >= 150 ? ' (beats target)' : ' (' + o.pctTarget + '% of target)';
+    else if (o.pctTarget != null && o.verdict !== 'skip') ot += o.pctTarget >= 150 ? ' (beats target)' : ' (' + o.pctTarget + '% of target)';
     html += '<div class="other">' + otherName + ': <b>' + esc(ot) + '</b></div>';
   }
 
