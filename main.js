@@ -9,6 +9,7 @@
 const { execFile } = require('child_process');
 const os = require('os');
 const gemScan = require('./src/gemScan');
+const screenRead = require('./src/screenRead');
 const tradeLink = require('./src/tradeLink');
 const { shell } = require('electron');
 const { app, BrowserWindow, WebContentsView, globalShortcut, clipboard, desktopCapturer, ipcMain, screen, Tray, Menu, nativeImage, net } = require('electron');
@@ -215,7 +216,7 @@ async function scanGems() {
   scanning = true;
   const tmp = [];
   try {
-    BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Scanning for gems...' }));
+    BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Scanning your screen...' }));
     const d = gameDisplay();
     const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
     const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
@@ -257,19 +258,30 @@ async function scanGems() {
       if (text == null) throw new Error('Windows OCR: ' + (lastOcrError.split(/\r?\n/).find((l) => l.trim()) || 'did not run').slice(0, 120));
       const hits = gemScan.findGems(text, scanCandidates(i));
       for (const g of hits) markGem(i, g);
+      // the same picture also feeds the character panel, the passive point counter and the quest list
+      const p = state.players[i];
+      const extra = [];
+      const sheet = screenRead.readCharSheet(text);
+      if (sheet) { p.sheet = Object.assign({}, p.sheet || {}, sheet, { at: Date.now(), level: p.level }); extra.push(sheet.res ? 'resists' : null, sheet.attrs ? 'attributes' : null, sheet.life ? 'life' : null); }
+      const pts = screenRead.readPassivePoints(text);
+      if (pts) { p.treePoints = Object.assign({ at: Date.now() }, pts); extra.push(pts.unspent + ' unspent point' + (pts.unspent === 1 ? '' : 's')); }
+      const qkeys = screenRead.readQuests(text, QUESTS).filter((k) => !questView().find((q) => q.key === k && q.done));
+      for (const k of qkeys) state.questManual[k] = true;
+      if (qkeys.length) extra.push(qkeys.length + ' quest' + (qkeys.length === 1 ? '' : 's'));
       // also note gems it saw that were already ticked, so the message can say so
       const allNames = [...new Set(BUILDS[i].phases.flatMap((ph) => ph.gems.flatMap(([sk, sups]) => [sk].concat(sups))))];
       const seenOld = gemScan.findGems(text, allNames).filter((g) => !hits.includes(g));
-      found.push({ hits, seenOld });
+      found.push({ hits, seenOld, extra: extra.filter(Boolean) });
     }
     saveState(); pushAll();
-    found.forEach(({ hits, seenOld }, i) => send(i, 'toast', { text: hits.length ? 'Ticked ' + hits.length + ' new: ' + hits.slice(0, 4).join(', ') + (hits.length > 4 ? '...' : '') + (seenOld.length ? ' (' + seenOld.length + ' already ticked)' : '')
+    found.forEach(({ hits, seenOld, extra }, i) => send(i, 'toast', { text: extra.length && !hits.length ? 'Updated from screen: ' + extra.join(', ') : (extra.length ? 'Updated ' + extra.join(', ') + '. ' : '') + (hits.length ? 'Ticked ' + hits.length + ' new: ' + hits.slice(0, 4).join(', ') + (hits.length > 4 ? '...' : '') + (seenOld.length ? ' (' + seenOld.length + ' already ticked)' : '')
       : seenOld.length ? 'Saw ' + seenOld.join(', ') + ': all already ticked'
       : lastOcrError === 'black screenshot' ? 'The screenshot came out black. Set PoE2 to Windowed Fullscreen so the scan can see it.'
-      : 'No new gem names found on your half of the screen' }));
+      : extra.length ? '' : 'Nothing readable on your half. Open the character panel (C), skills window or passive tree, then press it again') }));
+    startGearCaptureIfNeeded();
     lastOcrError = '';
   } catch (e) {
-    BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Gem scan failed: ' + e.message }));
+    BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Screen scan failed: ' + e.message }));
   } finally {
     for (const f of tmp) { try { fs.unlinkSync(f); } catch (_) {} }
     scanning = false;
@@ -361,7 +373,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i)
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null
   };
 }
 
@@ -610,10 +622,35 @@ function captureView(i) {
   if (!capture) return null;
   return { mine: capture.i === i, who: BUILDS[capture.i] ? BUILDS[capture.i].label : '', saved: capture.slots.size, need: captureNeeded(capture.i).length };
 }
+// After a full scan: walk each player through saving gear when slots are empty or far behind their level.
+let captureQueue = [];
+function gearStale(i) {
+  const p = state.players[i];
+  const need = captureNeeded(i).filter((s) => s !== 'ring2');
+  return need.some((slot) => {
+    const list = [].concat((p.equipped || {})[slot] || []).filter(Boolean);
+    if (!list.length) return true;
+    return list.some((it) => (it.itemLevel || (it.req && it.req.level) || 0) <= p.level - 12);
+  });
+}
+function startGearCaptureIfNeeded() {
+  if (capture) return;
+  captureQueue = [];
+  for (let k = 0; k < visibleCount(); k++) if (gearStale(k)) captureQueue.push(k);
+  nextCapture();
+}
+function nextCapture() {
+  const k = captureQueue.shift();
+  if (k == null) return;
+  capture = { i: k, last: Date.now(), slots: new Set() };
+  pushAll();
+  send(k, 'toast', { text: 'Now your gear: hover each item you wear, Ctrl+C, then Ctrl+Shift+C' });
+}
 function captureStop(msg) {
   if (!capture) return;
   const i = capture.i;
   capture = null;
+  if (/^All gear saved/.test(msg || '')) setTimeout(nextCapture, 1500); else captureQueue = [];
   saveState(); pushAll();
   if (msg) send(i, 'toast', { text: msg });
 }
@@ -646,6 +683,8 @@ function readClipboardInner(manual) {
   let text = '';
   try { text = clipboard.readText(); } catch (_) { return; }
   const item = text ? engine.parseItem(text) : null;
+  // Nothing new copied since the last read: the key press means "scan what is on screen" instead.
+  if (manual && !capture && (!item || text === lastClip)) { scanGems(); return; }
   if (!item) {
     if (manual) BUILDS.forEach((_, i) => send(i, 'toast', { text: 'No item on the clipboard. Hover it in game and press Ctrl+C first.' }));
     return;

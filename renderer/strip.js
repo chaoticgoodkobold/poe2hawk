@@ -41,6 +41,8 @@ function localStorageSafe(k, v) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
+  // checklist rows only toggle from the box itself, so a stray click on the text does nothing
+  if (b.matches('.tick, .qrow, .gsrow') && !e.target.closest('.box')) return;
   const a = b.dataset.act;
   if (a === 'lvup') act({ type: 'level', delta: 1 });
   else if (a === 'lvdown') act({ type: 'level', delta: -1 });
@@ -636,7 +638,7 @@ function renderGemShop(b, idx, lv, rows) {
   for (const k of ['skill', 'spirit', 'support']) for (const e of groups[k]) if (!owned[e.g] && !e.locked && !e.soon) usable.push(e.g);
   if (idx === S.phaseIdx) NOW.gemsMissing = usable;
   const bulk = usable.length ? '<button class="mini gsbulk" data-act="gemsBulk" data-names="' + esc(usable.join('|')) + '">I already have all ' + usable.length + ' usable now</button>' : '';
-  const scan = '<div class="gsscan">Open the skills window in game and press <b>Ctrl+Shift+G</b> to scan for equipped gems. For a support gem, hover it and press it again. <button class="mini" data-act="scanGems">Scan now</button></div>';
+  const scan = '<div class="gsscan">Open the skills window, character panel (C) or passive tree in game and press <b>Ctrl+Shift+C</b> (without copying anything first) to scan it. For a support gem, hover it and press it again. <button class="mini" data-act="scanGems">Scan now</button></div>';
   $('gemshop').innerHTML = pick + scan + bulk + html.join('') + '<div class="dim gsh">' + how + ' <button class="mini" data-act="readClip">Read copied item</button> Or click a gem to tick it.</div>';
 }
 
@@ -684,6 +686,7 @@ const ICON = {
   Pinned: '<path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/>'
 };
 const icon = (k) => ICON[k] ? '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>' : '';
+ICON.Points = ICON.Passive;
 let nowSeen = new Set();
 function progBar(label, a, b) {
   const pct = b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0;
@@ -700,6 +703,8 @@ function renderNow() {
   add(90, 'Respec', NOW.refund, 'warn', 'passives');
   add(NOW.resCls === 'warn' ? 80 : 30, 'Resist', NOW.res, NOW.resCls, 'res');
   add(75, 'Attributes', NOW.attr, 'warn', 'attrs');
+  const tp = S.player.treePoints;
+  if (tp && tp.unspent > 0 && Date.now() - tp.at < 30 * 60 * 1000) add(78, 'Points', '<b>' + tp.unspent + '</b> unspent passive point' + (tp.unspent > 1 ? 's' : '') + (tp.weapon ? ' + <b>' + tp.weapon + '</b> weapon set' : '') + ' <span class="dim">· seen ' + ago(tp.at) + '</span>', 'warn', 'passives');
   add(70, 'Passive', NOW.passive, '', 'passives');
   add(60, 'Gem', NOW.gem, '', 'gems');
   add(50, 'Quest', NOW.quest, '', 'quests');
@@ -770,11 +775,30 @@ function treeRes(cls) {
   }
   return r;
 }
+function renderResSheet(sh) {
+  const v = (k) => (sh.res[k] != null ? sh.res[k] : null);
+  const ele = ['fire', 'cold', 'lightning'].filter((k) => v(k) != null).map((k) => ({ k, v: v(k) })).sort((x, y) => x.v - y.v);
+  NOW.resVals = Object.fromEntries(ele.map((x) => [x.k, x.v])); NOW.resVals.chaos = v('chaos') || 0;
+  NOW.resGear = 1;
+  if (ele.length && ele[0].v < 75) {
+    NOW.res = 'Lowest: <b>' + (ele[0].k[0].toUpperCase() + ele[0].k.slice(1)) + ' ' + ele[0].v + '%</b> <span class="dim">of 75, from your character panel</span>';
+    NOW.resCls = ele[0].v < 30 ? 'warn' : '';
+  }
+  const cell = (k, label) => {
+    const x = v(k); if (x == null) return '';
+    const cls = k === 'chaos' ? (x < 0 ? 'short' : '') : x >= 75 ? 'capped' : x < 30 ? 'short' : 'mid';
+    return '<span class="' + cls + '">' + label + ' <b>' + x + '%</b>' + (k !== 'chaos' ? '<span class="dim">/75</span>' : '') + '</span>';
+  };
+  $('res').innerHTML = '<div class="attrs res">' + cell('fire', 'Fire') + cell('cold', 'Cold') + cell('lightning', 'Light') + cell('chaos', 'Chaos') + '</div>' +
+    '<div class="attrnote dim">Read from your character panel ' + ago(sh.at) + (sh.life ? ' · Life ' + sh.life : '') + (sh.spirit != null ? ' · Spirit ' + sh.spirit : '') + '. Open it (C) and press Ctrl+Shift+C to refresh.</div>';
+}
 function renderRes(b, idx) {
   const R = S.res;
   NOW.res = null;
   if (!R) { $('res').innerHTML = ''; return; }
   const t = treeRes(b.className);
+  const sh = S.player.sheet;
+  if (sh && sh.res && sh.level >= S.player.level - 1) return renderResSheet(sh);
   const ele = ['fire', 'cold', 'lightning'].map((k) => ({ k, v: R.gear[k] + R.quest[k] + t[k] + R.penalty })).sort((x, y) => x.v - y.v);
   NOW.resVals = Object.fromEntries(ele.map((x) => [x.k, x.v]));
   NOW.resVals.chaos = R.gear.chaos + R.quest.chaos + t.chaos;
@@ -1142,7 +1166,7 @@ function renderEndgame() {
   const done = (x) => x.auto != null ? x.auto : !!ticks[x.key];
   const n = items.filter(done).length;
   $('questCount').textContent = '· endgame ' + n + '/' + items.length;
-  $('quests').innerHTML = items.map((x) => '<div class="qrow' + (done(x) ? ' done' : '') + '"' + (x.auto == null ? ' data-act="egTick" data-key="' + x.key + '" title="Click to tick"' : ' title="Checked automatically"') + '><span class="box"></span><span class="qa">' + esc(x.text) + '</span>' + (x.auto != null ? ' <span class="dim">auto</span>' : '') + (x.hint ? ' <span class="dim">· ' + esc(x.hint) + '</span>' : '') + '</div>').join('');
+  $('quests').innerHTML = items.map((x) => '<div class="qrow' + (done(x) ? ' done' : '') + '"' + (x.auto == null ? ' data-act="egTick" data-key="' + x.key + '" title="Click the box to tick"' : ' title="Checked automatically"') + '><span class="box"></span><span class="qa">' + esc(x.text) + '</span>' + (x.auto != null ? ' <span class="dim">auto</span>' : '') + (x.hint ? ' <span class="dim">· ' + esc(x.hint) + '</span>' : '') + '</div>').join('');
   const nx = items.find((x) => !done(x));
   NOW.quest = nx ? 'Endgame: <b>' + esc(nx.text) + '</b>' : null;
   document.querySelector('section[data-sec="quests"] h3').firstChild.textContent = 'Endgame checklist ';
@@ -1174,7 +1198,7 @@ function renderQuests() {
     for (const q of list) {
       if (q.done) continue;
       const isHere = q.area.toLowerCase() === z;
-      rows.push('<div class="qrow' + (q.done ? ' done' : '') + (isHere ? ' here' : '') + '" data-act="quest" data-key="' + esc(q.key) + '" title="' + (q.manual ? 'Set by you. ' : 'Ticked from the game log. ') + 'Click to toggle.">' +
+      rows.push('<div class="qrow' + (q.done ? ' done' : '') + (isHere ? ' here' : '') + '" data-act="quest" data-key="' + esc(q.key) + '" title="' + (q.manual ? 'Set by you. ' : 'Ticked from the game log. ') + 'Click the box to toggle.">' +
         '<span class="box"></span><span class="qa">' + esc(q.area) + '</span> <span class="qn">' + esc(q.name) + '</span>' + (isHere ? ' <span class="qhere">you are here</span>' : '') +
         '<div class="qr">' + esc(q.reward) + '</div></div>');
     }
@@ -1188,7 +1212,7 @@ function renderVendor(b) {
 }
 
 function ago(iso) {
-  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  const m = Math.round((Date.now() - (typeof iso === 'number' ? iso : Date.parse(iso))) / 60000);
   if (m < 1) return 'just now';
   if (m < 60) return m + ' min ago';
   const h = Math.round(m / 60);
@@ -1238,6 +1262,14 @@ function renderAttrs(b, ph, idx) {
       (shortOn.length ? ' <span class="short">Short on ' + shortOn.map((k) => k.toUpperCase()).join(', ') + ' without gear.</span>' : '') + '</div>';
     if (idx === S.phaseIdx) NOW.attrShort = shortOn.map((k) => k.toUpperCase() + ' ' + tot[k] + '/' + ph.attrs[k]);
     if (shortOn.length && idx === S.phaseIdx) NOW.attr = 'Short on ' + shortOn.map((k) => '<b>' + k.toUpperCase() + '</b> ' + tot[k] + '/' + ph.attrs[k]).join(', ') + ' <span class="dim">before gear</span>';
+  }
+  const sh = S.player.sheet;
+  if (sh && sh.attrs && sh.level >= S.player.level - 1) {
+    const real = ['str', 'dex', 'int'].filter((k) => sh.attrs[k] != null);
+    const shortReal = real.filter((k) => sh.attrs[k] < (ph.attrs[k] || 0));
+    html = '<div class="attrs">' + real.map((k) => '<span class="' + (shortReal.includes(k) ? 'short' : '') + '">' + k[0].toUpperCase() + k.slice(1) + ' <b>' + sh.attrs[k] + '</b><span class="dim">/' + (ph.attrs[k] || 0) + '</span></span>').join('') + '</div>' +
+      '<div class="attrnote dim">Your real totals with gear, from the character panel ' + ago(sh.at) + '.' + (shortReal.length ? ' <span class="short">Short on ' + shortReal.map((k) => k.toUpperCase()).join(', ') + '.</span>' : '') + '</div>';
+    if (idx === S.phaseIdx) NOW.attr = shortReal.length ? 'Short on ' + shortReal.map((k) => '<b>' + k.toUpperCase() + '</b> ' + sh.attrs[k] + '/' + ph.attrs[k]).join(', ') + ' <span class="dim">with gear</span>' : null;
   }
   $('attrs').innerHTML = html;
 }

@@ -120,3 +120,11 @@ body.dash .toast { top: 48px; }
 /* in-game: only next steps and the item verdict; the rest shows when unlocked */
 body:not(.dash):not(.edit) .colB > section,
 body:not(.dash):not(.edit) .card .craft { display: none !important; }
+
+/* checklists: only the box is clickable */
+.tick, .qrow, .gsrow, body.edit .tick { cursor: default !important; }
+.tick .box, .qrow .box, .gsrow .box { width: 14px; height: 14px; cursor: pointer; border-radius: 3px; transition: border-color 0.15s, box-shadow 0.15s; }
+.qrow .box { top: 4px; } .gsrow .box { top: 3px; }
+.qrow, .gsrow { padding-left: 21px; }
+.tick .box:hover, .qrow .box:hover, .gsrow .box:hover { border-color: var(--gold-hi); box-shadow: 0 0 0 3px rgba(var(--gold-rgb), 0.18); }
+.qrow[title], .gsrow[title] { cursor: default; }
