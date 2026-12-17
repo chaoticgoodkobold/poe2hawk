@@ -341,6 +341,20 @@ function computeTreeState(b, idx) {
   const later = new Set(b.phases.slice(idx + 1).flatMap((p) => (p.tree ? p.tree.main : [])));
   tv.refund = new Set(ph.tree ? [...tv.taken].filter((n) => !tv.guide.has(n) && !later.has(n) && !tv.off.has(n) && TREE.nodes[n] && TREE.nodes[n][2] !== 5) : []);
   tv.attr = Object.fromEntries(((ph.tree && ph.tree.attr) || []).map(([n, a]) => [n, a]));
+  // Every point this stage lists is taken but you still have points: plan from the next stages' trees.
+  tv.ahead = null;
+  tv.stageSize = tv.guide.size; tv.stageTaken = [...tv.guide].filter((n) => tv.taken.has(n)).length;
+  if (ph.tree && tv.stageTaken >= tv.guide.size) {
+    for (const nx of b.phases.slice(idx + 1)) {
+      if (!nx.tree) continue;
+      const extra = nx.tree.main.filter((n) => !tv.taken.has(n));
+      if (!extra.length) continue;
+      extra.forEach((n) => tv.guide.add(n));
+      for (const [n, a] of nx.tree.attr || []) if (!(n in tv.attr)) tv.attr[n] = a;
+      tv.ahead = nx.name;
+      break;
+    }
+  }
   tv.dist = guideDistances(tv.guide, tv.taken, tv.start);
 }
 
@@ -351,13 +365,14 @@ function renderPassives(b, idx) {
   const el = $('passives');
   if (!TREE || !ph.tree) { renderTicks('passives', 'p', ph.passives, 5, 'passCount'); return; }
   computeTreeState(b, idx);
-  const takenInGuide = [...tv.guide].filter((n) => tv.taken.has(n)).length;
-  $('passCount').textContent = takenInGuide + '/' + tv.guide.size + ' guide points' + (S.player.tracking ? '' : ' · waiting for log');
-  if (live) { NOW.prog = NOW.prog || {}; NOW.prog.pass = [takenInGuide, tv.guide.size]; NOW.passStat = { taken: takenInGuide, size: tv.guide.size, refund: tv.refund.size, off: tv.off.size }; }
+  const takenInGuide = tv.stageTaken, stageSize = tv.stageSize;
+  $('passCount').textContent = takenInGuide + '/' + stageSize + ' guide points' + (tv.ahead ? ' · planning ahead' : '') + (S.player.tracking ? '' : ' · waiting for log');
+  if (live) { NOW.prog = NOW.prog || {}; NOW.prog.pass = [takenInGuide, stageSize]; NOW.passStat = { taken: takenInGuide, size: stageSize, refund: tv.refund.size, off: tv.off.size }; }
   const big = [...tv.guide].filter((n) => !tv.taken.has(n) && [1, 2, 3].includes(TREE.nodes[n][2]));
   big.sort((x, y) => (tv.dist.get(x) ?? 99) - (tv.dist.get(y) ?? 99));
   const nextSmall = [...tv.guide].filter((n) => !tv.taken.has(n) && tv.dist.get(n) === 1);
   const rows = [];
+  if (tv.ahead) rows.push('<div class="pahead dim">This stage\u2019s points are all taken. Next points come from <b>' + esc(tv.ahead) + '</b>.</div>');
   if (nextSmall.length) {
     const names = {};
     for (const n of nextSmall) { const nm = TREE.nodes[n][2] === 6 && tv.attr[n] ? '+' + ATTR_NAME[tv.attr[n]] : nodeName(n, tv.cls); names[nm] = (names[nm] || 0) + 1; }
@@ -381,7 +396,7 @@ function renderPassives(b, idx) {
       Object.entries(names).map(([k, c]) => esc(k) + (c > 1 ? ' x' + c : '')).join(', ') + '. Then take the next points below.</div>');
   }
   if (tv.off.size) rows.push('<div class="poff">Off guide: ' + [...tv.off].map((n) => esc(nodeName(n, tv.cls))).join(', ') + '</div>');
-  if (!big.length && !nextSmall.length) rows.push('<span class="dim">Every guide point for this stage is taken.</span>');
+  if (!big.length && !nextSmall.length) rows.push('<span class="dim">' + (tv.ahead ? 'Nothing linked yet from the next stage.' : 'Every guide point in this build is taken.') + '</span>');
   el.innerHTML = rows.join('');
 }
 
@@ -390,7 +405,7 @@ function renderTree(b, idx) {
   const ph = b.phases[idx];
   computeTreeState(b, idx);
   const key = pid + ':' + idx + ':' + tv.guide.size + ':' + $('tree').clientHeight;
-  $('treeCount').textContent = ph.tree ? '· ' + [...tv.guide].filter((n) => tv.taken.has(n)).length + ' of ' + tv.guide.size + ' taken' + (tv.refund.size ? ', ' + tv.refund.size + ' to refund' : '') + (tv.off.size ? ', ' + tv.off.size + ' off guide' : '') : '· no tree for this stage';
+  $('treeCount').textContent = ph.tree ? '· ' + tv.stageTaken + ' of ' + tv.stageSize + ' taken' + (tv.ahead ? ', next from ' + tv.ahead : '') + (tv.refund.size ? ', ' + tv.refund.size + ' to refund' : '') + (tv.off.size ? ', ' + tv.off.size + ' off guide' : '') : '· no tree for this stage';
   if (tv.key !== key) { tv.key = key; tv.user = false; fitTree(); tv.nextKey = null; }
   drawTree();
   // Auto-center on the next passive to take whenever it changes (unless you have moved the view yourself).
