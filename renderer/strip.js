@@ -273,13 +273,13 @@ function renderNext(b, idx, lv) {
   if (idx === S.phaseIdx) NOW.stage = nx ? '<b>' + esc(nx.name) + '</b> <span class="dim">' + (nx.min - lv > 0 ? 'in ' + (nx.min - lv) + ' level' + (nx.min - lv === 1 ? '' : 's') : 'now') + (nx.note ? ': ' + esc(nx.note) : '') + '</span>' : null;
   if (!nx) { $('nextAt').textContent = ''; $('next').innerHTML = '<span class="dim">This is the final stage.</span>'; return; }
   const toGo = nx.min - lv;
-  $('nextAt').textContent = '· ' + nx.name + (toGo > 0 ? ' in ' + toGo + ' level' + (toGo === 1 ? '' : 's') : ' now');
+  $('nextAt').textContent = '· ' + nx.name + (toGo > 0 ? ' starts in ' + toGo + ' level' + (toGo === 1 ? '' : 's') + ' (Lv ' + nx.min + ')' : ' now');
   const cur = new Map(ph.gems.map((g) => [g[0], g[1]]));
   const nxt = new Map(nx.gems.map((g) => [g[0], g[1]]));
   const rows = [];
   for (const [skill, sups] of nxt) {
     const u = (b.gemInfo || {})[skill];
-    const lvTxt = u && u.level > 1 ? ' <span class="k">(Lv ' + u.level + ')</span>' : '';
+    const lvTxt = u && u.level > 1 ? ' <span class="k">(' + (u.level > lv ? 'needs Lv ' + u.level : 'usable now') + ')</span>' : '';
     if (!cur.has(skill)) rows.push('<div class="nx">+ <b>' + esc(skill) + '</b>' + lvTxt + (sups.length ? ' <span class="k">with ' + sups.map(esc).join(', ') + '</span>' : '') + '</div>');
     else {
       const old = new Set(cur.get(skill));
