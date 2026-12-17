@@ -202,6 +202,7 @@ function render() {
   renderCapture();
   document.querySelectorAll('.pcount button').forEach((x) => x.classList.toggle('on', +x.dataset.n === (S.playerCount || 1)));
   renderRes(b, idx);
+  renderResFix();
   renderVendor(b);
   renderTree(b, idx);
 
@@ -407,6 +408,8 @@ function renderTree(b, idx) {
   const key = pid + ':' + idx + ':' + tv.guide.size + ':' + $('tree').clientHeight;
   $('treeCount').textContent = ph.tree ? '· ' + tv.stageTaken + ' of ' + tv.stageSize + ' taken' + (tv.ahead ? ', next from ' + tv.ahead : '') + (tv.refund.size ? ', ' + tv.refund.size + ' to refund' : '') + (tv.off.size ? ', ' + tv.off.size + ' off guide' : '') : '· no tree for this stage';
   if (tv.key !== key) { tv.key = key; tv.user = false; fitTree(); tv.nextKey = null; }
+  if (tv.takenN != null && tv.taken.size !== tv.takenN) { tv.user = false; tv.nextKey = null; }
+  tv.takenN = tv.taken.size;
   drawTree();
   // Auto-center on the next passive to take whenever it changes (unless you have moved the view yourself).
   const nk = nextNodes().join(',');
@@ -726,6 +729,14 @@ function renderNow() {
   add(100, 'Gear', NOW.upgrade, 'hot', 'gear');
   add(NOW.zoneRank || 0, 'Zone', NOW.zone, NOW.zoneCls, 'quests');
   add(90, 'Respec', NOW.refund, 'warn', 'passives');
+  const RF = S.player.resFix;
+  if (RF) {
+    const elName = RF.el === 'lightning' ? 'Lightning' : RF.el[0].toUpperCase() + RF.el.slice(1);
+    NOW.res = '<b>' + elName + ' ' + RF.val + '%</b> <span class="dim">of 75.</span> ' + (RF.itemName ? 'Replace your ' + esc(RF.slotName) + ' <span class="dim">(' + esc(RF.itemName) + (RF.has ? ', ' + RF.has + '% ' + RF.el : ', no ' + RF.el + ' resist') + ')</span>' : 'Fill your empty ' + esc(RF.slotName) + ' slot') +
+      ' with one rolling <b>+' + RF.add + '% ' + RF.el + '</b> <span class="dim">\u2192 ~' + RF.after + '%</span>' + (RF.second ? '. <span class="dim">Then your ' + esc(RF.second.slotName) + '.</span>' : '') +
+      ' <button class="mini" data-act="trade" data-slot="' + esc(RF.slot) + '">Find</button>';
+    NOW.resCls = RF.val < 30 ? 'warn' : NOW.resCls;
+  }
   add(NOW.resCls === 'warn' ? 80 : 30, 'Resist', NOW.res, NOW.resCls, 'res');
   add(75, 'Attributes', NOW.attr, 'warn', 'attrs');
   const tp = S.player.treePoints;
@@ -1178,6 +1189,18 @@ function drawTv() {
   html += show.map((x) => '<div class="tvrow ' + (x.cls || '') + '"><div class="tvk">' + icon(x.label) + x.label + '</div><div class="tvt">' + x.html + '</div></div>').join('') || '<div class="tvrow"><div class="tvt dim">Nothing pressing right now.</div></div>';
   if (pages > 1) html += '<div class="tvdots">' + Array.from({ length: pages }, (_, k) => '<i class="' + (k === pg ? 'on' : '') + '"></i>').join('') + '</div>';
   el.innerHTML = html;
+}
+
+function renderResFix() {
+  const RF = S.player.resFix, el = $('res');
+  if (!RF || !el) return;
+  const old = el.querySelector('.resfix'); if (old) old.remove();
+  const d = document.createElement('div');
+  d.className = 'resfix';
+  d.innerHTML = '<b>Fix ' + RF.el + ' first.</b> ' + (RF.itemName ? 'Your ' + esc(RF.slotName) + ' (' + esc(RF.itemName) + ') has ' + (RF.has ? RF.has + '%' : 'no') + ' ' + RF.el + ' resist.' : 'Your ' + esc(RF.slotName) + ' slot is empty.') +
+    ' A replacement around your level can roll about +' + RF.add + '%, taking you to ~' + RF.after + '%.' + (RF.second ? ' You are ' + RF.short + '% short, so plan on your ' + esc(RF.second.slotName) + ' too.' : '') +
+    ' <button class="mini" data-act="trade" data-slot="' + esc(RF.slot) + '">Find ' + esc(RF.slotName) + '</button>' + (RF.from === 'estimate' ? ' <span class="dim">(estimate from saved gear; scan your character panel for exact numbers)</span>' : '');
+  el.appendChild(d);
 }
 
 function applyUi() {

@@ -387,6 +387,57 @@ function resView(i) {
   return { gear, quest, penalty, gearItems, act: stats.curAct };
 }
 
+// ---------- resist fix finder: which worn piece to replace to fix your lowest resist ----------
+const RES_SLOTS = ['helmet', 'body', 'gloves', 'boots', 'belt', 'ring', 'amulet', 'offhand'];
+const SLOT_NAME = { helmet: 'helmet', body: 'body armour', gloves: 'gloves', boots: 'boots', belt: 'belt', ring: 'ring', amulet: 'amulet', offhand: 'shield or focus' };
+// Best single resist roll a drop can have around your level (rough PoE2 tiers).
+function resRollAt(level) { return level >= 74 ? 40 : level >= 63 ? 35 : level >= 50 ? 30 : level >= 37 ? 25 : level >= 26 ? 20 : level >= 14 ? 15 : 10; }
+function itemRes(it) {
+  const r = { fire: 0, cold: 0, lightning: 0, chaos: 0 };
+  for (const m of (it && it.mods) || []) for (const st of engine.statsFromLine(m.text)) {
+    if (st.key === 'res_all' || st.key === 'res_ele') { r.fire += st.value; r.cold += st.value; r.lightning += st.value; if (st.key === 'res_all') r.chaos += st.value; }
+    else if (/^res_(fire|cold|lightning|chaos)$/.test(st.key)) r[st.key.slice(4)] += st.value;
+  }
+  return r;
+}
+function resFix(i) {
+  const p = state.players[i];
+  const b = BUILDS[i];
+  let cur, from;
+  if (p.sheet && p.sheet.res && p.sheet.level >= p.level - 1) { cur = p.sheet.res; from = 'panel'; }
+  else {
+    const R = resView(i);
+    if (!R.gearItems) return null;
+    cur = {}; for (const k of ['fire', 'cold', 'lightning']) cur[k] = R.gear[k] + R.quest[k] + R.penalty;
+    from = 'estimate';
+  }
+  const ele = ['fire', 'cold', 'lightning'].filter((k) => cur[k] != null).sort((x, y) => cur[x] - cur[y]);
+  if (!ele.length || cur[ele[0]] >= 75) return null;
+  const el = ele[0], val = cur[el], short = 75 - val;
+  const eq = p.equipped || {};
+  const wc = b.weaponClasses;
+  const wlist = Array.isArray(wc) ? wc : wc instanceof Set ? [...wc] : wc && typeof wc === 'object' ? Object.keys(wc).concat(Object.values(wc).map(String)) : wc ? [String(wc)] : [];
+  const offhandOk = !wlist.some((w) => /two hand|bow|staff|quarterstaff|crossbow/i.test(w)) || (eq.offhand != null);
+  const cands = [];
+  for (const slot of RES_SLOTS) {
+    if (slot === 'offhand' && !offhandOk) continue;
+    const list = [].concat(eq[slot] || []).filter(Boolean);
+    const pieces = slot === 'ring' ? [list[0], list[1]] : [list[0]];
+    for (const it of pieces) {
+      const r = it ? itemRes(it) : { fire: 0, cold: 0, lightning: 0, chaos: 0 };
+      const total = r.fire + r.cold + r.lightning;
+      // best: a piece with none of this element and few resists overall; an empty slot is the easiest win
+      cands.push({ slot, name: it ? it.name : null, has: r[el], total, score: (it ? 0 : 100) + (r[el] ? -50 : 0) - total + (it ? Math.max(0, (p.level - (it.itemLevel || 0))) : 0) });
+    }
+  }
+  cands.sort((x, y) => y.score - x.score);
+  const top = cands[0];
+  if (!top) return null;
+  const add = Math.min(short, resRollAt(p.level) - (top.has || 0) > 0 ? resRollAt(p.level) : 0);
+  const second = cands.slice(1).find((c) => c.slot !== top.slot || c.name !== top.name);
+  return { el, val, short, from, slot: top.slot, slotName: SLOT_NAME[top.slot], itemName: top.name, has: top.has, add: resRollAt(p.level), after: Math.min(75, val - (top.has || 0) + resRollAt(p.level)), second: short > resRollAt(p.level) && second ? { slot: second.slot, slotName: SLOT_NAME[second.slot], itemName: second.name } : null };
+}
+
 function questView() {
   return QUESTS.map((q) => {
     const m = state.questManual[q.key];
@@ -411,7 +462,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
 

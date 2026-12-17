@@ -194,3 +194,8 @@ body.tvmode .tag { font-size: 22px !important; padding: 2px 12px !important; }
 .tvdots { display: flex; gap: 10px; justify-content: center; }
 .tvdots i { width: 11px; height: 11px; border-radius: 50%; background: rgba(var(--gold-rgb), 0.25); }
 .tvdots i.on { background: var(--gold); }
+
+/* resist fix finder */
+.resfix { margin-top: 6px; padding: 6px 9px; border-left: 3px solid #e8846a; background: rgba(232, 132, 106, 0.08); border-radius: 0 4px 4px 0; font-size: 12.5px; line-height: 1.45; }
+body.dash .resfix { font-size: 13.5px; }
+.resfix button.mini { margin-left: 4px; }
