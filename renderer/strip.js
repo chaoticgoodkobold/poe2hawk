@@ -419,6 +419,16 @@ function renderTree(b, idx) {
 function nextNodes() {
   if (!tv.guide) return [];
   const near = [...tv.guide].filter((n) => !tv.taken.has(n) && tv.dist.get(n) === 1);
+  if (near.length > 1) {
+    // Next points can sit on opposite sides of the tree. Zoom to the one heading toward the closest notable
+    // (plus any others right next to it), never to the empty space between them.
+    const big = [...tv.guide].filter((n) => !tv.taken.has(n) && [1, 2, 3].includes(TREE.nodes[n][2]) && tv.dist.get(n) != null).sort((x, y) => tv.dist.get(x) - tv.dist.get(y));
+    const goal = big.length ? TREE.nodes[big[0]] : null;
+    const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+    const pick = goal ? near.slice().sort((x, y) => d2(TREE.nodes[x], goal) - d2(TREE.nodes[y], goal))[0] : near[0];
+    const P = TREE.nodes[pick];
+    return near.filter((n) => d2(TREE.nodes[n], P) < 1400 * 1400);
+  }
   if (near.length) return near;
   const rest = [...tv.guide].filter((n) => !tv.taken.has(n) && tv.dist.get(n) != null).sort((a, b) => tv.dist.get(a) - tv.dist.get(b));
   return rest.slice(0, 1);
