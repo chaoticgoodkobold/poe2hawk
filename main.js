@@ -1144,13 +1144,42 @@ function guessDefence(b) {
   return { str: 'armour', dex: 'evasion', int: 'es' }[top];
 }
 function filterPath() { return path.join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'PoE2 Build Overlay.filter'); }
+// NeverSink's base filter: the newest of the bundled copy and the one downloaded from his GitHub.
+// GGG sometimes renames items in a patch, and an old name makes the game reject the whole filter.
+const NS_URL = 'https://raw.githubusercontent.com/NeverSinkDev/NeverSink-PoE2litefilter/main/' + encodeURIComponent("NeverSink's filter 2 - 0-SOFT.filter");
+function nsVersion(t) { const m = String(t).match(/^# VERSION:\s*([\d.]+)([a-z]?)/m); return m ? m[1].split('.').map(Number).concat([m[2] ? m[2].charCodeAt(0) - 96 : 0]) : [0]; }
+function newer(a, b) { const x = nsVersion(a), y = nsVersion(b); for (let k = 0; k < Math.max(x.length, y.length); k++) { if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) > (y[k] || 0); } return false; }
+function nsCachePath() { return path.join(app.getPath('userData'), 'neversink-latest.filter'); }
+function nsBaseText() {
+  const bundled = fs.readFileSync(path.join(__dirname, 'data', 'neversink-soft.filter'), 'utf8');
+  let cached = '';
+  try { cached = fs.readFileSync(nsCachePath(), 'utf8'); } catch (_) {}
+  return cached && newer(cached, bundled) ? cached : bundled;
+}
+let nsChecked = 0;
+async function fetchNeverSink() {
+  if (Date.now() - nsChecked < 6 * 3600 * 1000) return false;
+  nsChecked = Date.now();
+  try {
+    const r = await net.fetch(NS_URL, { cache: 'no-store' });
+    if (!r.ok) return false;
+    const t = await r.text();
+    if (!/^# VERSION:/m.test(t) || t.length < 50000) return false;
+    if (!newer(t, nsBaseText())) return false;
+    fs.writeFileSync(nsCachePath(), t);
+    return true;
+  } catch (_) { return false; }
+}
+
 function writeFilter(manual) {
+  if (manual) nsChecked = 0;
+  fetchNeverSink().then((got) => { if (got) writeFilter(false); });
   try {
     if (!BUILDS.length) return;
     const dir = path.dirname(filterPath());
     if (!fs.existsSync(dir)) { filterStatus.error = 'PoE2 filter folder not found'; pushAll(); return; }
     const players = BUILDS.map((b) => ({ label: b.label, className: b.className, ascendancy: b.ascendancy, title: b.title, accent: b.accent, defence: guessDefence(b), weaponClasses: b.weaponClasses }));
-    const text = filterGen.generate(fs.readFileSync(path.join(__dirname, 'data', 'neversink-soft.filter'), 'utf8'), players);
+    const text = filterGen.generate(nsBaseText(), players);
     const strip = (t) => t.replace(/^# Generated:.*$/m, '');
     let old = '';
     try { old = fs.readFileSync(filterPath(), 'utf8'); } catch (_) {}
