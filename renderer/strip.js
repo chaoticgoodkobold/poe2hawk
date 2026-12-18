@@ -28,6 +28,7 @@ document.querySelectorAll('section[data-sec]').forEach((sec) => {
   if (saved === 'closed') sec.classList.add('closed');
   if (saved === 'open') sec.classList.remove('closed');
   sec.querySelector('h3').addEventListener('click', () => {
+    if (document.body.classList.contains('tabbed')) return;
     if (!DASH && !document.body.classList.contains('edit')) return;
     sec.classList.toggle('closed');
     localStorageSafe(secKey(n), sec.classList.contains('closed') ? 'closed' : 'open');
@@ -764,6 +765,7 @@ function renderNow() {
   items.push(...pinRows());
   items.sort((a, b) => b.rank - a.rank);
   NOW.items = items;
+  if (typeof updateBadges === 'function') updateBadges(items);
   const P = NOW.prog || {};
   const bars = [P.stage ? progBar('Stage', P.stage[0], P.stage[1]) : '', P.pass ? progBar('Passives', P.pass[0], P.pass[1]) : '', P.gems ? progBar('Gems', P.gems[0], P.gems[1]) : ''].join('');
   const seen = new Set();
@@ -803,6 +805,7 @@ document.addEventListener('click', (e) => {
   if (!row || e.target.closest('[data-act]')) return;
   const sec = document.querySelector('section[data-sec="' + row.dataset.goto + '"]');
   if (!sec) return;
+  if (document.body.classList.contains('tabbed')) { const t = tabOf(row.dataset.goto); if (t && t !== TAB) showTab(t); }
   sec.classList.remove('closed');
   sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
   sec.classList.add('flash'); setTimeout(() => sec.classList.remove('flash'), 1200);
@@ -1530,3 +1533,57 @@ function toast(text) {
   clearTimeout(el._t);
   el._t = setTimeout(() => el.classList.remove('show'), 3000);
 }
+
+// ---------- dashboard layout: action rail on the left, tabs on the right ----------
+const TABS = [
+  ['tree', 'Tree', ['tree', 'passives', 'attrs', 'asc']],
+  ['gear', 'Gear', ['res', 'gear', 'flasks']],
+  ['gems', 'Gems', ['skills', 'gems', 'vendor', 'next']],
+  ['quests', 'Quests', ['quests']],
+  ['notes', 'Notes', ['tips']],
+];
+let TAB = localStorageSafe('tab:' + pid) || 'tree';
+function tabOf(sec) { const t = TABS.find(([, , s]) => s.includes(sec)); return t ? t[0] : null; }
+function showTab(k) {
+  if (!TABS.some((t) => t[0] === k)) k = 'tree';
+  TAB = k; localStorageSafe('tab:' + pid, k);
+  document.body.dataset.tab = k;
+  document.querySelectorAll('.tabbar [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === k));
+  const secs = TABS.find((t) => t[0] === k)[2];
+  document.querySelectorAll('.tabpane section[data-sec]').forEach((s) => s.classList.toggle('tabhide', !secs.includes(s.dataset.sec)));
+  const foot = document.querySelector('.tabpane > footer'); if (foot) foot.classList.toggle('tabhide', k !== 'notes');
+  const pane = document.querySelector('.tabpane'); if (pane) pane.scrollTop = 0;
+  if (typeof render === 'function' && S) requestAnimationFrame(() => render());
+}
+function updateBadges(items) {
+  if (!document.body.classList.contains('tabbed')) return;
+  for (const [k] of TABS) {
+    const el = document.getElementById('tb-' + k); if (!el) continue;
+    const mine = (items || []).filter((x) => tabOf(x.sec) === k && x.cls !== 'soft' && x.html);
+    el.textContent = mine.length ? String(mine.length) : '';
+    el.className = 'tbadge' + (mine.some((x) => x.cls === 'warn') ? ' warn' : mine.some((x) => x.cls === 'hot') ? ' hot' : '');
+  }
+}
+function setupTabs() {
+  if (!DASH) return;
+  const strip = $('strip'), body = $('body');
+  const rail = document.createElement('div'); rail.className = 'rail';
+  ['captureBar', 'now', 'item', 'loot'].forEach((id) => { const e = $(id); if (e) rail.appendChild(e); });
+  const area = document.createElement('div'); area.className = 'tabarea';
+  const bar = document.createElement('nav'); bar.className = 'tabbar';
+  bar.innerHTML = TABS.map(([k, l]) => '<button data-tab="' + k + '"><span>' + l + '</span><i class="tbadge" id="tb-' + k + '"></i></button>').join('');
+  const pane = document.createElement('div'); pane.className = 'tabpane';
+  const stage = document.createElement('div'); stage.className = 'stagebar';
+  const ph = document.querySelector('.phase'), note = $('phaseNote');
+  if (ph) stage.appendChild(ph); if (note) stage.appendChild(note);
+  pane.appendChild(stage);
+  document.querySelectorAll('section[data-sec]').forEach((sec) => { sec.classList.remove('closed'); pane.appendChild(sec); });
+  const foot = document.querySelector('footer'); if (foot) pane.appendChild(foot);
+  area.appendChild(bar); area.appendChild(pane);
+  strip.insertBefore(rail, body); strip.insertBefore(area, body);
+  document.body.classList.add('tabbed');
+  bar.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+  LESS = false; applyLess();
+  showTab(TAB);
+}
+setupTabs();

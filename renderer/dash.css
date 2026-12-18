@@ -1,0 +1,99 @@
+/* ===== Dashboard redesign: action rail on the left, tabs on the right ===== */
+body.dash.tabbed { --panel: rgba(20, 18, 15, 0.92); --line: rgba(var(--gold-rgb), 0.16); }
+body.dash.tabbed .strip {
+  display: grid !important;
+  grid-template-columns: minmax(320px, 36%) 1fr !important;
+  grid-template-rows: auto auto minmax(0, 1fr) !important;
+  column-gap: 16px; row-gap: 0;
+  height: 100vh; max-height: 100vh; overflow: hidden !important;
+  padding: 10px 14px 0;
+}
+body.dash.tabbed #body, body.dash.tabbed .morebar { display: none !important; }
+
+/* header: one strong line, then a quiet sub line */
+body.dash.tabbed .hd { grid-column: 1 / -1; grid-row: 1; padding: 2px 0 8px; border-bottom: 1px solid var(--line); }
+body.dash.tabbed .cls { font-size: 22px !important; letter-spacing: 0.02em; }
+body.dash.tabbed .hd > .lv { font-size: 19px !important; }
+body.dash.tabbed .hd > .lv #lv { color: #fff3dc; background: rgba(var(--gold-rgb), 0.14); border-color: rgba(var(--gold-rgb), 0.5); }
+body.dash.tabbed .sub { grid-column: 1; grid-row: 2; padding: 6px 0 8px; font-size: 12.5px; color: var(--dim); }
+body.dash.tabbed .stats { grid-column: 2; grid-row: 2; align-self: center; text-align: right; padding: 6px 0 8px; }
+
+/* left rail: what to do now */
+body.dash.tabbed .rail { grid-column: 1; grid-row: 3; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 0 4px 24px 0; }
+body.dash.tabbed .rail > * { margin: 0 !important; grid-column: auto !important; grid-row: auto !important; }
+body.dash.tabbed .rail .now, body.dash.tabbed .rail .card, body.dash.tabbed .rail .lootcard {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+body.dash.tabbed .nowhead { border-radius: 8px 8px 0 0; }
+body.dash.tabbed .nowrow { padding: 10px 14px 10px 12px; }
+body.dash.tabbed .nowrow.top { background: linear-gradient(90deg, rgba(var(--gold-rgb), 0.16), transparent 75%); }
+body.dash.tabbed .nowrow.top .nv { font-size: 18px; color: #fff3dc; }
+body.dash.tabbed .nowrow .nv { color: #eadfc9; }
+body.dash.tabbed .nowrow.soft .nv { color: var(--dim); }
+body.dash.tabbed .nowrow { cursor: pointer; }
+body.dash.tabbed .nowrow:hover { background: rgba(var(--gold-rgb), 0.07); }
+body.dash.tabbed .card .verdict { margin: 10px 12px 8px; }
+
+/* right side: tabs */
+body.dash.tabbed .tabarea { grid-column: 2; grid-row: 3; min-height: 0; display: flex; flex-direction: column; }
+.tabbar { display: flex; gap: 4px; border-bottom: 1px solid var(--line); padding: 0 2px; }
+.tabbar button {
+  position: relative; display: flex; align-items: center; gap: 6px;
+  background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  padding: 8px 14px 7px; margin-bottom: -1px; cursor: pointer;
+  font-family: var(--serif); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim);
+}
+.tabbar button:hover { color: var(--text); background: rgba(var(--gold-rgb), 0.05); }
+.tabbar button.on { color: var(--gold-hi); border-bottom-color: var(--gold); background: linear-gradient(180deg, transparent, rgba(var(--gold-rgb), 0.08)); }
+.tbadge { font-style: normal; font-family: var(--sans, inherit); font-size: 10.5px; font-weight: 700; letter-spacing: 0; min-width: 16px; height: 16px; line-height: 16px; border-radius: 8px; padding: 0 4px; text-align: center; background: rgba(var(--gold-rgb), 0.25); color: #fff3dc; }
+.tbadge:empty { display: none; }
+.tbadge.hot { background: var(--ok); color: #10140f; }
+.tbadge.warn { background: #e8846a; color: #1a0e0a; }
+
+.tabpane { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 6px 28px 2px; }
+.tabpane .tabhide { display: none !important; }
+.stagebar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 10px; margin-bottom: 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); }
+.stagebar .phase { margin: 0 !important; font-family: var(--serif); color: var(--gold-hi); }
+.stagebar .note { margin: 0; flex: 1 1 100%; color: var(--dim); }
+.stagebar .note:empty { display: none; }
+
+/* sections inside a tab: open cards with a gold rule, no collapsing */
+.tabpane section { margin: 0 0 12px !important; padding: 10px 12px 12px !important; border: 1px solid var(--line) !important; border-radius: 8px; background: var(--panel); }
+.tabpane section h3 { cursor: default !important; margin: 0 0 8px; padding-left: 8px; border-left: 3px solid var(--gold); font-size: 12px !important; color: var(--gold-hi); letter-spacing: 0.12em; }
+.tabpane section h3::before, .tabpane section h3::after { content: none !important; }
+.tabpane section .sec-body { display: block !important; }
+.tabpane section.flash { box-shadow: 0 0 0 2px var(--gold); }
+
+/* tree tab: give the tree the room */
+body.dash.tabbed[data-tab="tree"] section[data-sec="tree"] { padding: 8px !important; }
+body.dash.tabbed[data-tab="tree"] #tree { height: calc(100vh - 330px) !important; min-height: 380px; width: 100%; }
+body.dash.tabbed #passives { columns: 2; column-gap: 18px; }
+
+/* calmer secondary text, crisper primary text */
+body.dash.tabbed .dim { color: #a89c86; }
+body.dash.tabbed b { color: #fff3dc; }
+body.dash.tabbed .gem, body.dash.tabbed .gear-row { padding: 4px 0; border-bottom: 1px solid rgba(var(--gold-rgb), 0.06); }
+body.dash.tabbed .gem:last-child, body.dash.tabbed .gear-row:last-child { border-bottom: 0; }
+
+/* controller view still takes over the whole page */
+body.dash.tabbed.tvmode .strip { grid-template-columns: 1fr !important; grid-template-rows: auto minmax(0, 1fr) !important; }
+body.dash.tabbed.tvmode .rail, body.dash.tabbed.tvmode .tabarea, body.dash.tabbed.tvmode .sub, body.dash.tabbed.tvmode .stats { display: none !important; }
+body.dash.tabbed.tvmode #tv { grid-column: 1; grid-row: 2; overflow-y: auto; }
+
+/* rail fit */
+body.dash.tabbed .rail { overflow-x: hidden; }
+body.dash.tabbed .rail .nowhead { flex-wrap: wrap; row-gap: 6px; }
+body.dash.tabbed .rail .nowhead .prog { flex: 1 1 100%; }
+body.dash.tabbed .rail .nowmore { margin: 4px 14px 6px auto; }
+body.dash.tabbed .rail .nowrow .nv { overflow-wrap: anywhere; }
+body.dash.tabbed .tabpane { overflow-x: hidden; }
+body.dash.tabbed .tabpane > footer.tabhide, body.dash.tabbed.edit .tabpane > footer.edit-only.tabhide { display: none !important; }
+body.dash.tabbed .tabpane > footer { margin-top: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+
+/* header toolbar never wraps; the class name gives way first */
+body.dash.tabbed .hd { flex-wrap: nowrap !important; gap: 6px; }
+body.dash.tabbed .hd > .who { flex: 1 1 auto; min-width: 0; }
+body.dash.tabbed .hd .cls { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.dash.tabbed .hd > .lv { margin-right: 6px; flex: 0 0 auto; }
+body.dash.tabbed .hd .hdbtn, body.dash.tabbed .hd .pcount button { white-space: nowrap; flex: 0 0 auto; padding: 0 9px !important; }
+body.dash.tabbed .hd .pcount { flex: 0 0 auto; display: flex; }
