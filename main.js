@@ -1379,6 +1379,9 @@ async function changeBuild(i, urls, preset) {
 
 // Switch between one build (solo) and two builds (couch co-op split screen).
 // P2's links and progress stay saved, so switching back to 2 restores them.
+// How many players are shown (the build list already matches the 1 or 2 player setting).
+function visibleCount() { return Math.max(1, Math.min(BUILDS.length, state.setup && state.setup.count === 1 ? 1 : 2)); }
+
 function setPlayerCount(n) {
   n = n === 1 ? 1 : 2;
   if (n === BUILDS.length && state.setup.count === n) return;
