@@ -4,6 +4,20 @@ A build tracker for Path of Exile 2, solo or two-player couch co-op. Paste a Mob
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
+## Screenshots
+
+Two players side by side: next steps on the left, tabs for the tree, gear, gems, quests and notes on the right.
+
+![Dashboard, passive tree](docs/screenshots/dashboard-tree.png)
+
+| Gear tab: resists, fix finder, gear targets | Gems tab: skills and shopping list |
+|---|---|
+| ![Gear tab](docs/screenshots/dashboard-gear.png) | ![Gems tab](docs/screenshots/dashboard-gems.png) |
+
+Controller view, big text for the couch:
+
+![Controller view](docs/screenshots/controller-view.png)
+
 ## Download and start (Windows)
 
 1. Open **Releases** on the right side of this page and download the latest `PoE2 Build Overlay.zip`.
