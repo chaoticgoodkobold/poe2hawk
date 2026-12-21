@@ -356,3 +356,8 @@ body.dash .updatebar { grid-column: 1 / -1; }
 .capchip { font-size: 11px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); }
 .capchip.ok { color: var(--dim); border-color: transparent; }
 .capchip .mini { font-size: 9.5px; padding: 0 4px; margin-left: 2px; }
+
+.asclist { margin: 0; padding-left: 20px; }
+.asclist li.tick { display: list-item; }
+.asclist li.tick.done { opacity: 0.55; text-decoration: line-through; }
+.asclist li.ascnext { font-weight: 600; }

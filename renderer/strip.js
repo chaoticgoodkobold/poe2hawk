@@ -215,7 +215,7 @@ function render() {
   renderTree(b, idx);
 
   renderPassives(b, idx);
-  renderTicks('asc', 'a', ph.ascendancy, 2, 'ascCount');
+  renderAscList(b, idx);
 
   renderAttrs(b, ph, idx);
   renderFlasks(b, lv);
@@ -1467,6 +1467,24 @@ function renderTicks(el, kind, list, show, countEl) {
     return '<div class="tick' + (isDone ? ' done' : '') + '" data-act="tick" data-kind="' + kind + '" data-name="' + esc(n) + '"><span class="box"></span>' + esc(n) + '</div>';
   }).join('') + (rest > 0 ? '<div class="more">+' + rest + ' more</div>' : '') + (!rows.length ? '<span class="dim">All taken.</span>' : '') +
     (kind === 'a' ? '<div class="dim asch">In the guide\'s order. Ticks itself if the game logs the point; otherwise click one when you take it.</div>' : '');
+}
+
+// Every ascendancy point in the build, in the order to unlock it, with the stage it comes in. Always the full list.
+function renderAscList(b, idx) {
+  const order = [];
+  b.phases.forEach((ph, pi) => (ph.ascendancy || []).forEach((n) => { if (!order.some((o) => o.name === n)) order.push({ name: n, pi, min: ph.min }); }));
+  const t = Object.assign({}, S.player.ticks || {});
+  for (const n of S.player.ascTaken || []) t['a:' + n] = true;
+  const done = order.filter((o) => t['a:' + o.name]).length;
+  $('ascCount').textContent = done + '/' + order.length;
+  const next = order.find((o) => !t['a:' + o.name]);
+  $('asc').innerHTML = order.length ? '<ol class="asclist">' + order.map((o) => {
+    const isDone = !!t['a:' + o.name];
+    const when = o.pi <= idx ? 'now' : 'from Lv ' + o.min;
+    return '<li class="tick' + (isDone ? ' done' : '') + (o === next ? ' ascnext' : '') + '" data-act="tick" data-kind="a" data-name="' + esc(o.name) + '"><span class="box"></span>' +
+      esc(o.name) + ' <span class="dim">' + (isDone ? 'taken' : when) + '</span>' + (o === next ? ' <span class="pill">next</span>' : '') + '</li>';
+  }).join('') + '</ol><div class="dim asch">Unlock them top to bottom. Ticks itself if the game logs the point; otherwise click one when you take it.</div>'
+    : '<span class="dim">This build lists no ascendancy points.</span>';
 }
 
 function shortMod(m) {
