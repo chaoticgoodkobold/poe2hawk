@@ -364,3 +364,4 @@ body.dash .updatebar { grid-column: 1 / -1; }
 
 .reqb { font-size: 9.5px; margin-left: 4px; color: var(--dim); white-space: nowrap; }
 .reqb .short, .attrnote .short { color: #e8846a; font-weight: 600; }
+.gemsrc { font-style: normal; font-size: 9px; margin-left: 3px; padding: 0 4px; border-radius: 6px; border: 1px solid rgba(232,132,106,0.5); color: #e8846a; }

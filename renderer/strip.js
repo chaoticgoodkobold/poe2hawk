@@ -1458,38 +1458,27 @@ function treeAttributes(cls, ph) {
 }
 
 function renderAttrs(b, ph, idx) {
-  const { tot, flex } = treeAttributes(b.className, ph);
+  // Target = the higher of the guide's target and what this stage's skill gems need at your level.
+  const { flex } = treeAttributes(b.className, ph);
+  const HA = haveAttrs(b, ph);
+  const G = GEM_NEED || {};
+  const need = (k) => Math.max(ph.attrs[k] || 0, G[k] || 0);
+  const fromGems = (k) => (G[k] || 0) > (ph.attrs[k] || 0);
   NOW.attr = null;
-  const tracked = (S.player.taken || []).length > 0;
-  const cell = (k, label) => {
-    const need = ph.attrs[k] || 0;
-    const have = tot[k];
-    const short = tracked && have + flex * 5 < need;
-    return '<span class="' + (short ? 'short' : '') + '">' + label + ' ' + (tracked ? '<b>' + have + '</b><span class="dim">/' + need + '</span>' : '<b>' + need + '</b>') + '</span>';
-  };
+  const tracked = HA.real || (S.player.taken || []).length > 0;
+  const slack = HA.real ? 0 : flex * 5;
+  // Flexible +5 points could have gone anywhere, so they only soften the guide's own targets, not what gems hard-require.
+  const shortOn = ['str', 'dex', 'int'].filter((k) => tracked && HA.v[k] + (fromGems(k) ? 0 : slack) < need(k));
+  const cell = (k, label) => '<span class="' + (shortOn.includes(k) ? 'short' : '') + '" title="' + (fromGems(k) ? 'Level ' + G.gemLv + ' skill gems need ' + G[k] + ' (guide target ' + (ph.attrs[k] || 0) + ')' : 'Guide target') + '">' + label + ' ' +
+    (tracked ? '<b>' + HA.v[k] + '</b><span class="dim">/' + need(k) + '</span>' : '<b>' + need(k) + '</b>') + (fromGems(k) ? '<i class="gemsrc">gems</i>' : '') + '</span>';
   let html = '<div class="attrs">' + cell('str', 'Str') + cell('dex', 'Dex') + cell('int', 'Int') + '</div>';
-  if (tracked) {
-    const shortOn = ['str', 'dex', 'int'].filter((k) => tot[k] < (ph.attrs[k] || 0));
-    html += '<div class="attrnote dim">From your tree vs guide target' + (flex ? ', plus ' + flex + ' flexible +5 point' + (flex > 1 ? 's' : '') : '') + '. Gear adds more.' +
-      (shortOn.length ? ' <span class="short">Short on ' + shortOn.map((k) => k.toUpperCase()).join(', ') + ' without gear.</span>' : '') + '</div>';
-    if (idx === S.phaseIdx) NOW.attrShort = shortOn.map((k) => k.toUpperCase() + ' ' + tot[k] + '/' + ph.attrs[k]);
-    if (shortOn.length && idx === S.phaseIdx) NOW.attr = 'Short on ' + shortOn.map((k) => '<b>' + k.toUpperCase() + '</b> ' + tot[k] + '/' + ph.attrs[k]).join(', ') + ' <span class="dim">before gear</span>';
+  html += '<div class="attrnote dim">' + (HA.real ? 'Your real totals, from the character panel ' + ago(S.player.sheet.at) + '.' : 'From your tree and saved gear' + (flex ? ', plus ' + flex + ' flexible +5 point' + (flex > 1 ? 's' : '') : '') + '. Scan the character panel (Ctrl+Shift+C) for exact totals.') +
+    (G.gemLv ? ' Targets marked <i class="gemsrc">gems</i> are what your level ' + G.gemLv + ' skill gems need.' : '') + '</div>';
+  if (shortOn.length) {
+    html += '<div class="attrnote"><span class="short">Short ' + shortOn.map((k) => (need(k) - HA.v[k]) + ' ' + k.toUpperCase()).join(', ') + '.</span> <span class="dim">Take attribute nodes, or gear and jewels with them.</span></div>';
+    if (idx === S.phaseIdx) NOW.attr = 'Short on ' + shortOn.map((k) => '<b>' + k.toUpperCase() + '</b> ' + HA.v[k] + '/' + need(k) + (fromGems(k) ? ' <span class="dim">for level ' + G.gemLv + ' gems</span>' : '')).join(', ');
   }
-  const sh = S.player.sheet;
-  if (sh && sh.attrs && sh.level >= S.player.level - 1) {
-    const real = ['str', 'dex', 'int'].filter((k) => sh.attrs[k] != null);
-    const shortReal = real.filter((k) => sh.attrs[k] < (ph.attrs[k] || 0));
-    html = '<div class="attrs">' + real.map((k) => '<span class="' + (shortReal.includes(k) ? 'short' : '') + '">' + k[0].toUpperCase() + k.slice(1) + ' <b>' + sh.attrs[k] + '</b><span class="dim">/' + (ph.attrs[k] || 0) + '</span></span>').join('') + '</div>' +
-      '<div class="attrnote dim">Your real totals with gear, from the character panel ' + ago(sh.at) + '.' + (shortReal.length ? ' <span class="short">Short on ' + shortReal.map((k) => k.toUpperCase()).join(', ') + '.</span>' : '') + '</div>';
-    if (idx === S.phaseIdx) NOW.attr = shortReal.length ? 'Short on ' + shortReal.map((k) => '<b>' + k.toUpperCase() + '</b> ' + sh.attrs[k] + '/' + ph.attrs[k]).join(', ') + ' <span class="dim">with gear</span>' : null;
-  }
-  if (GEM_NEED && (GEM_NEED.str || GEM_NEED.dex || GEM_NEED.int)) {
-    const G = GEM_NEED, H = G.have.v;
-    const sh = ['str', 'dex', 'int'].filter((k) => G[k] && H[k] < G[k]);
-    html += '<div class="attrnote">Your skill gems at level ' + G.gemLv + ' need ' + ['str', 'dex', 'int'].filter((k) => G[k]).map((k) => '<span class="' + (sh.includes(k) ? 'short' : '') + '">' + k[0].toUpperCase() + k.slice(1) + ' ' + G[k] + '</span>').join(', ') +
-      (sh.length ? '. <span class="short">Short ' + sh.map((k) => (G[k] - H[k]) + ' ' + k.toUpperCase()).join(', ') + '</span> <span class="dim">(' + (G.have.real ? 'character panel' : 'tree and saved gear') + ')</span>' : '. <span class="dim">You have enough.</span>') + '</div>';
-    if (sh.length && idx === S.phaseIdx) NOW.attr = 'Level ' + G.gemLv + ' gems need ' + sh.map((k) => '<b>' + k.toUpperCase() + ' ' + G[k] + '</b> (you have ' + H[k] + ')').join(', ') + ' <span class="dim">take attribute nodes or gear with them</span>';
-  }
+  if (idx === S.phaseIdx) NOW.attrShort = shortOn.map((k) => k.toUpperCase() + ' ' + HA.v[k] + '/' + need(k));
   $('attrs').innerHTML = html;
 }
 
