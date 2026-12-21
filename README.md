@@ -30,10 +30,10 @@ To update, download the newest release and unzip it over the old folder. Your se
 ## Using it
 
 - **The panel** opens on your second monitor. The left side lists your next steps, most urgent first, plus the last item you checked. The right side has tabs for the Tree, Gear, Gems, Quests and Notes. Click a next step to jump to its tab.
-- **Capture gear**: turn it on (Build check, the Gear section, or the tray menu), then hover each item you are wearing and press Ctrl+C, Ctrl+Shift+C. Each one is saved as worn, so upgrade advice uses your real gear.
-- **Rate an item**: hover it in game, press **Ctrl+C**, then **Ctrl+Shift+C** (or click **Read copied item**).
+- **Save what you wear**: hover an item you have on, press **Ctrl+C** to compare it, then **Ctrl+V** to save it as worn for P1 (**Ctrl+Shift+V** for P2). **Capture gear** shows a checklist of slots, with a **none** button for empty ones, and ticks each slot as you save it. Ctrl+V only acts when the clipboard still holds the item you just compared, so pasting elsewhere is left alone.
+- **Rate an item**: hover it in game and press **Ctrl+C** (if the key listener can't load, press **Ctrl+Shift+C** after it, or click **Read copied item**).
 - **Screen scan**: open the character panel (C), the skills window or the passive tree, then press **Ctrl+Shift+C** without copying anything first. The overlay reads the screen once with Windows' built-in text recognition and updates resistances, attributes, life, equipped gems and unspent points. With two players, the left half is P1 and the right half is P2. For a support gem, hover it and press again.
-- **Loot split**: click **Loot**, then Ctrl+C and Ctrl+Shift+C on each drop. It tells you which player should take it, or to sell it.
+- **Loot split**: click **Loot**, then Ctrl+C on each drop. It tells you which player should take it, or to sell it.
 - **Controller view**: big text for the couch, under Settings.
 - **Loot filter**: saved as `PoE2 Build Overlay.filter` in `Documents\My Games\Path of Exile 2`. Pick it in **Options > Game > Item Filter**. Rare gear is colored by player, purple means useful to both, and white and blue weapons and armour are hidden. It updates when your builds change. Press reload in the game's filter options to pick up a change.
 - **Build check**: grades your gear, resistances, attributes, gems, passives and ascendancy against the guide, and lists what to fix first.

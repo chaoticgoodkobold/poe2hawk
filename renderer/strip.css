@@ -326,3 +326,33 @@ body.dash .updatebar { grid-column: 1 / -1; }
 .craft ul { margin: 2px 0 0; padding-left: 16px; }
 .craft li { margin: 1px 0; }
 .v-base { background: #8fb8ff; }
+
+/* ---------- always-on tree minimap and gems (strips) ---------- */
+.pin { margin-top: 6px; }
+#miniTree { display: block; width: 100%; height: 170px; background: rgba(11,10,15,0.85); border: 1px solid var(--line); border-radius: 6px; pointer-events: none; }
+.pincount { font-size: 10.5px; margin-top: 2px; }
+.pingems { margin-top: 4px; font-size: 11.5px; line-height: 1.3; }
+.pingems .pg { padding: 1px 0; }
+.pingems .pg .s { font-weight: 600; }
+.pingems .pg.locked .s { color: var(--dim); }
+.pingems .pg .sp { color: var(--dim); font-size: 10.5px; }
+
+/* ---------- streamlined gear rows and capture checklist ---------- */
+.grow { padding: 4px 0; }
+.grow .gtop { display: flex; align-items: center; gap: 6px; }
+.grow .slot { flex: 0 0 auto; min-width: 58px; }
+.grow .gworn { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grow .gname { font-weight: 600; }
+.grow .gbar { flex: 0 0 60px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.grow .gbar i { display: block; height: 100%; }
+.grow .gbar i.ok { background: var(--good, #6fcf7a); }
+.grow .gbar i.mid { background: #e8c15a; }
+.grow .gbar i.low { background: #e0565b; }
+.grow .gpct { flex: 0 0 34px; text-align: right; font-size: 10.5px; color: var(--dim); }
+.grow .gtgt { padding-left: 64px; font-size: 10.5px; color: var(--dim); }
+.grow .gmiss { color: #e8846a; }
+.grow .ghave { color: rgba(111,207,122,0.75); }
+.capchips { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.capchip { font-size: 11px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); }
+.capchip.ok { color: var(--dim); border-color: transparent; }
+.capchip .mini { font-size: 9.5px; padding: 0 4px; margin-left: 2px; }

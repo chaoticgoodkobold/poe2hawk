@@ -24,8 +24,8 @@ module.exports = {
     'Shields': 'offhand'
   },
   weights: {
-    life: 1, mana: 0.3, spirit: 3,
-    res_fire: 1.4, res_cold: 1.2, res_lightning: 1.2, res_chaos: 0.8,
+    life: 2, mana: 0.3, spirit: 3,
+    res_fire: 2.4, res_cold: 2.1, res_lightning: 2.1, res_chaos: 1.2,
     str: 0.5, dex: 0.2, int: 1.0,
     ms: 4, attack_speed: 0, cast_speed: 1.5,
     flat_phys: 0, flat_lightning: 0, flat_cold: 0, flat_fire: 0, flat_chaos: 0,
@@ -39,6 +39,7 @@ module.exports = {
   },
   dpsWeights: { phys: 0.1, lightning: 0.1, cold: 0.1, fire: 0.1, chaos: 0.1, ele: 0.1 },
   uniques: ['Enfolding Dawn', 'Bones of Ullr', 'Prism Guardian'],
+  charms: [['Dousing Charm', 'Altered Flesh lets cold and lightning hits ignite you'], ['Thawing Charm', 'freeze can lock you in place until you die']],
   optional: {
     autoWall: {
       label: 'Zero-button Flame Wall',
@@ -55,13 +56,18 @@ module.exports = {
   tips: [
     'The one button is Flame Wall. You can cast it while walking. Every cast summons up to 2 Raging Spirits, more at once with Expendable Army. Keep casting it in fights.',
     'Bosses: drop Pain Offering next to your minions and keep walking. The Demon Magus casts Elemental Weakness for you, so there is no curse button.',
+    'Demon Magus casts the spells socketed in it (you pay half their mana) and gets 15% more damage per different spell. Living Bomb is a fire spell, so since 1.0.0c every Magus cast also spawns Raging Spirits. Bonestorm adds boss damage once you have the socket.',
     'Why this build: per point of Spirit, Raging Spirits give about 9 times the damage of the best Skeleton (PoB 1.0 data). Skeletons are the frontline and the boss damage under them.',
     'Muster gives 7% more damage per different reviving Undead type. Arsonists stay the main skeleton the whole way; Storm Mage, Brute, Reaver and Cleric come in one each (two Storm Mages) mainly for Muster types. Endgame: 6 types, 42% more.',
     'Damage mix at endgame: mostly fire (Raging Spirits, 4 Arsonists, Hound, Flame Wall), some lightning from Storm Mages (which also shock) and a little physical from Brute and Reaver. Elemental Weakness covers fire and lightning.',
     'Keep the Rattling Sceptre from The Riverbank until you find a better one: its 2 Skeletal Warriors cost no Spirit. Do not reserve Spirit on the Skeletal Warrior gem early. Sceptre priority: minion skill levels, then Spirit, then minion damage.',
     'Leveling: cast Flame Wall between your Arsonists and the pack. Their fire bombs gain fire damage flying through it and ignite. Stand behind the wall, not in front of it.',
     'Act 1 boss hits with cold and Act 2 boss with lightning: pick up those resistances before each one.',
-    'Defence is Energy Shield plus Altered Flesh. Cap fire resistance first, since Altered Flesh turns some hits into fire.',
+    'Defence order: resistances to 75% first (fire before the others, since Altered Flesh turns some hits into fire), then life, then Energy Shield.',
+    'Chaos resistance: aim for 40%+ by early maps and 60% at endgame (amulet, belt, rings). Altered Flesh turns part of physical hits into chaos, so it pays off.',
+    'In maps, the top 1.0 minion guide (Maxroll) spends leftover Spirit on Bind Spectre: Vaal Guard (bomb variant). Treat it as the mapping upgrade once the army below is complete.',
+    'Off-hand: a Str/Int crest shield (life, fire resistance, Energy Shield) instead of a focus. You lose the focus minion level but gain block. Put a few attribute points into Strength if the shield needs it.',
+    'Passives from Act 6 on lean defensive: Heavy Buffer, Dampening Shield and Pure Energy come early, Glazed Flesh and Enhanced Barrier in early maps. Deadly Swarm was dropped for this.',
     'Spirit is the limit at every stage. Higher gem levels cost less Spirit, so level your minion gems before you add more minions.'
   ],
   phases: [
@@ -139,167 +145,119 @@ module.exports = {
       name: "Act 3 (lvl 33-45)", min: 33, max: 45,
       attrs: {str: 15, dex: 0, int: 80},
       note: "Muster goes on everything now (7% more per Undead type). Keep 2 Arsonists, add Infernal Hound from Loyal Hellhound (second trial). At 41 add one Storm Mage for a third type and shocks. Wildfire on Flame Wall spreads ignites through packs.",
-      gems: [["Flame Wall", ["Wildfire", "Rapid Casting I"]], ["Raging Spirits", ["Feeding Frenzy I", "Muster"]], ["Skeletal Arsonist", ["Muster", "Magnified Area I"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure"]], ["Pain Offering", ["Prolonged Duration I"]], ["Demon Magus", ["Elemental Weakness"]]],
+      gems: [["Flame Wall", ["Wildfire", "Rapid Casting I"]], ["Raging Spirits", ["Feeding Frenzy I", "Muster"]], ["Skeletal Arsonist", ["Muster", "Magnified Area I"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure"]], ["Pain Offering", ["Prolonged Duration I"]], ["Demon Magus", ["Elemental Weakness", "Living Bomb"]]],
       passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army", "Bringer of Order", "Growing Swarm", "Relentless Fallen", "Restless Dead"],
       ascendancy: ["Vassal of K'Tash", "Loyal Hellhound"],
       tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,48565,65328,34493,49593,4725,14945,34552],"asc":[23880,13174,39470,17754],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"]]},
       gear: {
-        "weapon": [
-                "!+2 to Level of all Minion Skills",
-                "+40 to Spirit",
-                "Minions deal 20% increased Damage"
-        ],
-        "offhand": [
-                "+40 to maximum Energy Shield",
-                "+25% to Fire Resistance"
-        ],
-        "helmet": [
-                "+1 to Level of all Minion Skills",
-                "+50 to maximum Life"
-        ],
-        "amulet": [
-                "+1 to Level of all Minion Skills",
-                "+25 to Spirit"
-        ],
-        "body": [
-                "+60 to maximum Life",
-                "+60 to maximum Energy Shield"
-        ],
-        "boots": [
-                "20% increased Movement Speed",
-                "+25% to Fire Resistance"
-        ],
-        "ring": [
-                "+25% to Cold Resistance"
-        ],
-        "belt": [
-                "+40 to maximum Life"
-        ]
-}
+        weapon: ["!+2 to Level of all Minion Skills", "+40 to Spirit", "Minions deal 20% increased Damage"],
+        offhand: ["+25% to Fire Resistance", "+40 to maximum Life", "+40 to maximum Energy Shield"],
+        helmet: ["+50 to maximum Life", "+1 to Level of all Minion Skills"],
+        amulet: ["+1 to Level of all Minion Skills", "+25 to Spirit"],
+        body: ["+60 to maximum Life", "+60 to maximum Energy Shield"],
+        boots: ["+25% to Fire Resistance", "20% increased Movement Speed"],
+        ring: ["+25% to Cold Resistance", "+30 to maximum Life"],
+        belt: ["+40 to maximum Life"]
+      }
     },
     {
       name: "Act 4 (lvl 46-54)", min: 46, max: 54,
       attrs: {str: 20, dex: 0, int: 95},
       note: "Second Storm Mage (2 Arsonists, 2 Storm Mages, sceptre Warriors). Magnified Area II on Arsonists once you have it. Third trial: Altered Flesh; cap fire resistance first since it turns some hits into fire.",
-      gems: [["Flame Wall", ["Wildfire", "Rapid Casting I", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy I", "Muster"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure"]], ["Pain Offering", ["Prolonged Duration II"]], ["Demon Magus", ["Elemental Weakness", "Heightened Curse"]]],
+      gems: [["Flame Wall", ["Wildfire", "Rapid Casting I", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy I", "Muster"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure"]], ["Pain Offering", ["Prolonged Duration II"]], ["Demon Magus", ["Elemental Weakness", "Living Bomb"]]],
       passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army", "Bringer of Order", "Growing Swarm", "Relentless Fallen", "Restless Dead", "Lord of Horrors", "Vile Mending"],
       ascendancy: ["Vassal of K'Tash", "Loyal Hellhound"],
-      tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,50104,37594,8983,22331,40200,61842,33240,34840,29148,11679,15885,56956,54632,36507,48565,65328,34493,49593,4725,14945,34552],"asc":[23880,13174,39470,17754],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"],[50104,"i"],[34840,"i"],[29148,"i"],[11679,"i"],[15885,"s"]]},
+      tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,48565,65328,34493,49593,4725,14945,34552,33240,61842,40200,22331,8983,37594,50104,36507,54632,56956,15885,11679,29148,34840],"asc":[23880,13174,39470,17754],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"],[50104,"i"],[15885,"s"],[11679,"i"],[29148,"i"],[34840,"i"]]},
       gear: {
-        "weapon": [
-                "!+3 to Level of all Minion Skills",
-                "+40 to Spirit",
-                "Minions deal 30% increased Damage"
-        ],
-        "offhand": [
-                "+60 to maximum Energy Shield",
-                "+30% to Fire Resistance"
-        ],
-        "helmet": [
-                "+1 to Level of all Minion Skills",
-                "+60 to maximum Life"
-        ],
-        "amulet": [
-                "+1 to Level of all Minion Skills",
-                "+30 to Spirit"
-        ],
-        "body": [
-                "+30 to Spirit",
-                "+80 to maximum Energy Shield"
-        ],
-        "boots": [
-                "25% increased Movement Speed",
-                "+30% to Fire Resistance"
-        ],
-        "ring": [
-                "+30% to Cold Resistance"
-        ],
-        "gloves": [
-                "+30% to Lightning Resistance"
-        ],
-        "belt": [
-                "+50 to maximum Life"
-        ]
-}
+        weapon: ["!+3 to Level of all Minion Skills", "+40 to Spirit", "Minions deal 30% increased Damage"],
+        offhand: ["+30% to Fire Resistance", "+50 to maximum Life", "+60 to maximum Energy Shield"],
+        helmet: ["+60 to maximum Life", "+1 to Level of all Minion Skills"],
+        amulet: ["+1 to Level of all Minion Skills", "+30 to Spirit"],
+        body: ["+80 to maximum Energy Shield", "+30 to Spirit"],
+        boots: ["+30% to Fire Resistance", "25% increased Movement Speed"],
+        ring: ["+30% to Cold Resistance", "+40 to maximum Life"],
+        gloves: ["+30% to Lightning Resistance"],
+        belt: ["+50 to maximum Life"]
+      }
     },
     {
       name: "Act 5 (lvl 55-61)", min: 55, max: 61,
       attrs: {str: 30, dex: 0, int: 110},
       note: "Brute and Cleric unlock at 52: add one of each for 5 Undead types (Muster 35% more). Army: 2 Arsonists, 1 Storm Mage, 1 Brute, 1 Cleric. Get the +40 Spirit Gemcrust Skull (Blighted Crypt off The Hallowed Tombs); it pays for the third Arsonist in Act 6.",
-      gems: [["Flame Wall", ["Wildfire", "Rapid Casting I", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy II", "Muster"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Brute", ["Muster", "Feeding Frenzy I"]], ["Skeletal Cleric", ["Muster", "Last Gasp"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure"]], ["Pain Offering", ["Prolonged Duration II"]], ["Demon Magus", ["Elemental Weakness", "Heightened Curse"]]],
+      gems: [["Flame Wall", ["Wildfire", "Rapid Casting I", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy II", "Muster"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Brute", ["Muster", "Feeding Frenzy I"]], ["Skeletal Cleric", ["Muster", "Last Gasp"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure"]], ["Pain Offering", ["Prolonged Duration II"]], ["Demon Magus", ["Elemental Weakness", "Living Bomb", "Bonestorm"]]],
       passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army", "Bringer of Order", "Growing Swarm", "Relentless Fallen", "Restless Dead", "Lord of Horrors", "Vile Mending", "Crystalline Flesh", "Profane Commander", "Holy Protector"],
       ascendancy: ["Vassal of K'Tash", "Loyal Hellhound", "Altered Flesh"],
-      tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,50104,37594,8983,22331,40200,61842,33240,34840,29148,11679,15885,56956,54632,36507,4725,49593,34493,65328,48565,41991,61026,15782,53675,59498,54814,14945,34552,23078,54964],"asc":[23880,13174,39470,17754,7793,18348],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"],[50104,"i"],[34840,"i"],[29148,"i"],[11679,"i"],[15885,"s"],[15782,"i"]]},
+      tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,48565,65328,34493,49593,4725,14945,34552,33240,61842,40200,22331,8983,37594,50104,36507,54632,56956,15885,11679,29148,34840,61026,54814,59498,53675,15782,23078,47242,17378],"asc":[23880,13174,39470,17754,7793,18348],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"],[50104,"i"],[15885,"s"],[11679,"i"],[29148,"i"],[34840,"i"],[15782,"i"]]},
       gear: {
-        weapon: ['!+3 to Level of all Minion Skills', '+50 to Spirit', 'Minions deal 40% increased Damage'],
-        offhand: ['+1 to Level of all Minion Skills', '+60 to maximum Energy Shield', '+30% to Fire Resistance'],
-        helmet: ['!+1 to Level of all Minion Skills', '+70 to maximum Energy Shield', '+60 to maximum Life'],
-        body: ['+40 to Spirit', '+100 to maximum Energy Shield', '+70 to maximum Life'],
-        amulet: ['+1 to Level of all Minion Skills', '+30 to Spirit', '+50 to maximum Life'],
-        gloves: ['+50 to maximum Life', '+30% to Lightning Resistance'],
-        boots: ['25% increased Movement Speed', '+30% to Fire Resistance'],
-        ring: ['+30% to Fire Resistance', '+50 to maximum Life'],
-        belt: ['+70 to maximum Life', '+30% to Cold Resistance']
+        weapon: ["!+3 to Level of all Minion Skills", "+50 to Spirit", "Minions deal 40% increased Damage"],
+        offhand: ["+30% to Fire Resistance", "+60 to maximum Life", "+60 to maximum Energy Shield"],
+        helmet: ["!+1 to Level of all Minion Skills", "+60 to maximum Life", "+70 to maximum Energy Shield"],
+        body: ["+70 to maximum Life", "+100 to maximum Energy Shield", "+40 to Spirit"],
+        amulet: ["+13% to Chaos Resistance", "+50 to maximum Life", "+1 to Level of all Minion Skills", "+30 to Spirit"],
+        gloves: ["+30% to Lightning Resistance", "+50 to maximum Life"],
+        boots: ["+30% to Fire Resistance", "25% increased Movement Speed"],
+        ring: ["+30% to Fire Resistance", "+50 to maximum Life"],
+        belt: ["+13% to Chaos Resistance", "+30% to Cold Resistance", "+70 to maximum Life"]
       }
     },
     {
       name: "Act 6 (lvl 62-65)", min: 62, max: 65,
       attrs: {str: 35, dex: 0, int: 125},
       note: "Swap the Brute for a third Arsonist (3 Arsonists, 2 Storm Mages, 1 Cleric): more area clear for the same Spirit. Minion Mastery on Raging Spirits once you have it.",
-      gems: [["Flame Wall", ["Wildfire", "Rapid Casting II", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy II", "Muster", "Minion Mastery"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Cleric", ["Muster", "Last Gasp"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure"]], ["Pain Offering", ["Prolonged Duration II", "Magnified Area II"]], ["Demon Magus", ["Elemental Weakness", "Heightened Curse"]]],
-      passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army", "Bringer of Order", "Growing Swarm", "Relentless Fallen", "Restless Dead", "Lord of Horrors", "Vile Mending", "Crystalline Flesh", "Profane Commander", "Deadly Swarm", "Holy Protector", "Silent Guardian"],
+      gems: [["Flame Wall", ["Wildfire", "Rapid Casting II", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy II", "Muster", "Minion Mastery"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Cleric", ["Muster", "Last Gasp"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure"]], ["Pain Offering", ["Prolonged Duration II", "Magnified Area II"]], ["Demon Magus", ["Elemental Weakness", "Living Bomb", "Bonestorm"]]],
+      passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army", "Bringer of Order", "Growing Swarm", "Relentless Fallen", "Restless Dead", "Lord of Horrors", "Vile Mending", "Crystalline Flesh", "Profane Commander", "Holy Protector", "Silent Guardian", "Heavy Buffer", "Dampening Shield", "Pure Energy"],
       ascendancy: ["Vassal of K'Tash", "Loyal Hellhound", "Altered Flesh"],
-      tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,50104,37594,8983,22331,40200,61842,33240,34840,29148,11679,15885,56956,54632,36507,4725,49593,34493,65328,48565,41991,61026,15782,53675,59498,54814,28458,22393,1447,14945,28002,32194,50558,58651,5777,34552,23078,54964,17229],"asc":[23880,13174,39470,17754,7793,18348],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"],[50104,"i"],[34840,"i"],[29148,"i"],[11679,"i"],[15885,"s"],[15782,"i"],[28002,"i"],[32194,"i"]]},
+      tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,48565,65328,34493,49593,4725,14945,34552,33240,61842,40200,22331,8983,37594,50104,36507,54632,56956,15885,11679,29148,34840,61026,54814,59498,53675,15782,23078,47242,17378,17229,27491,4061,29432,9642,517,39037,2254,14666],"asc":[23880,13174,39470,17754,7793,18348],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"],[50104,"i"],[15885,"s"],[11679,"i"],[29148,"i"],[34840,"i"],[15782,"i"],[39037,"i"]]},
       gear: {
-        weapon: ['!+3 to Level of all Minion Skills', '+50 to Spirit', 'Minions deal 40% increased Damage'],
-        offhand: ['+1 to Level of all Minion Skills', '+60 to maximum Energy Shield', '+30% to Fire Resistance'],
-        helmet: ['!+1 to Level of all Minion Skills', '+70 to maximum Energy Shield', '+60 to maximum Life'],
-        body: ['+40 to Spirit', '+100 to maximum Energy Shield', '+70 to maximum Life'],
-        amulet: ['+1 to Level of all Minion Skills', '+30 to Spirit', '+50 to maximum Life'],
-        gloves: ['+50 to maximum Life', '+30% to Lightning Resistance'],
-        boots: ['25% increased Movement Speed', '+30% to Fire Resistance'],
-        ring: ['+30% to Fire Resistance', '+50 to maximum Life'],
-        belt: ['+70 to maximum Life', '+30% to Cold Resistance']
+        weapon: ["!+3 to Level of all Minion Skills", "+50 to Spirit", "Minions deal 40% increased Damage"],
+        offhand: ["+30% to Fire Resistance", "+60 to maximum Life", "+60 to maximum Energy Shield"],
+        helmet: ["!+1 to Level of all Minion Skills", "+60 to maximum Life", "+70 to maximum Energy Shield"],
+        body: ["+70 to maximum Life", "+100 to maximum Energy Shield", "+40 to Spirit"],
+        amulet: ["+15% to Chaos Resistance", "+50 to maximum Life", "+1 to Level of all Minion Skills", "+30 to Spirit"],
+        gloves: ["+30% to Lightning Resistance", "+50 to maximum Life"],
+        boots: ["+30% to Fire Resistance", "25% increased Movement Speed"],
+        ring: ["+30% to Fire Resistance", "+50 to maximum Life"],
+        belt: ["+15% to Chaos Resistance", "+30% to Cold Resistance", "+70 to maximum Life"]
       }
     },
     {
       name: "Early maps (lvl 66-80)", min: 66, max: 80,
       attrs: {str: 40, dex: 0, int: 140},
       note: "Fourth trial: Beidat's Will (Spirit from Life). Bring the Brute back: 3 Arsonists, 2 Storm Mages, 1 Brute, 1 Cleric. Upgrade the sceptre for minion levels and Spirit before anything else.",
-      gems: [["Flame Wall", ["Wildfire", "Rapid Casting II", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy II", "Muster", "Minion Mastery"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Brute", ["Muster", "Feeding Frenzy I"]], ["Skeletal Cleric", ["Muster", "Last Gasp"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure", "Elemental Army"]], ["Pain Offering", ["Prolonged Duration II", "Magnified Area II"]], ["Demon Magus", ["Elemental Weakness", "Heightened Curse"]]],
-      passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army", "Bringer of Order", "Growing Swarm", "Relentless Fallen", "Restless Dead", "Lord of Horrors", "Vile Mending", "Crystalline Flesh", "Profane Commander", "Deadly Swarm", "Dead can Dance", "Living Death", "Heavy Buffer", "Pure Energy", "Holy Protector", "Silent Guardian"],
+      gems: [["Flame Wall", ["Wildfire", "Rapid Casting II", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy II", "Muster", "Minion Mastery"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Brute", ["Muster", "Feeding Frenzy I"]], ["Skeletal Cleric", ["Muster", "Last Gasp"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure", "Elemental Army"]], ["Pain Offering", ["Prolonged Duration II", "Magnified Area II"]], ["Demon Magus", ["Elemental Weakness", "Living Bomb", "Bonestorm"]]],
+      passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army", "Bringer of Order", "Growing Swarm", "Relentless Fallen", "Restless Dead", "Lord of Horrors", "Vile Mending", "Crystalline Flesh", "Profane Commander", "Dead can Dance", "Living Death", "Heavy Buffer", "Pure Energy", "Holy Protector", "Silent Guardian", "Dampening Shield", "Glazed Flesh", "Enhanced Barrier"],
       ascendancy: ["Vassal of K'Tash", "Loyal Hellhound", "Altered Flesh", "Beidat's Will"],
-      tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,50104,37594,8983,22331,40200,61842,33240,34840,29148,11679,15885,56956,54632,36507,4725,49593,34493,65328,48565,41991,61026,15782,53675,59498,54814,28458,22393,1447,14945,28002,32194,50558,58651,5777,47168,54521,45885,59362,50720,30523,62677,46554,48611,4271,62887,29432,4061,27491,39037,1826,60685,2254,34552,23078,54964,17229],"asc":[23880,13174,39470,17754,7793,18348,8854,46644],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"],[50104,"i"],[34840,"i"],[29148,"i"],[11679,"i"],[15885,"s"],[15782,"i"],[28002,"i"],[32194,"i"],[47168,"i"],[54521,"s"],[45885,"i"],[59362,"i"],[62677,"i"],[46554,"i"],[39037,"s"],[1826,"i"],[60685,"i"]]},
+      tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,48565,65328,34493,49593,4725,14945,34552,33240,61842,40200,22331,8983,37594,50104,36507,54632,56956,15885,11679,29148,34840,61026,54814,59498,53675,15782,23078,47242,17378,17229,27491,4061,29432,9642,517,39037,2254,14666,30523,50720,59362,45885,54521,47168,62887,4271,48611,46554,62677,23939,51797,22141,44299,857,38105,6006],"asc":[23880,13174,39470,17754,7793,18348,8854,46644],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"],[50104,"i"],[15885,"s"],[11679,"i"],[29148,"i"],[34840,"i"],[15782,"i"],[39037,"s"],[59362,"i"],[45885,"i"],[54521,"s"],[47168,"i"],[46554,"i"],[62677,"i"]]},
       gear: {
-        weapon: ['!+4 to Level of all Minion Skills', '+60 to Spirit', 'Minions deal 50% increased Damage'],
-        offhand: ['+1 to Level of all Minion Skills', '+80 to maximum Energy Shield', '+35% to Fire Resistance'],
-        helmet: ['!+2 to Level of all Minion Skills', '+90 to maximum Energy Shield', '+70 to maximum Life'],
-        body: ['!+50 to Spirit', '+140 to maximum Energy Shield', '+80 to maximum Life'],
-        amulet: ['!+1 to Level of all Minion Skills', '+40 to Spirit', '+60 to maximum Life'],
-        gloves: ['+60 to maximum Life', '+35% to Lightning Resistance'],
-        boots: ['30% increased Movement Speed', '+35% to Fire Resistance'],
-        ring: ['Minions deal 15% increased Damage', '+35% to Fire Resistance', '+60 to maximum Life'],
-        belt: ['+80 to maximum Life', '+35% to Cold Resistance']
+        weapon: ["!+4 to Level of all Minion Skills", "+60 to Spirit", "Minions deal 50% increased Damage"],
+        offhand: ["+35% to Fire Resistance", "+70 to maximum Life", "+80 to maximum Energy Shield"],
+        helmet: ["!+2 to Level of all Minion Skills", "+70 to maximum Life", "+90 to maximum Energy Shield"],
+        body: ["!+50 to Spirit", "+80 to maximum Life", "+140 to maximum Energy Shield"],
+        amulet: ["!+1 to Level of all Minion Skills", "+20% to Chaos Resistance", "+60 to maximum Life", "+40 to Spirit"],
+        gloves: ["+35% to Lightning Resistance", "+60 to maximum Life"],
+        boots: ["+35% to Fire Resistance", "30% increased Movement Speed"],
+        ring: ["+35% to Fire Resistance", "+60 to maximum Life", "Minions deal 15% increased Damage"],
+        belt: ["+20% to Chaos Resistance", "+35% to Cold Resistance", "+80 to maximum Life"]
       }
     },
     {
       name: "Endgame (81+)", min: 81, max: 100,
       attrs: {str: 45, dex: 0, int: 150},
       note: "Arsonist army: 4 Arsonists, 2 Storm Mages, 1 Brute, 1 Reaver, 1 Cleric (plus sceptre Warriors if your sceptre grants them) and up to 14 Raging Spirits. Six Undead types keep Muster at 42% more.",
-      gems: [["Flame Wall", ["Wildfire", "Rapid Casting II", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy II", "Muster", "Minion Mastery"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II", "Fire Exposure"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Brute", ["Muster", "Feeding Frenzy I"]], ["Skeletal Reaver", ["Muster", "Feeding Frenzy I"]], ["Skeletal Cleric", ["Muster", "Last Gasp"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure", "Elemental Army"]], ["Pain Offering", ["Prolonged Duration II", "Magnified Area II"]], ["Demon Magus", ["Elemental Weakness", "Heightened Curse"]]],
-      passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army", "Bringer of Order", "Growing Swarm", "Relentless Fallen", "Restless Dead", "Lord of Horrors", "Vile Mending", "Crystalline Flesh", "Profane Commander", "Deadly Swarm", "Dead can Dance", "Living Death", "Heavy Buffer", "Pure Energy", "Melding", "Eldritch Will", "Holy Protector", "Silent Guardian"],
+      gems: [["Flame Wall", ["Wildfire", "Rapid Casting II", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy II", "Muster", "Minion Mastery"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II", "Fire Exposure"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Brute", ["Muster", "Feeding Frenzy I"]], ["Skeletal Reaver", ["Muster", "Feeding Frenzy I"]], ["Skeletal Cleric", ["Muster", "Last Gasp"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Loyalty", "Fire Exposure", "Elemental Army"]], ["Pain Offering", ["Prolonged Duration II", "Magnified Area II"]], ["Demon Magus", ["Elemental Weakness", "Living Bomb", "Bonestorm"]]],
+      passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army", "Bringer of Order", "Growing Swarm", "Relentless Fallen", "Restless Dead", "Lord of Horrors", "Vile Mending", "Crystalline Flesh", "Profane Commander", "Dead can Dance", "Living Death", "Heavy Buffer", "Pure Energy", "Melding", "Eldritch Will", "Holy Protector", "Silent Guardian", "Dampening Shield", "Glazed Flesh", "Enhanced Barrier", "Insightfulness"],
       ascendancy: ["Vassal of K'Tash", "Loyal Hellhound", "Altered Flesh", "Beidat's Will"],
-      tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,50104,37594,8983,22331,40200,61842,33240,34840,29148,11679,15885,56956,54632,36507,4725,49593,34493,65328,48565,41991,61026,15782,53675,59498,54814,28458,22393,1447,14945,28002,32194,50558,58651,5777,47168,54521,45885,59362,50720,30523,62677,46554,48611,4271,62887,29432,4061,27491,39037,1826,60685,2254,11672,48030,62436,3215,58789,13307,3894,34552,23078,54964,17229],"asc":[23880,13174,39470,17754,7793,18348,8854,46644],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"],[50104,"i"],[34840,"i"],[29148,"i"],[11679,"i"],[15885,"s"],[15782,"i"],[28002,"i"],[32194,"i"],[47168,"i"],[54521,"s"],[45885,"i"],[59362,"i"],[62677,"i"],[46554,"i"],[39037,"s"],[1826,"i"],[60685,"i"],[11672,"i"]]},
+      tree: {"main":[4739,22419,18407,47555,39886,56935,34058,36286,14033,34553,57710,40783,15358,10320,14548,59541,41905,59376,46358,30979,44733,1433,31238,48552,44495,23382,9065,752,47420,59093,4140,33722,47931,32474,39131,11741,30494,49938,3443,55180,10742,8357,38972,48565,65328,34493,49593,4725,14945,34552,33240,61842,40200,22331,8983,37594,50104,36507,54632,56956,15885,11679,29148,34840,61026,54814,59498,53675,15782,23078,47242,17378,17229,27491,4061,29432,9642,517,39037,2254,14666,30523,50720,59362,45885,54521,47168,62887,4271,48611,46554,62677,23939,51797,22141,44299,857,38105,6006,3215,62436,48030,11672,3894,116,44359],"asc":[23880,13174,39470,17754,7793,18348,8854,46644],"attr":[[22419,"s"],[18407,"i"],[47555,"i"],[39886,"i"],[56935,"i"],[34058,"s"],[57710,"i"],[40783,"i"],[59376,"i"],[46358,"i"],[30979,"s"],[44733,"i"],[1433,"i"],[31238,"i"],[48552,"i"],[44495,"s"],[23382,"i"],[59093,"i"],[4140,"i"],[33722,"i"],[47931,"s"],[32474,"i"],[39131,"i"],[11741,"i"],[30494,"i"],[49938,"s"],[50104,"i"],[15885,"s"],[11679,"i"],[29148,"i"],[34840,"i"],[15782,"i"],[39037,"s"],[59362,"i"],[45885,"i"],[54521,"s"],[47168,"i"],[46554,"i"],[62677,"i"],[11672,"i"]]},
       gear: {
-        weapon: ['!+4 to Level of all Minion Skills', '+60 to Spirit', 'Minions deal 50% increased Damage'],
-        offhand: ['+1 to Level of all Minion Skills', '+80 to maximum Energy Shield', '+35% to Fire Resistance'],
-        helmet: ['!+2 to Level of all Minion Skills', '+90 to maximum Energy Shield', '+70 to maximum Life'],
-        body: ['!+50 to Spirit', '+140 to maximum Energy Shield', '+80 to maximum Life'],
-        amulet: ['!+1 to Level of all Minion Skills', '+40 to Spirit', '+60 to maximum Life'],
-        gloves: ['+60 to maximum Life', '+35% to Lightning Resistance'],
-        boots: ['30% increased Movement Speed', '+35% to Fire Resistance'],
-        ring: ['Minions deal 15% increased Damage', '+35% to Fire Resistance', '+60 to maximum Life'],
-        belt: ['+80 to maximum Life', '+35% to Cold Resistance']
+        weapon: ["!+4 to Level of all Minion Skills", "+60 to Spirit", "Minions deal 50% increased Damage"],
+        offhand: ["+35% to Fire Resistance", "+70 to maximum Life", "+80 to maximum Energy Shield"],
+        helmet: ["!+2 to Level of all Minion Skills", "+70 to maximum Life", "+90 to maximum Energy Shield"],
+        body: ["!+50 to Spirit", "+80 to maximum Life", "+140 to maximum Energy Shield"],
+        amulet: ["!+1 to Level of all Minion Skills", "+25% to Chaos Resistance", "+60 to maximum Life", "+40 to Spirit"],
+        gloves: ["+35% to Lightning Resistance", "+60 to maximum Life"],
+        boots: ["+35% to Fire Resistance", "30% increased Movement Speed"],
+        ring: ["+35% to Fire Resistance", "+60 to maximum Life", "Minions deal 15% increased Damage"],
+        belt: ["+25% to Chaos Resistance", "+35% to Cold Resistance", "+80 to maximum Life"]
       }
     }
   ]

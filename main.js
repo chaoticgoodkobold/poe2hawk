@@ -498,10 +498,11 @@ function gearCheck(i) {
         const k = st.key.replace(/^res_/, '');
         if (k in has) has[k] += st.value;
       }
-      const row = { name: it.name, pct, must, wrong, old: lvGap >= 15, has, lv: it.req && it.req.level || 0 };
+      const missing = (r.matched || []).filter((m) => !m.ok).map((m) => (m.must ? '!' : '') + m.text);
+      const row = { name: it.name, base: it.base, rarity: it.rarity, pct, must, wrong, old: lvGap >= 15, has, lv: it.req && it.req.level || 0, missing };
       if (!best || (pct || 0) > (best.pct || 0)) best = row;
     }
-    out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: worn.map((x) => x.name), pct: best.pct, must: best.must, wrong: best.wrong, old: best.old, has: best.has, lv: best.lv, target, want: (ph.gear || {})[slot] || [] });
+    out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: worn.map((x) => x.name), items: worn.map((x) => ({ name: x.name, base: x.base, rarity: x.rarity })), missing: best.missing, pct: best.pct, must: best.must, wrong: best.wrong, old: best.old, has: best.has, lv: best.lv, target, want: (ph.gear || {})[slot] || [] });
   }
   return out;
 }
@@ -666,7 +667,7 @@ function registerHotkeys() {
   globalShortcut.unregisterAll();
   const hk = state.hotkeys;
   const tryReg = (acc, fn) => { try { if (acc) globalShortcut.register(acc, fn); } catch (_) {} };
-  if (keyHook === 'ctrl+shift+c') keyHookOk = registerCopyKey();
+  keyHookOk = registerCopyKey(); // Ctrl+Shift+C always reads the clipboard or scans the screen, with or without the Ctrl+C hook
   tryReg(hk.scan || 'Control+Shift+G', () => scanGems());
   scanKeyOk = globalShortcut.isRegistered(hk.scan || 'Control+Shift+G');
   tryReg(hk.interact, () => setInteract(!interact));
@@ -690,13 +691,18 @@ function registerCopyKey() { try { return globalShortcut.register('Control+Shift
 function startKeyHook() {
   try {
     const { uIOhook, UiohookKey } = require('uiohook-napi');
-    uIOhook.on('keydown', (e) => { if (e.keycode === UiohookKey.C && e.ctrlKey && !e.shiftKey) setTimeout(readClipboardOnce, 250); });
+    uIOhook.on('keydown', (e) => {
+      if (!e.ctrlKey || e.altKey) return;
+      // Ctrl+C: compare the copied item. Ctrl+V: save it as worn (P1, or whoever is capturing). Ctrl+Shift+V: save for P2.
+      if (e.keycode === UiohookKey.C && !e.shiftKey) setTimeout(readClipboardOnce, 250);
+      else if (e.keycode === UiohookKey.V) saveWornKey(e.shiftKey ? 1 : 0);
+    });
     uIOhook.start();
     app.on('will-quit', () => { try { uIOhook.stop(); } catch (_) {} });
     keyHook = 'ctrl+c';
   } catch (_) {
     keyHook = 'ctrl+shift+c';
-    keyHookOk = registerCopyKey();
+    keyHookOk = globalShortcut.isRegistered('Control+Shift+C') || registerCopyKey();
   }
 }
 function readClipboardOnce(manual) { try { readClipboardInner(manual === true); } catch (e) { console.error('clipboard read failed', e); } }
@@ -740,7 +746,9 @@ function captureNeeded(i) {
 }
 function captureView(i) {
   if (!capture) return null;
-  return { mine: capture.i === i, who: BUILDS[capture.i] ? BUILDS[capture.i].label : '', saved: capture.slots.size, need: captureNeeded(capture.i).length };
+  const need = captureNeeded(capture.i);
+  return { mine: capture.i === i, who: BUILDS[capture.i] ? BUILDS[capture.i].label : '', saved: need.filter((s) => capture.slots.has(s)).length, need: need.length,
+    slots: need.map((s) => ({ slot: s, label: s === 'ring2' ? 'Ring 2' : s === 'ring' ? 'Ring 1' : (engine.SLOT_LABEL[s] || s), done: capture.slots.has(s), skipped: !!(capture.skipped && capture.skipped.has(s)) })) };
 }
 // After a full scan: walk each player through saving gear when slots are empty or far behind their level.
 let captureQueue = [];
@@ -759,12 +767,25 @@ function startGearCaptureIfNeeded() {
   for (let k = 0; k < visibleCount(); k++) if (gearStale(k)) captureQueue.push(k);
   nextCapture();
 }
+// Capture mode: a checklist of slots. Ctrl+C on each worn item, then Ctrl+V saves it and ticks the slot.
+function beginCapture(k, msg) {
+  try { lastClip = clipboard.readText(); } catch (_) { lastClip = ''; } // whatever was copied before does not count
+  capture = { i: k, last: Date.now(), slots: new Set(), skipped: new Set() };
+  pushAll();
+  send(k, 'toast', { text: msg });
+}
 function nextCapture() {
   const k = captureQueue.shift();
   if (k == null) return;
-  capture = { i: k, last: Date.now(), slots: new Set() };
+  beginCapture(k, 'Now your gear: hover each item you wear, Ctrl+C, then Ctrl+V to save it');
+}
+function captureSkip(slot) {
+  if (!capture) return;
+  for (const s of slot === 'ring' ? ['ring', 'ring2'] : [slot]) { capture.slots.add(s); capture.skipped.add(s); }
+  capture.last = Date.now();
+  const i = capture.i, need = captureNeeded(i);
+  if (need.every((s) => capture.slots.has(s))) { captureStop('All gear saved for ' + BUILDS[i].label + '. Build check and upgrade advice now use it.'); return; }
   pushAll();
-  send(k, 'toast', { text: 'Now your gear: hover each item you wear, Ctrl+C, then Ctrl+Shift+C' });
 }
 function captureStop(msg) {
   if (!capture) return;
@@ -794,10 +815,46 @@ function captureItem(item) {
   const need = captureNeeded(i);
   const done = need.filter((s) => capture.slots.has(s)).length;
   saveState();
+  pushAll(); // refresh the checklist and gear rows right away
   if (done >= need.length) { captureStop('All gear saved for ' + b.label + '. Build check and upgrade advice now use it.'); return; }
   send(i, 'toast', { text: 'Saved as worn: ' + (engine.SLOT_LABEL[slot] || slot) + ' (' + done + ' of ' + need.length + ')' });
 }
 setInterval(() => { if (capture && Date.now() - capture.last > 120000) captureStop('Gear capture stopped after 2 idle minutes'); }, 10000);
+
+// Save the last copied item as worn for player i. Returns the slot, or null.
+function equipLast(i) {
+  if (!lastItem || !lastEval) return null;
+  const p = state.players[i];
+  const r = engine.evaluate(lastItem, BUILDS[i], p);
+  if (!r || !r.slot) return null;
+  recap.upgrades++;
+  if (r.slot === 'ring') {
+    const cur = Array.isArray(p.equipped.ring) ? p.equipped.ring.filter(Boolean).filter((x) => x.raw !== lastItem.raw) : [];
+    if (cur.length < 2) cur.push(lastItem);
+    else {
+      const s = cur.map((it) => (engine.scoreItem(it, BUILDS[i]) || { total: 0 }).total);
+      cur[s[0] <= s[1] ? 0 : 1] = lastItem;
+    }
+    p.equipped.ring = cur;
+  } else p.equipped[r.slot] = lastItem;
+  // Re-evaluate the shown item against the new baseline for both players.
+  lastEval.results = BUILDS.map((b, k) => engine.evaluate(lastItem, b, state.players[k]));
+  BUILDS.forEach((_, k) => send(k, 'item', lastEval));
+  return r.slot;
+}
+// Ctrl+V / Ctrl+Shift+V. Only acts when the clipboard still holds the item you just compared, so pasting in other apps is left alone.
+function saveWornKey(k) {
+  let text = ''; try { text = clipboard.readText(); } catch (_) { return; }
+  if (!lastItem || text !== lastItem.raw && text !== lastClip) return;
+  if (!engine.parseItem(text)) return;
+  const i = capture ? capture.i : k;
+  if (i >= visibleCount()) return;
+  if (capture && capture.i === i) { captureItem(lastItem); return; }
+  const slot = equipLast(i);
+  if (!slot) { send(i, 'toast', { text: lastItem.name + ': not a slot ' + BUILDS[i].label + ' uses' }); return; }
+  saveState(); pushAll();
+  send(i, 'toast', { text: 'Saved as worn for ' + BUILDS[i].label + ': ' + (engine.SLOT_LABEL[slot] || slot) });
+}
 
 function readClipboardInner(manual) {
   let text = '';
@@ -811,7 +868,6 @@ function readClipboardInner(manual) {
   }
   lastClip = text;
   if (/Gem/i.test(item.itemClass) && !/^Uncut /i.test(item.name)) onGemCopied(item.name);
-  else if (capture) captureItem(item);
   lastItem = item;
   const results = BUILDS.map((b, i) => engine.evaluate(item, b, state.players[i]));
   lastEval = { at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, itemClass: item.itemClass, results };
@@ -929,25 +985,7 @@ ipcMain.on('action', (e, a) => {
     }
     case 'resetTicks': p.ticks = {}; break;
     case 'collapse': p.collapsed = !p.collapsed; break;
-    case 'equip': {
-      recap.upgrades++;
-      if (!lastItem || !lastEval) return;
-      const r = lastEval.results[i];
-      if (!r || !r.slot) return;
-      if (r.slot === 'ring') {
-        const cur = Array.isArray(p.equipped.ring) ? p.equipped.ring.filter(Boolean) : [];
-        if (cur.length < 2) cur.push(lastItem);
-        else {
-          const s = cur.map((it) => (engine.scoreItem(it, BUILDS[i]) || { total: 0 }).total);
-          cur[s[0] <= s[1] ? 0 : 1] = lastItem;
-        }
-        p.equipped.ring = cur;
-      } else p.equipped[r.slot] = lastItem;
-      // Re-evaluate the shown item against the new baseline for both players.
-      lastEval.results = BUILDS.map((b, k) => engine.evaluate(lastItem, b, state.players[k]));
-      BUILDS.forEach((_, k) => send(k, 'item', lastEval));
-      break;
-    }
+    case 'equip': if (!equipLast(i)) return; break;
     case 'unequip': delete p.equipped[a.slot]; break;
     case 'quest': {
       const q = questView().find((x) => x.key === a.key);
@@ -962,7 +1000,8 @@ ipcMain.on('action', (e, a) => {
     case 'installUpdate': installUpdate(); return;
     case 'checkUpdate': checkForUpdate(true); return;
     case 'playerCount': setTimeout(() => setPlayerCount(+a.n), 0); return;
-    case 'captureStart': capture = { i, last: Date.now(), slots: new Set() }; pushAll(); send(i, 'toast', { text: 'Gear capture on for ' + BUILDS[i].label + ': hover each equipped item, Ctrl+C, then Ctrl+Shift+C' }); return;
+    case 'captureStart': beginCapture(i, 'Gear capture on for ' + BUILDS[i].label + ': hover each item you wear, Ctrl+C, then Ctrl+V to save it'); return;
+    case 'captureSkip': captureSkip(String(a.slot || '')); return;
     case 'captureStop': captureStop('Gear capture off'); return;
     case 'lootToggle': loot.on = !loot.on; pushAll(); BUILDS.forEach((_, k) => send(k, 'toast', { text: loot.on ? 'Loot mode on: Ctrl+C then Ctrl+Shift+C on each drop' : 'Loot mode off' })); return;
     case 'lootClear': loot.items = []; pushAll(); return;
@@ -1088,7 +1127,7 @@ function updateTray() {
   items.push({ label: 'Show / hide (' + state.hotkeys.visible + ')', click: () => setVisible(!visible) });
   items.push({ label: 'Session recap', click: () => send(0, 'toast', { kind: 'recap' }) });
   const nVis = typeof visibleCount === 'function' ? visibleCount() : BUILDS.length;
-  for (let k = 0; k < nVis; k++) items.push({ label: 'Capture gear for ' + BUILDS[k].label + ' (' + BUILDS[k].className + ')', click: () => { capture = { i: k, last: Date.now(), slots: new Set() }; pushAll(); } });
+  for (let k = 0; k < nVis; k++) if (BUILDS[k]) items.push({ label: 'Capture gear for ' + BUILDS[k].label + ' (' + BUILDS[k].className + ')', click: () => beginCapture(k, 'Gear capture on for ' + BUILDS[k].label + ': hover each item you wear, Ctrl+C, then Ctrl+V to save it') });
   items.push({ label: 'Refresh builds from Mobalytics now', click: () => refreshGuides(true) });
   if (updateStatus.available) items.push({ type: 'separator' }, { label: 'Install update ' + updateStatus.available.version + ' and restart', click: installUpdate });
   else items.push({ label: 'Check for updates (v' + updateStatus.current + ')', click: () => checkForUpdate(true) });

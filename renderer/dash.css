@@ -97,3 +97,10 @@ body.dash.tabbed .hd .cls { min-width: 0; overflow: hidden; text-overflow: ellip
 body.dash.tabbed .hd > .lv { margin-right: 6px; flex: 0 0 auto; }
 body.dash.tabbed .hd .hdbtn, body.dash.tabbed .hd .pcount button { white-space: nowrap; flex: 0 0 auto; padding: 0 9px !important; }
 body.dash.tabbed .hd .pcount { flex: 0 0 auto; display: flex; }
+
+/* gems column under Next steps (rail), always open */
+body.dash.tabbed .rail section.railsec { margin: 0 !important; padding: 10px 12px 12px !important; border: 1px solid var(--line) !important; border-radius: 8px; background: var(--panel); }
+body.dash.tabbed .rail section.railsec h3 { cursor: default !important; margin: 0 0 8px; padding-left: 8px; border-left: 3px solid var(--gold); font-size: 12px !important; color: var(--gold-hi); letter-spacing: 0.12em; }
+body.dash.tabbed .rail section.railsec h3::before, body.dash.tabbed .rail section.railsec h3::after { content: none !important; }
+body.dash.tabbed .rail section.railsec .sec-body { display: block !important; }
+body.dash.tabbed .rail section.railsec.flash { box-shadow: 0 0 0 2px var(--gold); }

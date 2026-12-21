@@ -37,6 +37,8 @@ jobs:
           mkdir -p "dist/$APP/resources/app"
           git archive HEAD | tar -x -C "dist/$APP/resources/app"
           rm -rf "dist/$APP/resources/app/.github" "dist/$APP/resources/app/.gitignore"
+          # Runtime dependencies (the passive Ctrl+C / Ctrl+V key listener). Prebuilt binaries ship in the package, so no compiling.
+          (cd "dist/$APP/resources/app" && npm install --omit=dev --ignore-scripts --no-audit --no-fund --no-package-lock)
 
       - name: Package
         run: |

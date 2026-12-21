@@ -63,6 +63,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'updBtn') act({ type: (S.update && S.update.available) ? 'installUpdate' : 'checkUpdate' });
   else if (a === 'captureStart') act({ type: 'captureStart' });
   else if (a === 'captureStop') act({ type: 'captureStop' });
+  else if (a === 'captureSkip') act({ type: 'captureSkip', slot: b.dataset.slot });
   else if (a === 'trade') act({ type: 'trade', slot: b.dataset.slot, resShort: resShortNow() });
   else if (a === 'leagueSave') { act({ type: 'ui', league: $('leagueIn').value }); toast('Trade league saved'); }
   else if (a === 'egTick') act({ type: 'egTick', key: b.dataset.key });
@@ -189,6 +190,12 @@ function render() {
       (sups.length ? '<div class="sup">' + supHtml + '</div>' : '') + '</div>';
   }).join('') + optNotes.map((n) => '<div class="optnote">' + esc(n) + '</div>').join('');
 
+  if (!DASH) $('pinGems').innerHTML = gemRows.map(([skill, sups]) => {
+    const u = gi(skill);
+    return '<div class="pg' + (u && u.level > lv ? ' locked' : '') + '"><span class="s">' + esc(skill) + '</span>' +
+      (u && u.level > lv ? ' <span class="sp">Lv ' + u.level + '</span>' : '') +
+      (sups.length ? ' <span class="sp">' + sups.map(esc).join(' · ') + '</span>' : '') + '</div>';
+  }).join('') || '<span class="dim">No skills for this stage.</span>';
   renderNext(b, idx, lv);
   renderQuests();
   renderGemShop(b, idx, lv, gemRows);
@@ -217,22 +224,35 @@ function render() {
   renderLoot();
   renderTv();
 
+  // One compact row per slot: what you wear, how close it is to the guide target, and what it is missing.
+  const GC = new Map((S.gearCheck || []).map((g) => [g.slot, g]));
   const slots = Object.keys(ph.gear).sort((x, y) => SLOT_ORDER.indexOf(x) - SLOT_ORDER.indexOf(y));
-  const wornSlots = Object.keys(p.equipped || {}).filter((s) => !ph.gear[s] && (p.equipped[s] || []).length);
+  const wornSlots = Object.keys(p.equipped || {}).filter((s) => !ph.gear[s] && [].concat(p.equipped[s] || []).filter(Boolean).length);
+  const viewing = idx === S.phaseIdx;
   $('gear').innerHTML = slots.concat(wornSlots).map((slot) => {
     const mods = ph.gear[slot] || [];
-    const txt = mods.map((m) => {
+    const g = GC.get(slot);
+    const items = viewing && g && g.items ? g.items : [].concat(p.equipped[slot] || []).filter(Boolean).map((x) => ({ name: x.name || x, base: x.base }));
+    const pct = viewing && g ? g.pct : null;
+    const miss = new Set(viewing && g && g.missing ? g.missing.map((m) => m.replace(/^!/, '')) : []);
+    const tgt = mods.map((m) => {
+      const raw = m.replace(/^!/, '');
       if (m.startsWith('U:')) return '<span class="must">' + esc(m.slice(2)) + '</span>';
-      if (m.startsWith('!')) return '<span class="must">' + esc(shortMod(m.slice(1))) + '</span>';
-      return esc(shortMod(m));
+      const txt = esc(shortMod(raw));
+      if (items.length && pct != null) return miss.has(raw) ? '<span class="gmiss">' + txt + '</span>' : '<span class="ghave">' + txt + '</span>';
+      return m.startsWith('!') ? '<span class="must">' + txt + '</span>' : txt;
     }).join(', ');
-    const worn = (p.equipped[slot] || []);
-    return '<div class="gear-row"><span class="slot">' + esc(SLOT_LABEL[slot] || slot) + '</span>' + (txt || '<span class="dim">no target</span>') +
-      (worn.length ? '<span class="worn">wearing: ' + esc(worn.join(', ')) +
-        '<span class="x edit-only" data-act="unequip" data-slot="' + slot + '" title="Clear">x</span></span>' : '') + '</div>';
+    const worn = items.length
+      ? items.map((x) => '<b class="gname">' + esc(x.name) + '</b>' + (x.base && x.base !== x.name ? ' <span class="dim">' + esc(x.base) + '</span>' : '')).join(' · ') +
+        '<span class="x" data-act="unequip" data-slot="' + slot + '" title="Clear">x</span>'
+      : '<span class="dim">nothing saved</span>';
+    const bar = pct != null ? '<span class="gbar" title="' + pct + '% of the guide target"><i style="width:' + Math.max(4, Math.min(100, pct)) + '%" class="' + (pct >= 70 ? 'ok' : pct >= 35 ? 'mid' : 'low') + '"></i></span><span class="gpct">' + Math.min(pct, 999) + '%</span>' : '';
+    const flags = viewing && g ? (g.wrong ? ' <span class="bad">wrong base</span>' : '') + (g.old ? ' <span class="warnc">old</span>' : '') : '';
+    return '<div class="gear-row grow"><div class="gtop"><span class="slot">' + esc(SLOT_LABEL[slot] || slot) + '</span><span class="gworn">' + worn + flags + '</span>' + bar + '</div>' +
+      (tgt ? '<div class="gtgt">' + tgt + '</div>' : '') + '</div>';
   }).join('') || '<span class="dim">No gear targets for this phase.</span>';
 
-  $('gear').insertAdjacentHTML('afterbegin', '<div class="capline">' + CAPTURE_BTN + ' <span class="dim">or Ctrl+C an item and click "I\'m wearing this"</span></div>');
+  $('gear').insertAdjacentHTML('afterbegin', '<div class="capline">' + CAPTURE_BTN + ' <span class="dim">or anytime: Ctrl+C compares an item, Ctrl+V saves it as worn for P1, Ctrl+Shift+V for P2. Red = missing from the guide target.</span></div>');
   $('tips').innerHTML = (b.tips || []).length ? '<ul class="tips">' + b.tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '';
   document.querySelector('section[data-sec="tips"]').classList.toggle('hidden', !(b.tips || []).length);
   $('cls').title = b.title + (b.urls ? '\n' + b.urls.join('\n') : '');
@@ -403,7 +423,8 @@ function renderPassives(b, idx) {
 }
 
 function renderTree(b, idx) {
-  if (!DASH || !TREE) return;
+  if (!TREE) return;
+  if (!DASH) { renderMiniTree(b, idx); return; }
   const ph = b.phases[idx];
   computeTreeState(b, idx);
   const key = pid + ':' + idx + ':' + tv.guide.size + ':' + $('tree').clientHeight;
@@ -415,6 +436,17 @@ function renderTree(b, idx) {
   // Auto-center on the next passive to take whenever it changes (unless you have moved the view yourself).
   const nk = nextNodes().join(',');
   if (nk && nk !== tv.nextKey && !tv.user) { tv.nextKey = nk; setTimeout(() => focusNext(true), 500); }
+}
+
+// Strips: a small, fixed view of the build that is always on screen. Not interactive (the strip is click-through).
+function renderMiniTree(b, idx) {
+  const ph = b.phases[idx];
+  computeTreeState(b, idx);
+  $('miniCount').textContent = ph.tree ? 'Tree: ' + tv.stageTaken + ' of ' + tv.stageSize + ' taken' + (tv.refund.size ? ', ' + tv.refund.size + ' to refund' : '') + (tv.off.size ? ', ' + tv.off.size + ' off guide' : '') : 'No tree for this stage';
+  const keep = { cx: tv.cx, cy: tv.cy, scale: tv.scale };
+  fitTree('miniTree');
+  drawTree('miniTree');
+  Object.assign(tv, keep);
 }
 
 function nextNodes() {
@@ -456,16 +488,16 @@ function focusNext(auto) {
   requestAnimationFrame(step);
 }
 
-function treeCanvas() {
-  const c = $('tree');
+function treeCanvas(id) {
+  const c = $(id || 'tree');
   const dpr = window.devicePixelRatio || 1;
   const w = c.clientWidth, h = c.clientHeight;
   if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   return { c, ctx: c.getContext('2d'), w, h, dpr };
 }
 
-function fitTree() {
-  const { w, h } = treeCanvas();
+function fitTree(id) {
+  const { w, h } = treeCanvas(id);
   if (!w || !h) return;
   const ids = [...tv.guide, ...tv.taken];
   if (tv.start != null) ids.push(tv.start);
@@ -499,9 +531,10 @@ function edgePath(ctx, a, b, w, h) {
   } else { ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
 }
 
-function drawTree() {
-  if (!DASH || !TREE) return;
-  const { ctx, w, h, dpr } = treeCanvas();
+function drawTree(id) {
+  if (!TREE || (!DASH && !id)) return;
+  const mini = !!id;
+  const { ctx, w, h, dpr } = treeCanvas(id);
   if (!w) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
@@ -540,6 +573,7 @@ function drawTree() {
     else if (guide) { ctx.fillStyle = '#15131b'; ctx.fill(); ctx.lineWidth = k === 1 || k === 2 ? 2.4 : 1.8; ctx.strokeStyle = accent; ctx.stroke(); }
     else { ctx.fillStyle = k === 1 || k === 2 ? '#3a3640' : k === 3 ? '#2b3550' : '#2a2830'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.stroke(); }
   }
+  if (mini) return;
   // 5. labels for guide and taken notables
   ctx.font = '12px Segoe UI, sans-serif'; ctx.textBaseline = 'middle';
   const labelled = new Set([...tv.guide, ...tv.off]);
@@ -866,7 +900,7 @@ function renderRes(b, idx) {
   let html = '<div class="attrs res">' + cell('fire', 'Fire') + cell('cold', 'Cold') + cell('lightning', 'Light') + cell('chaos', 'Chaos') + '</div>';
   const sum = (o) => o.fire + o.cold + o.lightning + o.chaos;
   html += '<div class="attrnote dim">Gear +' + sum(R.gear) + ', quests +' + sum(R.quest) + ', tree +' + sum(t) + ' (all resists added up), act penalty ' + R.penalty + '% (estimate, ' + esc(R.act || 'no act yet') + ').' +
-    (R.gearItems ? '' : ' <span class="short">No gear saved yet: Ctrl+C a worn item and click "I\'m wearing this".</span>') + ' Your character sheet is the final word.</div>';
+    (R.gearItems ? '' : ' <span class="short">No gear saved yet: Ctrl+C a worn item, then Ctrl+V to save it.</span>') + ' Your character sheet is the final word.</div>';
   $('res').innerHTML = html;
 }
 
@@ -882,7 +916,7 @@ function renderFlasks(b, lv) {
   const rv = NOW.resVals || {};
   const lowEl = ['fire', 'cold', 'lightning'].sort((x, y) => (rv[x] ?? 0) - (rv[y] ?? 0))[0];
   const elCharm = { fire: 'Ruby Charm', cold: 'Sapphire Charm', lightning: 'Topaz Charm' }[lowEl];
-  const plan = [
+  const plan = (b.charms || []).concat([
     ['Thawing Charm', 'freeze can lock you in place until you die'],
     [elCharm, 'your lowest resistance is ' + lowEl],
     [ranged ? 'Silver Charm' : 'Stone Charm', ranged ? 'slows ruin a kiting build' : 'stuns interrupt melee attacks'],
@@ -891,7 +925,8 @@ function renderFlasks(b, lv) {
     ['Antidote Charm', 'poison stacks in later acts'],
     ['Cleansing Charm', 'curses get dangerous in maps'],
     ['Golden Charm', 'more item rarity once you are safe enough']
-  ].map(([n, why]) => Object.assign({ why }, charm(n))).filter((c) => c && c.name);
+  ]).filter(([n], i, a) => a.findIndex(([m]) => m === n) === i) // a build's own charm picks go first
+    .map(([n, why]) => Object.assign({ why }, charm(n))).filter((c) => c && c.name);
   const have = plan.filter((c) => c.level <= lv), soon = plan.filter((c) => c.level > lv).slice(0, 2);
   let html = '<div class="frow"><span class="fk">Life flask</span><b>' + esc(life ? life.name : '-') + '</b>' + (life ? ' <span class="dim">' + life.life + ' life</span>' : '') + (nl ? ' <span class="dim">· ' + esc(nl.name.replace(' Life Flask', '')) + ' at ' + nl.level + '</span>' : '') + '</div>';
   html += '<div class="frow"><span class="fk">Mana flask</span><b>' + esc(mana ? mana.name : '-') + '</b>' + (mana ? ' <span class="dim">' + mana.mana + ' mana</span>' : '') + '</div>';
@@ -931,8 +966,12 @@ function renderCapture() {
   const bar = $('captureBar');
   if (!c || !c.mine) { bar.classList.add('hidden'); return; }
   bar.classList.remove('hidden');
-  bar.innerHTML = '<b>Saving ' + esc(c.who) + '\'s gear</b> · in game, hover each item you are wearing, press <b>Ctrl+C</b> then <b>Ctrl+Shift+C</b>' +
-    '<span class="capn">' + c.saved + ' of ' + c.need + '</span><button class="mini" data-act="captureStop">Stop</button>';
+  const chips = (c.slots || []).map((x) => x.done
+    ? '<span class="capchip ok">' + (x.skipped ? '\u2013 ' : '\u2713 ') + esc(x.label) + '</span>'
+    : '<span class="capchip">' + esc(x.label) + ' <button class="mini" data-act="captureSkip" data-slot="' + esc(x.slot) + '" title="Nothing equipped in this slot">none</button></span>').join('');
+  bar.innerHTML = '<b>Saving ' + esc(c.who) + '\'s gear</b> · hover each item you wear, <b>Ctrl+C</b> to compare, <b>Ctrl+V</b> to save it' +
+    '<span class="capn">' + c.saved + ' of ' + c.need + '</span><button class="mini" data-act="captureStop">Stop</button>' +
+    '<div class="capchips">' + chips + '</div>';
 }
 const CAPTURE_BTN = '<button class="mini capbtn" data-act="captureStart" title="Save what you are wearing by copying each equipped item in game">Capture gear</button>';
 
@@ -1538,10 +1577,10 @@ function toast(text) {
 const TABS = [
   ['tree', 'Tree', ['tree', 'passives', 'attrs', 'asc']],
   ['gear', 'Gear', ['res', 'gear', 'flasks']],
-  ['gems', 'Gems', ['skills', 'gems', 'vendor', 'next']],
   ['quests', 'Quests', ['quests']],
   ['notes', 'Notes', ['tips']],
 ];
+const RAIL_SECS = ['skills', 'gems', 'vendor', 'next'];
 let TAB = localStorageSafe('tab:' + pid) || 'tree';
 function tabOf(sec) { const t = TABS.find(([, , s]) => s.includes(sec)); return t ? t[0] : null; }
 function showTab(k) {
@@ -1569,6 +1608,8 @@ function setupTabs() {
   const strip = $('strip'), body = $('body');
   const rail = document.createElement('div'); rail.className = 'rail';
   ['captureBar', 'now', 'item', 'loot'].forEach((id) => { const e = $(id); if (e) rail.appendChild(e); });
+  // Gems live under Next steps on the left, always visible (not a tab). A copied item card sits above them.
+  for (const n of RAIL_SECS) { const sec = document.querySelector('section[data-sec="' + n + '"]'); if (sec) { sec.classList.remove('closed'); sec.classList.add('railsec'); rail.appendChild(sec); } }
   const area = document.createElement('div'); area.className = 'tabarea';
   const bar = document.createElement('nav'); bar.className = 'tabbar';
   bar.innerHTML = TABS.map(([k, l]) => '<button data-tab="' + k + '"><span>' + l + '</span><i class="tbadge" id="tb-' + k + '"></i></button>').join('');
@@ -1577,7 +1618,7 @@ function setupTabs() {
   const ph = document.querySelector('.phase'), note = $('phaseNote');
   if (ph) stage.appendChild(ph); if (note) stage.appendChild(note);
   pane.appendChild(stage);
-  document.querySelectorAll('section[data-sec]').forEach((sec) => { sec.classList.remove('closed'); pane.appendChild(sec); });
+  document.querySelectorAll('section[data-sec]').forEach((sec) => { if (RAIL_SECS.includes(sec.dataset.sec)) return; sec.classList.remove('closed'); pane.appendChild(sec); });
   const foot = document.querySelector('footer'); if (foot) pane.appendChild(foot);
   area.appendChild(bar); area.appendChild(pane);
   strip.insertBefore(rail, body); strip.insertBefore(area, body);
