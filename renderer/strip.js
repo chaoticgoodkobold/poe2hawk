@@ -1593,8 +1593,7 @@ function toast(text) {
 
 // ---------- dashboard layout: action rail on the left, tabs on the right ----------
 const TABS = [
-  ['tree', 'Tree', ['tree', 'passives', 'attrs', 'asc']],
-  ['gear', 'Gear', ['res', 'gear', 'flasks']],
+  ['tree', 'Tree & Gear', ['tree', 'passives', 'attrs', 'asc', 'res', 'gear', 'flasks']],
   ['quests', 'Quests', ['quests']],
   ['notes', 'Notes', ['tips']],
 ];
@@ -1636,7 +1635,13 @@ function setupTabs() {
   const ph = document.querySelector('.phase'), note = $('phaseNote');
   if (ph) stage.appendChild(ph); if (note) stage.appendChild(note);
   pane.appendChild(stage);
-  document.querySelectorAll('section[data-sec]').forEach((sec) => { if (RAIL_SECS.includes(sec.dataset.sec)) return; sec.classList.remove('closed'); pane.appendChild(sec); });
+  // Tree & Gear tab: a compact tree on the left, gear on the right, side by side.
+  const split = document.createElement('div'); split.className = 'tabsplit';
+  const colL = document.createElement('div'), colR = document.createElement('div');
+  colL.className = 'tscol'; colR.className = 'tscol'; split.appendChild(colL); split.appendChild(colR); pane.appendChild(split);
+  const SPLIT_L = ['tree', 'asc', 'attrs', 'passives'], SPLIT_R = ['gear', 'res', 'flasks'];
+  for (const [list, col] of [[SPLIT_L, colL], [SPLIT_R, colR]]) for (const n of list) { const sec = document.querySelector('section[data-sec="' + n + '"]'); if (sec) { sec.classList.remove('closed'); col.appendChild(sec); } }
+  document.querySelectorAll('section[data-sec]').forEach((sec) => { if (RAIL_SECS.includes(sec.dataset.sec) || sec.closest('.tabsplit')) return; sec.classList.remove('closed'); pane.appendChild(sec); });
   const foot = document.querySelector('footer'); if (foot) pane.appendChild(foot);
   area.appendChild(bar); area.appendChild(pane);
   strip.insertBefore(rail, body); strip.insertBefore(area, body);

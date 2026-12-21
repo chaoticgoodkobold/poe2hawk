@@ -66,7 +66,7 @@ body.dash.tabbed .tabarea { grid-column: 2; grid-row: 3; min-height: 0; display:
 
 /* tree tab: give the tree the room */
 body.dash.tabbed[data-tab="tree"] section[data-sec="tree"] { padding: 8px !important; }
-body.dash.tabbed[data-tab="tree"] #tree { height: calc(100vh - 330px) !important; min-height: 380px; width: 100%; }
+body.dash.tabbed[data-tab="tree"] #tree { height: 300px !important; min-height: 0; width: 100%; }
 body.dash.tabbed #passives { columns: 2; column-gap: 18px; }
 
 /* calmer secondary text, crisper primary text */
@@ -104,3 +104,8 @@ body.dash.tabbed .rail section.railsec h3 { cursor: default !important; margin: 
 body.dash.tabbed .rail section.railsec h3::before, body.dash.tabbed .rail section.railsec h3::after { content: none !important; }
 body.dash.tabbed .rail section.railsec .sec-body { display: block !important; }
 body.dash.tabbed .rail section.railsec.flash { box-shadow: 0 0 0 2px var(--gold); }
+
+/* Tree & Gear tab: two columns, compact tree */
+.tabsplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.tabsplit .tscol { min-width: 0; }
+body.dash.tabbed #passives { columns: 1 !important; }
