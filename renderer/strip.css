@@ -361,3 +361,6 @@ body.dash .updatebar { grid-column: 1 / -1; }
 .asclist li.tick { display: list-item; }
 .asclist li.tick.done { opacity: 0.55; text-decoration: line-through; }
 .asclist li.ascnext { font-weight: 600; }
+
+.reqb { font-size: 9.5px; margin-left: 4px; color: var(--dim); white-space: nowrap; }
+.reqb .short, .attrnote .short { color: #e8846a; font-weight: 600; }

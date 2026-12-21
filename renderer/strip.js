@@ -8,6 +8,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let S = null;            // latest state from main
+let GEM_NEED = null;     // highest attribute need across this stage's skill gems at your level
 let viewIdx = null;      // phase being shown (null = follow level)
 let lastItem = null;
 let itemTimer = null;
@@ -131,6 +132,28 @@ function syncSize() {
 new ResizeObserver(syncSize).observe($('strip'));
 new MutationObserver(syncSize).observe($('strip'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
+// ---------- gem attribute requirements ----------
+// PoE2: gem level N needs character level GEM_LV_REQ[N-1]; attributes scale with that level and the gem's Str/Dex/Int split
+// (same formula as Path of Building PoE2, calcLib.getGemStatRequirement).
+const GEM_LV_REQ = [0, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 64, 66, 72, 78, 84, 90];
+function gemReq(name, charLv) {
+  const m = (window.GEM_ATTRS || {})[name];
+  if (!m) return null;
+  let gl = 1; for (let k = 0; k < GEM_LV_REQ.length; k++) if (GEM_LV_REQ[k] <= charLv) gl = k + 1;
+  const lv = GEM_LV_REQ[gl - 1];
+  const one = (mult) => { if (!mult) return 0; const r = Math.round((5 + (lv - 3) * 1.7) * Math.pow(mult / 100, 0.9)) + 4; return r < 8 ? 0 : r; };
+  return { gemLv: gl, str: one(m[0]), dex: one(m[1]), int: one(m[2]) };
+}
+// Best guess at your attributes: the scanned character panel if fresh, else tree plus saved gear.
+function haveAttrs(b, ph) {
+  const sh = S.player.sheet;
+  if (sh && sh.attrs && sh.level >= S.player.level - 1 && sh.attrs.str != null) return { v: sh.attrs, real: true };
+  const { tot } = treeAttributes(b.className, ph);
+  const v = Object.assign({}, tot);
+  for (const g of S.gearCheck || []) for (const k of ['str', 'dex', 'int']) v[k] += (g.has && g.has[k]) || 0;
+  return { v, real: false };
+}
+
 // ---------- render ----------
 function render() {
   if (!S) return;
@@ -170,6 +193,8 @@ function render() {
     if (o.replaces) gemRows = gemRows.map((g) => (g[0] === o.replaces ? [g[0], g[1], g[2], 'swap'] : g));
     optNotes.push(o.note);
   }
+  const HA = haveAttrs(b, ph);
+  const reqs = [];
   $('skills').innerHTML = gemRows.map(([skill, sups, ws, tag]) => {
     const isNew = prev && !prevSkills.has(skill);
     const ps = prevSkills.get(skill);
@@ -187,6 +212,13 @@ function render() {
       (tag === 'opt' ? '<span class="optb">optional</span>' : '') +
       (tag === 'swap' ? '<span class="swapb">off if Spirit is short</span>' : '') +
       (u && u.level > 1 ? '<span class="lvb" title="' + (locked ? 'Unlocks at character level ' + u.level : 'Unlocked') + ' (tier ' + u.tier + ' gem)">Lv ' + u.level + '</span>' : '') +
+      (() => {
+        const r = !locked && gemReq(skill, lv);
+        if (!r || !(r.str || r.dex || r.int)) return '';
+        reqs.push(r);
+        const part = (k, l) => r[k] ? '<span class="' + (HA.v[k] < r[k] ? 'short' : '') + '">' + l + ' ' + r[k] + '</span>' : '';
+        return '<span class="reqb" title="Attributes a level ' + r.gemLv + ' gem needs (the highest level you can use now). Yours: Str ' + HA.v.str + ', Dex ' + HA.v.dex + ', Int ' + HA.v.int + (HA.real ? ' (character panel)' : ' (tree and saved gear)') + '.">' + [part('str', 'Str'), part('dex', 'Dex'), part('int', 'Int')].filter(Boolean).join(' ') + '</span>';
+      })() +
       (sups.length ? '<div class="sup">' + supHtml + '</div>' : '') + '</div>';
   }).join('') + optNotes.map((n) => '<div class="optnote">' + esc(n) + '</div>').join('');
 
@@ -196,6 +228,7 @@ function render() {
       (u && u.level > lv ? ' <span class="sp">Lv ' + u.level + '</span>' : '') +
       (sups.length ? ' <span class="sp">' + sups.map(esc).join(' · ') + '</span>' : '') + '</div>';
   }).join('') || '<span class="dim">No skills for this stage.</span>';
+  GEM_NEED = reqs.length ? { gemLv: reqs[0].gemLv, str: Math.max(...reqs.map((r) => r.str)), dex: Math.max(...reqs.map((r) => r.dex)), int: Math.max(...reqs.map((r) => r.int)), have: HA } : null;
   renderNext(b, idx, lv);
   renderQuests();
   renderGemShop(b, idx, lv, gemRows);
@@ -1449,6 +1482,13 @@ function renderAttrs(b, ph, idx) {
     html = '<div class="attrs">' + real.map((k) => '<span class="' + (shortReal.includes(k) ? 'short' : '') + '">' + k[0].toUpperCase() + k.slice(1) + ' <b>' + sh.attrs[k] + '</b><span class="dim">/' + (ph.attrs[k] || 0) + '</span></span>').join('') + '</div>' +
       '<div class="attrnote dim">Your real totals with gear, from the character panel ' + ago(sh.at) + '.' + (shortReal.length ? ' <span class="short">Short on ' + shortReal.map((k) => k.toUpperCase()).join(', ') + '.</span>' : '') + '</div>';
     if (idx === S.phaseIdx) NOW.attr = shortReal.length ? 'Short on ' + shortReal.map((k) => '<b>' + k.toUpperCase() + '</b> ' + sh.attrs[k] + '/' + ph.attrs[k]).join(', ') + ' <span class="dim">with gear</span>' : null;
+  }
+  if (GEM_NEED && (GEM_NEED.str || GEM_NEED.dex || GEM_NEED.int)) {
+    const G = GEM_NEED, H = G.have.v;
+    const sh = ['str', 'dex', 'int'].filter((k) => G[k] && H[k] < G[k]);
+    html += '<div class="attrnote">Your skill gems at level ' + G.gemLv + ' need ' + ['str', 'dex', 'int'].filter((k) => G[k]).map((k) => '<span class="' + (sh.includes(k) ? 'short' : '') + '">' + k[0].toUpperCase() + k.slice(1) + ' ' + G[k] + '</span>').join(', ') +
+      (sh.length ? '. <span class="short">Short ' + sh.map((k) => (G[k] - H[k]) + ' ' + k.toUpperCase()).join(', ') + '</span> <span class="dim">(' + (G.have.real ? 'character panel' : 'tree and saved gear') + ')</span>' : '. <span class="dim">You have enough.</span>') + '</div>';
+    if (sh.length && idx === S.phaseIdx) NOW.attr = 'Level ' + G.gemLv + ' gems need ' + sh.map((k) => '<b>' + k.toUpperCase() + ' ' + G[k] + '</b> (you have ' + H[k] + ')').join(', ') + ' <span class="dim">take attribute nodes or gear with them</span>';
   }
   $('attrs').innerHTML = html;
 }
