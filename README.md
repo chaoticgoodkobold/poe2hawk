@@ -4,7 +4,7 @@ A build tracker for Path of Exile 2, solo or two-player couch co-op. Paste a Mob
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
-It's free. If it helps and you'd like to say thanks, you can tip on [Ko-fi](https://ko-fi.com/novahawk).
+It's free to use. If you'd like to support it, you can do that on [Ko-fi](https://ko-fi.com/novahawk).
 
 ## Screenshots
 
