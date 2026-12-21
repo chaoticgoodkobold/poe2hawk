@@ -677,6 +677,12 @@ function drawTree(id) {
     tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
   });
   c.addEventListener('dblclick', () => { tv.user = false; fitTree(); drawTree(); });
+  // Ctrl+click a node: mark it taken or not taken, when the game log missed a change.
+  c.addEventListener('click', (e) => {
+    if (!e.ctrlKey || tv.hover == null) return;
+    act({ type: 'treeToggle', node: tv.hover });
+    toast((tv.taken.has(tv.hover) ? 'Marked not taken: ' : 'Marked taken: ') + nodeName(tv.hover, tv.cls));
+  });
   $('treeFit').addEventListener('click', () => { focusAnim++; tv.user = false; fitTree(); drawTree(); });
   $('treeNext').addEventListener('click', () => { focusAnim++; focusNext(false); });
   new ResizeObserver(() => { if (!tv.user) fitTree(); drawTree(); }).observe(c);

@@ -984,6 +984,12 @@ ipcMain.on('action', (e, a) => {
       break;
     }
     case 'resetTicks': p.ticks = {}; break;
+    // Manual fix for the tracked tree: the game sometimes refunds points without logging it.
+    case 'treeToggle': {
+      const n = +a.node; if (!tracker.taken[i] || !Number.isFinite(n)) return;
+      if (tracker.taken[i].has(n)) tracker.taken[i].delete(n); else tracker.taken[i].add(n);
+      break;
+    }
     case 'collapse': p.collapsed = !p.collapsed; break;
     case 'equip': if (!equipLast(i)) return; break;
     case 'unequip': delete p.equipped[a.slot]; break;
