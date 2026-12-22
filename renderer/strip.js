@@ -891,7 +891,7 @@ function renderNow() {
   const rows = items.map((x, idx) => {
     const key = x.label + '|' + x.html.replace(/<[^>]+>/g, '');
     seen.add(key);
-    return '<div class="nowrow ' + (x.cls || '') + (idx === 0 ? ' top' : '') + (idx >= LIMIT ? ' over' : '') + (nowSeen.has(key) ? '' : ' enter') + '" data-goto="' + x.sec + '"><span class="nk">' + icon(x.label) + x.label + '</span><span class="nv"><i class="nl">' + x.label + '</i>' + x.html + '</span></div>';
+    return '<div class="nowrow ' + (x.cls || '') + (idx === 0 ? ' top' : '') + (idx >= LIMIT ? ' over' : '') + (nowSeen.has(key) ? '' : ' enter') + '" data-goto="' + x.sec + '" title="' + esc(x.html.replace(/<[^>]+>/g, '')) + '"><span class="nk">' + icon(x.label) + x.label + '</span><span class="nv"><i class="nl">' + x.label + '</i>' + x.html + '</span></div>';
   }).join('');
   nowSeen = seen;
   const head = '<div class="nowhead"><span>Next steps</span>' + (bars ? '<div class="prog">' + bars + '</div>' : '') + '</div>';
@@ -1342,6 +1342,7 @@ function applyUi() {
   const u = S.ui || {};
   document.body.dataset.theme = u.theme || 'gold';
   document.body.classList.toggle('tvmode', !!u.tv && DASH);
+  document.documentElement.style.setProperty('--strip-alpha', String(u.alpha || 0.92));
   if ($('setTv')) $('setTv').textContent = u.tv ? 'On' : 'Off';
 }
 function renderSettings() {
@@ -1349,6 +1350,9 @@ function renderSettings() {
   $('themeRow').innerHTML = Object.entries(THEME_NAMES).map(([k, n]) => '<button class="sw sw-' + k + (u.theme === k ? ' on' : '') + '" data-act="theme" data-theme="' + k + '"><i></i>' + n + '</button>').join('');
   const pct = Math.round((u.scale || 1) * 100);
   if (document.activeElement !== $('scaleIn')) $('scaleIn').value = pct;
+  const ap = Math.round((u.alpha || 0.92) * 100);
+  if ($('alphaIn') && document.activeElement !== $('alphaIn')) $('alphaIn').value = ap;
+  if ($('alphaVal')) $('alphaVal').textContent = ap + '%';
   $('scaleVal').textContent = pct + '%';
   const f = S.filter || {};
   if ($('setFilterAuto')) $('setFilterAuto').textContent = 'Auto: ' + (f.auto ? 'on' : 'off');
@@ -1360,6 +1364,10 @@ function renderSettings() {
 }
 $('scaleIn').addEventListener('input', () => { $('scaleVal').textContent = $('scaleIn').value + '%'; });
 $('scaleIn').addEventListener('change', () => act({ type: 'ui', scale: +$('scaleIn').value / 100 }));
+if ($('alphaIn')) {
+  $('alphaIn').addEventListener('input', () => { $('alphaVal').textContent = $('alphaIn').value + '%'; document.documentElement.style.setProperty('--strip-alpha', String(+$('alphaIn').value / 100)); });
+  $('alphaIn').addEventListener('change', () => act({ type: 'ui', alpha: +$('alphaIn').value / 100 }));
+}
 
 // ---------- update banner ----------
 function renderUpdate() {

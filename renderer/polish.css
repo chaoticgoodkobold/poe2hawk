@@ -199,3 +199,14 @@ body.tvmode .tag { font-size: 22px !important; padding: 2px 12px !important; }
 .resfix { margin-top: 6px; padding: 6px 9px; border-left: 3px solid #e8846a; background: rgba(232, 132, 106, 0.08); border-radius: 0 4px 4px 0; font-size: 12.5px; line-height: 1.45; }
 body.dash .resfix { font-size: 13.5px; }
 .resfix button.mini { margin-left: 4px; }
+
+/* Strips polish: see-through background (Settings slider), one-line Next steps, compact item card */
+body:not(.dash) .strip { background: rgba(14, 12, 10, var(--strip-alpha, 0.92)) !important; }
+body:not(.dash) .nowrow .nv { min-width: 0; max-height: 2.75em; overflow: hidden; }
+body:not(.dash) .nowrow .nv .nl { display: none; }
+body:not(.dash) .nowrow > * { min-width: 0; }
+body:not(.dash) .nowrow { padding-top: 5px; padding-bottom: 5px; }
+body:not(.dash) .nowrow.top .nv { font-size: 13px; }
+body:not(.dash) .card { font-size: 11px; }
+body:not(.dash) .card .verdict { font-size: 12px; padding: 1px 8px; margin: 6px 8px 4px; }
+body:not(.dash) .card .craft, body:not(.dash) .card ul li:nth-child(n+3) { display: none; }

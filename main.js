@@ -27,6 +27,8 @@ const ACCENTS = ['#e3a54a', '#55c3e8'];
 const BUILD_DATA = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'build-data.json'), 'utf8'));
 const BUILDS = []; // filled from the player's setup (Mobalytics links)
 const STRIP_W = 290;
+// Strip windows grow with the Text size setting (the page is zoomed), so nothing is cut off on the right.
+const stripW = () => Math.round(STRIP_W * uiState().scale);
 const DASH_BG = '#121117';
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
@@ -520,7 +522,7 @@ function playerView(i) {
 const THEMES = ['gold', 'vaal', 'azure', 'verdant', 'midnight'];
 function uiState() {
   const u = state.ui || {};
-  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false, league: u.league || 'Conquerors of Wraeclast', tourDone: !!u.tourDone, tv: !!u.tv, popup: u.popup !== false };
+  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false, league: u.league || 'Conquerors of Wraeclast', tourDone: !!u.tourDone, tv: !!u.tv, popup: u.popup !== false, alpha: Math.min(1, Math.max(0.5, +u.alpha || 0.92)) };
 }
 // ---------- in-game pop-up (dashboard mode) ----------
 // With the dashboard on the second screen, good news about a copied item or gem also shows for 4 seconds next to the
@@ -631,10 +633,10 @@ const PAGE = path.join(__dirname, 'renderer', 'strip.html');
 function createStrip(i) {
   const wa = screen.getPrimaryDisplay().workArea;
   const saved = state.bounds['p' + i];
-  const x = saved ? saved.x : (i === 0 ? wa.x + 12 : wa.x + wa.width - STRIP_W - 12);
+  const x = saved ? saved.x : (i === 0 ? wa.x + 12 : wa.x + wa.width - stripW() - 12);
   const y = saved ? saved.y : wa.y + 110;
   const w = new BrowserWindow({
-    width: STRIP_W, height: 300, x, y,
+    width: stripW(), height: 300, x, y,
     frame: false, transparent: true, resizable: false, movable: true,
     alwaysOnTop: true, skipTaskbar: true, focusable: false, hasShadow: false,
     show: false, backgroundColor: '#00000000', webPreferences: webPrefs()
@@ -1098,8 +1100,8 @@ ipcMain.on('action', (e, a) => {
       const b = w.getBounds();
       const wa = screen.getDisplayMatching(b).workArea;
       const room = wa.y + wa.height - b.y - 10;
-      const h = Math.max(40, Math.min(Math.ceil(a.height), room));
-      if (b.height !== h) w.setBounds({ x: b.x, y: b.y, width: STRIP_W, height: h });
+      const h = Math.max(40, Math.min(Math.ceil(a.height * uiState().scale), room));
+      if (b.height !== h || b.width !== stripW()) w.setBounds({ x: b.x, y: b.y, width: stripW(), height: h });
       return;
     }
     case 'level': {
@@ -1179,6 +1181,7 @@ ipcMain.on('action', (e, a) => {
       if (a.scale) state.ui.scale = Math.min(1.5, Math.max(0.8, +a.scale));
       if (a.tv != null) state.ui.tv = !!a.tv;
       if (a.popup != null) state.ui.popup = !!a.popup;
+      if (a.alpha) state.ui.alpha = Math.min(1, Math.max(0.5, +a.alpha));
       saveState(); pushAll(); return;
     }
     case 'pin': {
