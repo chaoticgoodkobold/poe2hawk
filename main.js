@@ -1582,19 +1582,31 @@ function saveSnap(i) {
   const p = state.players[i]; if (!p) return;
   state.buildSnaps = state.buildSnaps || {};
   // An empty slot (no character linked, nothing tracked) never overwrites a saved character's progress.
-  const old = state.buildSnaps[snapKey(i)];
-  if (!p.charName && !((tracker.taken && tracker.taken[i]) || new Set()).size && old && old.charName) return;
+  const empty = !p.charName && !((tracker.taken && tracker.taken[i]) || new Set()).size;
+  lastSaved[i] = empty ? null : { key: snapKey(i), cls: BUILDS[i] && BUILDS[i].className };
+  if (empty) return;
   state.buildSnaps[snapKey(i)] = { charName: p.charName, level: p.level, equipped: p.equipped || {}, ticks: p.ticks || {}, gemsOwned: p.gemsOwned || {}, variants: p.variants || {},
     taken: [...((tracker.taken && tracker.taken[i]) || [])], asc: [...((tracker.asc && tracker.asc[i]) || [])], at: Date.now() };
 }
 // Clears the player, then brings back what they had on this build last time, if anything. Returns true when restored.
-function loadSnap(i) {
+// The build a slot was on just before a switch, so a switch between builds of the same class keeps the character.
+const lastSaved = {};
+function loadSnap(i, newCls) {
+  const from = lastSaved[i]; lastSaved[i] = null;
   resetPlayer(i);
   const sn = (state.buildSnaps || {})[snapKey(i)];
   const pl = state.players[i].pendingLink;
   if (pl) delete state.players[i].pendingLink;
   if (!sn || (pl && sn.charName && sn.charName.toLowerCase() !== pl.name.toLowerCase())) {
     if (pl) Object.assign(state.players[i], { charName: pl.name, level: pl.level || 1 });
+    // nothing saved on this build yet: same class as the build you came from, so carry that character over
+    const prev = !pl && from && from.key !== snapKey(i) && BUILDS[i] && from.cls === (newCls || '') ? (state.buildSnaps || {})[from.key] : null;
+    if (prev && prev.charName) {
+      Object.assign(state.players[i], { charName: prev.charName, level: prev.level || 1, equipped: prev.equipped || {}, gemsOwned: prev.gemsOwned || {} });
+      if (tracker.taken && tracker.taken[i]) for (const n of prev.taken || []) tracker.taken[i].add(n);
+      if (tracker.asc && tracker.asc[i]) for (const n of prev.asc || []) tracker.asc[i].add(n);
+      return true;
+    }
     return false;
   }
   Object.assign(state.players[i], { charName: sn.charName || '', level: sn.level || 1, equipped: sn.equipped || {}, ticks: sn.ticks || {}, gemsOwned: sn.gemsOwned || {}, variants: sn.variants || {} });
@@ -1626,7 +1638,8 @@ async function changeBuild(i, urls, preset) {
   if (preset && PRESETS[preset]) {
     saveSnap(i);
     state.setup.players[i] = { urls: [], levels: {}, preset };
-    const backP = loadSnap(i);
+    let pcls = null; try { pcls = require(PRESETS[preset].file).className; } catch (_) {}
+    const backP = loadSnap(i, pcls);
     saveState(); rebuildBuilds(); updateTray(); pushAll();
     if (state.filterAuto !== false) writeFilter(false);
     send(i, 'toast', { text: 'Loaded preset: ' + PRESETS[preset].name + (backP ? '. Your progress on it is back.' : '') });
@@ -1644,7 +1657,7 @@ async function changeBuild(i, urls, preset) {
     saveSnap(i);
     state.setup.players[i] = { urls, levels: {} };
     rememberLinks(b, urls);
-    const back = loadSnap(i);
+    const back = loadSnap(i, b.className);
     saveState();
     rebuildBuilds();
     updateTray();
