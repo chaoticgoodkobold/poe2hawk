@@ -8,7 +8,8 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let S = null;            // latest state from main
-let GEM_NEED = null;     // highest attribute need across this stage's skill gems at your level
+let GEM_NEED = null;
+let CARD_OPEN = false;   // item card Details stays open once you open it     // highest attribute need across this stage's skill gems at your level
 let viewIdx = null;      // phase being shown (null = follow level)
 let lastItem = null;
 let itemTimer = null;
@@ -216,8 +217,10 @@ function render() {
       const su = gi(s);
       const own = OWN.has(s.toLowerCase());
       const txt = (prev && ps && !ps.has(s)) ? '<b>' + esc(s) + '</b>' : esc(s);
-      const badge = su ? '<i class="tierb" title="Tier ' + su.tier + ' support. Uncut support gems of this tier start dropping around area level ' + (su.level || 1) + '.">' + (ROMAN[su.tier] || su.tier) + ' · Lv ' + (su.level || 1) + '</i>' : '';
-      return '<span class="gpick ' + (own ? 'own' : 'need') + (su && su.level > lv ? ' lk' : '') + '" data-act="gem" data-name="' + esc(s) + '" title="Click to mark ' + (own ? 'not owned' : 'owned') + '">' + (own ? '\u2713 ' : '') + txt + ' ' + badge + '</span>';
+      // tier and level on hover only, unless you can't use it yet
+      const tip = su ? 'Tier ' + (ROMAN[su.tier] || su.tier) + ' support, drops from about area level ' + (su.level || 1) + '. ' : '';
+      const badge = su && su.level > lv ? '<i class="tierb">' + (ROMAN[su.tier] || su.tier) + ' · Lv ' + (su.level || 1) + '</i>' : '';
+      return '<span class="gpick ' + (own ? 'own' : 'need') + (su && su.level > lv ? ' lk' : '') + '" data-act="gem" data-name="' + esc(s) + '" title="' + tip + 'Click to mark ' + (own ? 'not owned' : 'owned') + '">' + (own ? '\u2713 ' : '') + txt + (badge ? ' ' + badge : '') + '</span>';
     }).join(' · ');
     const ownSkill = OWN.has(skill.toLowerCase());
     return '<div class="gem' + (locked ? ' locked' : '') + '"><span class="s gpick ' + (ownSkill ? 'own' : 'need') + '" data-act="gem" data-name="' + esc(skill) + '" title="Click to mark ' + (ownSkill ? 'not owned' : 'owned') + '">' + (ownSkill ? '\u2713 ' : '') + esc(skill) + '</span>' +
@@ -225,13 +228,13 @@ function render() {
       (isNew && !tag ? '<span class="new">NEW</span>' : '') +
       (tag === 'opt' ? '<span class="optb">optional</span>' : '') +
       (tag === 'swap' ? '<span class="swapb">off if Spirit is short</span>' : '') +
-      (u ? '<span class="lvb" title="' + (locked ? 'Unlocks at character level ' + (u.level || 1) : 'Unlocked') + ' (tier ' + u.tier + ' gem)">Lv ' + (u.level || 1) + '</span>' : '') +
+      (u && locked ? '<span class="lvb" title="Unlocks at character level ' + (u.level || 1) + ' (tier ' + u.tier + ' gem)">Lv ' + (u.level || 1) + '</span>' : '') +
       (() => {
         if (locked || !u) return '';
         const cur = GL[skill];
-        if (cur == null) return '<span class="glb dim" title="Gem level unknown. Scan the skills window (Ctrl+Shift+C) or Ctrl+C the gem. Your level allows ' + maxGl + '.">?/' + maxGl + '</span>';
+        if (cur == null) return ''; // unknown: Next steps asks for a skills-window scan instead
         if (cur < maxGl) cuts.push({ skill, cur, max: maxGl, row: gemRows.findIndex((g) => g[0] === skill), minion: (u.tags || []).includes('minion') });
-        return '<span class="glb' + (cur < maxGl ? ' behind' : '') + '" title="Gem level ' + cur + ' of ' + maxGl + ' your character level allows">' + cur + '/' + maxGl + '</span>';
+        return cur < maxGl ? '<span class="glb behind" title="Gem level ' + cur + ' of ' + maxGl + ' your character level allows">' + cur + '/' + maxGl + '</span>' : '';
       })() +
       (() => {
         const r = !locked && gemReq(skill, lv);
@@ -308,7 +311,7 @@ function render() {
     const bar = pct != null ? '<span class="gbar" title="' + pct + '% of the guide target"><i style="width:' + Math.max(4, Math.min(100, pct)) + '%" class="' + (pct >= 70 ? 'ok' : pct >= 35 ? 'mid' : 'low') + '"></i></span><span class="gpct">' + Math.min(pct, 999) + '%</span>' : '';
     const flags = viewing && g ? (g.wrong ? ' <span class="bad">wrong base</span>' : '') + (g.stale && items.length ? ' <span class="bad" title="Saved ' + (g.savedAt != null ? 'at Lv ' + g.savedAt : 'from an item made for Lv ' + g.lv) + '. Ctrl+C what you wear now, then Ctrl+V.">re-save</span>' : g.old ? ' <span class="warnc">old</span>' : '') : '';
     return '<div class="gear-row grow"><div class="gtop"><span class="slot">' + esc(SLOT_LABEL[slot] || slot) + '</span><span class="gworn">' + worn + '</span>' + (flags ? '<span class="gflags">' + flags + '</span>' : '') + bar + '</div>' +
-      (tgt ? '<div class="gtgt">' + tgt + '</div>' : '') + '</div>';
+      (tgt && (pct == null || pct < 70) ? '<div class="gtgt">' + tgt + '</div>' : '') + '</div>';
   }).join('') || '<span class="dim">No gear targets for this phase.</span>';
 
   $('gear').insertAdjacentHTML('afterbegin', '<div class="capline">' + CAPTURE_BTN + ' <span class="dim">or anytime: Ctrl+C compares an item, Ctrl+V saves it as worn for P1, Ctrl+Shift+V for P2. Red = missing from the guide target.</span></div>');
@@ -1627,10 +1630,12 @@ function renderItem(ev) {
     html += '<div class="ringcmp">' + r.ringCmp.map((c) => '<span class="' + (c.replace ? 'rep' : '') + '">vs <b>' + c.tag + '</b> ' + esc(c.name) + ' <i>Lv ' + (c.lv || '?') + '</i> ' +
       (c.pct == null ? '' : '<b class="' + (c.pct >= 0 ? 'up' : 'down') + '">' + (c.pct >= 0 ? '+' : '') + c.pct + '%</b>') + (c.replace ? ' <em>replaces this one</em>' : '') + '</span>').join('') + '</div>';
   }
-  if (info.length) html += '<ul class="notes">' + info.map((t) => '<li class="' + (/^(Lower|Higher) level|A bit low/.test(t) ? 'lvl' : /^Wrong base|Missing a must/.test(t) ? 'warnl' : '') + '">' + esc(t) + '</li>').join('') + '</ul>';
-
+  const li = (t) => '<li class="' + (/^(Lower|Higher) level|A bit low/.test(t) ? 'lvl' : /^Wrong base|Missing a must/.test(t) ? 'warnl' : '') + '">' + esc(t) + '</li>';
+  if (info.length) html += '<ul class="notes">' + info.slice(0, 3).map(li).join('') + '</ul>';
+  let more = '';
+  if (info.length > 3) more += '<ul class="notes">' + info.slice(3).map(li).join('') + '</ul>';
   if (r.matched && r.matched.length) {
-    html += '<ul>' + r.matched.map((m) => '<li class="' + (m.ok ? 'ok' : 'miss') + (m.must ? ' must' : '') + '">' + esc(shortMod(m.text)) + '</li>').join('') + '</ul>';
+    more += '<ul>' + r.matched.map((m) => '<li class="' + (m.ok ? 'ok' : 'miss') + (m.must ? ' must' : '') + '">' + esc(shortMod(m.text)) + '</li>').join('') + '</ul>';
   }
 
   if (o && o.verdict && o.verdict !== 'na') {
@@ -1642,12 +1647,15 @@ function renderItem(ev) {
   }
 
   if (r.craft && r.craft.lines && r.craft.lines.length) {
-    html += '<div class="craft' + (r.craft.worth ? '' : ' no') + '"><span class="k">Craft</span><ul>' + r.craft.lines.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul></div>';
+    more += '<div class="craft' + (r.craft.worth ? '' : ' no') + '"><span class="k">Craft</span><ul>' + r.craft.lines.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul></div>';
   }
+  if (more) html += '<details class="carddet"' + (CARD_OPEN ? ' open' : '') + '><summary>Details</summary>' + more + '</details>';
   if (r.slot && r.kind === 'item' && ['upgrade', 'unique', 'good'].includes(r.verdict)) html += '<div class="equiphint">Equipped it? Press <b>Ctrl+V</b> so later comparisons use it.</div>';
   if (r.slot && r.kind === 'item' && r.verdict !== 'na') html += '<button class="edit-only" data-act="equip">I\'m wearing this</button>';
 
   card.innerHTML = html;
+  const det = card.querySelector('details.carddet');
+  if (det) det.addEventListener('toggle', () => { CARD_OPEN = det.open; });
   card.classList.remove('hidden');
   if (renderItem.lastKey !== ev.at) { renderItem.lastKey = ev.at; card.classList.remove('enter'); void card.offsetWidth; card.classList.add('enter'); }
 

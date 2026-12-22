@@ -382,3 +382,5 @@ body.dash .updatebar { grid-column: 1 / -1; }
 .ringcmp i { font-style: normal; color: var(--dim); font-size: 10.5px; }
 .ringcmp b.up { color: #6fcf7a; } .ringcmp b.down { color: #e8846a; }
 .ringcmp em { font-style: normal; color: #e8c15a; font-size: 10.5px; }
+.carddet { margin: 2px 10px 4px; font-size: 11.5px; }
+.carddet summary { cursor: pointer; color: var(--dim); font-size: 11px; }
