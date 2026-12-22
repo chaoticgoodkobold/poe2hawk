@@ -929,7 +929,22 @@ function isOurs(ev) {
 
 // Characters seen levelling this session (live log lines only), so a new character of the same class can be offered.
 const seenThisSession = new Set();
+// Every character's latest level-up in the log, in log order, so a newer character of the same class can be offered at startup too.
+const lastLevel = new Map(); let levelSeq = 0;
+function offerNewerCharacters() {
+  BUILDS.forEach((b, j) => {
+    const p = state.players[j]; if (!p || !p.charName || p.switchOffer) return;
+    const re = new RegExp(b.classMatch, 'i');
+    const mine = lastLevel.get(p.charName.toLowerCase());
+    let best = null;
+    for (const [k, e] of lastLevel) if (k !== p.charName.toLowerCase() && re.test(e.cls) && (!best || e.seq > best.seq)) best = e;
+    // only characters no other player follows
+    if (best && state.players.some((q) => q.charName && q.charName.toLowerCase() === best.name.toLowerCase())) best = null;
+    if (best && (!mine || best.seq > mine.seq)) { p.switchOffer = { name: best.name, cls: best.cls, level: best.level, at: Date.now() }; push(j); }
+  });
+}
 function bindAndLevel(ev) {
+  lastLevel.set(ev.name.toLowerCase(), { name: ev.name, cls: ev.cls, level: ev.level, seq: ++levelSeq });
   if (!ev.backfill) seenThisSession.add(ev.name.toLowerCase());
   recapLevel(ev);
   if (isOurs(ev)) trackingLive = true;
@@ -1012,7 +1027,7 @@ function startLog() {
     }
     if (!z.backfill) { pushAll(); saveState(); }
   });
-  watcher.on('backfilled', () => saveState());
+  watcher.on('backfilled', () => { offerNewerCharacters(); saveState(); });
   // First run with saved progress: read the whole log once to recover everything; after that, resume where we left off.
   watcher.start(state.logPath, state.logResume || { full: true });
   pushAll();
