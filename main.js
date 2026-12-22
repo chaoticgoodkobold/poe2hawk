@@ -398,6 +398,7 @@ function markGem(i, name) {
 }
 function onGemCopied(name) {
   const need = gemNeeders(name);
+  if (need.length) showGamePopup(need.map((x) => ({ kind: 'gem', tag: 'GEM', text: 'the build uses ' + x.name, who: BUILDS[x.i] ? BUILDS[x.i].label : '' })));
   if (need.length === 1) {
     markGem(need[0].i, need[0].name); gemPick = null; saveState(); pushAll();
     send(need[0].i, 'toast', { text: 'In hand: ' + need[0].name });
@@ -519,8 +520,51 @@ function playerView(i) {
 const THEMES = ['gold', 'vaal', 'azure', 'verdant', 'midnight'];
 function uiState() {
   const u = state.ui || {};
-  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false, league: u.league || 'Conquerors of Wraeclast', tourDone: !!u.tourDone, tv: !!u.tv };
+  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false, league: u.league || 'Conquerors of Wraeclast', tourDone: !!u.tourDone, tv: !!u.tv, popup: u.popup !== false };
 }
+// ---------- in-game pop-up (dashboard mode) ----------
+// With the dashboard on the second screen, good news about a copied item or gem also shows for 4 seconds next to the
+// mouse on the game screen: a small see-through, click-through window that never takes focus.
+let popWin = null, popTimer = null;
+const POP_COLORS = { unique: '#e3a54a', upgrade: '#6fcf7a', good: '#7fb2e8', gem: '#c58cf0' };
+function showGamePopup(lines) {
+  if (!isDash() || !uiState().popup || !lines.length) return;
+  try {
+    const pt = screen.getCursorScreenPoint();
+    const d = screen.getDisplayNearestPoint(pt);
+    const W = 340, H = 22 + lines.length * 26;
+    const x = Math.min(d.bounds.x + d.bounds.width - W - 8, pt.x + 28), y = Math.min(d.bounds.y + d.bounds.height - H - 8, pt.y + 28);
+    if (!popWin || popWin.isDestroyed()) {
+      popWin = new BrowserWindow({ width: W, height: H, x, y, frame: false, transparent: true, resizable: false, movable: false, alwaysOnTop: true,
+        skipTaskbar: true, focusable: false, hasShadow: false, show: false, backgroundColor: '#00000000',
+        webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false } });
+      popWin.setAlwaysOnTop(true, 'screen-saver');
+      popWin.setIgnoreMouseEvents(true);
+    }
+    popWin.setBounds({ x, y, width: W, height: H });
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>' +
+      'body{margin:0;font:600 14px Segoe UI,sans-serif;color:#f3ead8}.b{margin:4px;padding:6px 10px;background:rgba(14,12,10,.88);border:1px solid #6b5a3a;border-radius:7px}' +
+      '.r{display:flex;gap:8px;align-items:center;line-height:24px;white-space:nowrap;overflow:hidden}.t{font-weight:800;letter-spacing:.06em}.d{color:#b9ad96;font-weight:500}</style></head><body><div class="b">' +
+      lines.map((l) => '<div class="r"><span class="t" style="color:' + (POP_COLORS[l.kind] || '#f3ead8') + '">' + esc(l.tag) + '</span><span>' + esc(l.text) + '</span><span class="d">' + esc(l.who) + '</span></div>').join('') +
+      '</div></body></html>';
+    popWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).then(() => { if (popWin && !popWin.isDestroyed()) popWin.showInactive(); }).catch(() => {});
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => { if (popWin && !popWin.isDestroyed()) popWin.hide(); }, 4000);
+  } catch (_) {}
+}
+function popupForItem(results) {
+  const n = visibleCount();
+  const lines = [];
+  results.slice(0, n).forEach((r, i) => {
+    const who = BUILDS[i] ? BUILDS[i].label : 'P' + (i + 1);
+    if (r.verdict === 'unique') lines.push({ kind: 'unique', tag: 'BUILD UNIQUE', text: r.slotLabel || '', who });
+    else if (r.verdict === 'upgrade') lines.push({ kind: 'upgrade', tag: 'UPGRADE' + (r.pctEq != null ? ' +' + r.pctEq + '%' : ''), text: r.slotLabel || '', who });
+    else if (r.verdict === 'good') lines.push({ kind: 'good', tag: 'GOOD FIT', text: r.slotLabel || '', who });
+  });
+  showGamePopup(lines);
+}
+
 // ---------- build check: worn gear against this stage's targets ----------
 const FLASKS = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'flasks.json'), 'utf8'));
 function gearCheck(i) {
@@ -926,6 +970,7 @@ function readClipboardInner(manual) {
   const results = BUILDS.map((b, i) => engine.evaluate(item, b, state.players[i]));
   lastEval = { at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, itemClass: item.itemClass, results };
   if (loot.on) lootAdd(item, results);
+  if (!/Gem/i.test(item.itemClass)) popupForItem(results);
   BUILDS.forEach((_, i) => send(i, 'item', lastEval));
 }
 
@@ -1133,6 +1178,7 @@ ipcMain.on('action', (e, a) => {
       if (a.theme && THEMES.includes(a.theme)) state.ui.theme = a.theme;
       if (a.scale) state.ui.scale = Math.min(1.5, Math.max(0.8, +a.scale));
       if (a.tv != null) state.ui.tv = !!a.tv;
+      if (a.popup != null) state.ui.popup = !!a.popup;
       saveState(); pushAll(); return;
     }
     case 'pin': {

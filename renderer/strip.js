@@ -75,6 +75,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'checkClose') $('checkBox').classList.add('hidden');
   else if (a === 'recapOpen') { $('settingsBox').classList.add('hidden'); showRecap(S.recapNow, false); }
   else if (a === 'recapClose') { $('recapBox').classList.add('hidden'); if (recapIsLast) act({ type: 'recapSeen' }); }
+  else if (a === 'popupToggle') act({ type: 'ui', popup: !(S.ui && S.ui.popup !== false) });
   else if (a === 'soundToggle') act({ type: 'ui', sound: !(S.ui && S.ui.sound !== false) });
   else if (a === 'soundTest') chime(true);
   else if (a === 'flaskAck') act({ type: 'flaskAck', level: +b.dataset.level });
@@ -1352,6 +1353,7 @@ function renderSettings() {
   const f = S.filter || {};
   if ($('setFilterAuto')) $('setFilterAuto').textContent = 'Auto: ' + (f.auto ? 'on' : 'off');
   $('setSound').textContent = (u.sound !== false) ? 'On' : 'Off';
+  if ($('setPopup')) $('setPopup').textContent = (u.popup !== false) ? 'On' : 'Off';
   if (document.activeElement !== $('leagueIn')) $('leagueIn').value = u.league || 'Conquerors of Wraeclast';
   const up = S.update || {};
   if ($('setUpd')) $('setUpd').textContent = up.available ? 'Install ' + up.available.version : 'Check (you have ' + (up.current || '?') + ')';
