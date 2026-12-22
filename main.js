@@ -1430,7 +1430,7 @@ const PRESETS = {
   'cyclone-duelist': { file: './builds/p1-duelist', name: 'Cyclone / Charged Slash Duelist (Ronarray), tuned' },
   'la-deadeye': { file: './builds/p2-ranger', name: 'Lightning Arrow Deadeye (Fubgun), tuned, with optional Tame Beast' },
   'flamewall-legion': { file: './builds/presets/flamewall-legion', name: 'Flame Wall Legion Infernalist (minion, 1 button)' },
-  'storm-legion': { file: './builds/presets/storm-legion', name: 'Storm Legion Infernalist (lightning minions, 1 button)' }
+  'storm-legion': { file: './builds/presets/storm-legion', name: 'Storm Legion Infernalist (fire, lightning and cold hybrid, 1 button)' }
 };
 const presetCachePath = () => path.join(app.getPath('userData'), 'preset-guides.json');
 function presetGuides() { try { return JSON.parse(fs.readFileSync(presetCachePath(), 'utf8')); } catch (_) { return null; } }

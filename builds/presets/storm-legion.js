@@ -4,12 +4,12 @@
 module.exports = {
   "id": "preset-storm-legion",
   "presetId": "storm-legion",
-  "presetLabel": "Storm Legion Infernalist (lightning minions, 1 button)",
+  "presetLabel": "Storm Legion Infernalist (fire, lightning and cold hybrid, 1 button)",
   "label": "P",
   "className": "Witch",
   "ascendancy": "Infernalist",
-  "title": "Storm Legion Infernalist",
-  "author": "Claude (lightning variant of Flame Wall Legion)",
+  "title": "Storm Legion Infernalist (hybrid)",
+  "author": "Claude (hybrid of Flame Wall Legion and a Storm Mage army)",
   "url": "",
   "classMatch": "witch|infernalist",
   "accent": "#e0603a",
@@ -103,11 +103,12 @@ module.exports = {
     }
   ],
   "tips": [
-    "Lightning variant of Flame Wall Legion: same tree, gear and defences, but from level 46 the damage is Skeletal Storm Mages instead of Raging Spirits and Arsonists.",
+    "Hybrid of Flame Wall Legion and a Storm Mage army: fire from Raging Spirits, lightning from Storm Mages, cold from one Frost Mage. Same tree, gear and defences.",
+    "Since the 1.0.0c hotfix, fire spells the Demon Magus casts spawn Raging Spirits, so Flame Wall lives in the Magus and you never press it.",
     "Made for a duo with a lightning partner (Lightning Arrow Deadeye): every Storm Mage hit can shock, and Lightning Exposure plus the Magus's Elemental Weakness lower lightning resistance for both of you.",
-    "Buttons: Orb of Storms (drop it and keep moving), Pain Offering on bosses. The Demon Magus casts Elemental Weakness and Lightning Conduit (Spark until 52).",
+    "Buttons: Orb of Storms (drop it and keep moving), Pain Offering on bosses. The Demon Magus casts Flame Wall and Elemental Weakness.",
     "Spirit is the limit: level the Storm Mage gem before adding more mages, higher gem levels cost less Spirit.",
-    "Trade-offs vs Flame Wall Legion: the Hound and Altered Flesh are fire-themed and help less, Muster has fewer types, and early clear is slower until you have 3+ Storm Mages.",
+    "Trade-offs vs Flame Wall Legion: fewer Undead types for Muster (no Arsonists, Brute or Cleric), and Raging Spirits plus Storm Mages share the Spirit, so level both gems to keep costs down.",
     "Defence order: resistances to 75% first, then life, then Energy Shield. Chaos resistance toward 60% at endgame. Dousing Charm first."
   ],
   "phases": [
@@ -735,12 +736,19 @@ module.exports = {
         "dex": 0,
         "int": 95
       },
-      "note": "Lightning switch: drop Flame Wall, Raging Spirits and Arsonists and put that Spirit into Skeletal Storm Mages (as many as Spirit allows). Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage and Warrior (3 types, Muster 21% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Elemental Weakness and Spark (Lightning Conduit from 52) for you. Pain Offering on bosses.",
+      "note": "Hybrid switch: move Flame Wall into the Demon Magus (its fire casts still spawn your Raging Spirits), drop the Arsonists and put that Spirit into Skeletal Storm Mages. Army: Raging Spirits for fire damage, one Frost Mage for chill and freeze, and the rest of your Spirit in Storm Mages for lightning and shock. Undead types: Storm Mage, Frost Mage and Warrior (3 types, Muster 21% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Flame Wall (spawning Raging Spirits) and Elemental Weakness for you. Pain Offering on bosses.",
       "gems": [
         [
           "Orb of Storms",
           [
             "Lasting Shock"
+          ]
+        ],
+        [
+          "Raging Spirits",
+          [
+            "Feeding Frenzy I",
+            "Muster"
           ]
         ],
         [
@@ -779,8 +787,8 @@ module.exports = {
         [
           "Demon Magus",
           [
-            "Elemental Weakness",
-            "Spark"
+            "Flame Wall",
+            "Elemental Weakness"
           ]
         ]
       ],
@@ -1055,13 +1063,20 @@ module.exports = {
         "dex": 0,
         "int": 110
       },
-      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Elemental Weakness and Lightning Conduit for you. Pain Offering on bosses.",
+      "note": "Army: Raging Spirits for fire damage, one Frost Mage for chill and freeze, and the rest of your Spirit in Storm Mages for lightning and shock. Undead types: Storm Mage, Frost Mage and Warrior (3 types, Muster 21% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Flame Wall (spawning Raging Spirits) and Elemental Weakness for you. Pain Offering on bosses.",
       "gems": [
         [
           "Orb of Storms",
           [
             "Lasting Shock",
             "Shock Conduction I"
+          ]
+        ],
+        [
+          "Raging Spirits",
+          [
+            "Feeding Frenzy II",
+            "Muster"
           ]
         ],
         [
@@ -1087,20 +1102,6 @@ module.exports = {
           ]
         ],
         [
-          "Skeletal Brute",
-          [
-            "Muster",
-            "Meat Shield I"
-          ]
-        ],
-        [
-          "Skeletal Cleric",
-          [
-            "Muster",
-            "Last Gasp"
-          ]
-        ],
-        [
           "Summon Infernal Hound",
           [
             "Elemental Army"
@@ -1115,8 +1116,8 @@ module.exports = {
         [
           "Demon Magus",
           [
-            "Elemental Weakness",
-            "Lightning Conduit"
+            "Flame Wall",
+            "Elemental Weakness"
           ]
         ]
       ],
@@ -1416,13 +1417,20 @@ module.exports = {
         "dex": 0,
         "int": 125
       },
-      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Elemental Weakness and Lightning Conduit for you. Pain Offering on bosses.",
+      "note": "Army: Raging Spirits for fire damage, one Frost Mage for chill and freeze, and the rest of your Spirit in Storm Mages for lightning and shock. Undead types: Storm Mage, Frost Mage and Warrior (3 types, Muster 21% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Flame Wall (spawning Raging Spirits) and Elemental Weakness for you. Pain Offering on bosses.",
       "gems": [
         [
           "Orb of Storms",
           [
             "Lasting Shock",
             "Shock Conduction I"
+          ]
+        ],
+        [
+          "Raging Spirits",
+          [
+            "Feeding Frenzy II",
+            "Muster"
           ]
         ],
         [
@@ -1448,20 +1456,6 @@ module.exports = {
           ]
         ],
         [
-          "Skeletal Brute",
-          [
-            "Muster",
-            "Meat Shield I"
-          ]
-        ],
-        [
-          "Skeletal Cleric",
-          [
-            "Muster",
-            "Last Gasp"
-          ]
-        ],
-        [
           "Summon Infernal Hound",
           [
             "Elemental Army"
@@ -1476,8 +1470,8 @@ module.exports = {
         [
           "Demon Magus",
           [
-            "Elemental Weakness",
-            "Lightning Conduit"
+            "Flame Wall",
+            "Elemental Weakness"
           ]
         ]
       ],
@@ -1794,13 +1788,21 @@ module.exports = {
         "dex": 0,
         "int": 140
       },
-      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Elemental Weakness and Lightning Conduit for you. Pain Offering on bosses. Lightning Mastery on the Storm Mages once you have it. Upgrade the sceptre for minion levels and Spirit before anything else.",
+      "note": "Army: Raging Spirits for fire damage, one Frost Mage for chill and freeze, and the rest of your Spirit in Storm Mages for lightning and shock. Undead types: Storm Mage, Frost Mage and Warrior (3 types, Muster 21% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Flame Wall (spawning Raging Spirits) and Elemental Weakness for you. Pain Offering on bosses. Lightning Mastery on the Storm Mages once you have it. Upgrade the sceptre for minion levels and Spirit before anything else.",
       "gems": [
         [
           "Orb of Storms",
           [
             "Lasting Shock",
             "Shock Conduction I"
+          ]
+        ],
+        [
+          "Raging Spirits",
+          [
+            "Feeding Frenzy II",
+            "Muster",
+            "Minion Mastery"
           ]
         ],
         [
@@ -1827,20 +1829,6 @@ module.exports = {
           ]
         ],
         [
-          "Skeletal Brute",
-          [
-            "Muster",
-            "Meat Shield I"
-          ]
-        ],
-        [
-          "Skeletal Cleric",
-          [
-            "Muster",
-            "Last Gasp"
-          ]
-        ],
-        [
           "Summon Infernal Hound",
           [
             "Elemental Army"
@@ -1855,8 +1843,8 @@ module.exports = {
         [
           "Demon Magus",
           [
-            "Elemental Weakness",
-            "Lightning Conduit"
+            "Flame Wall",
+            "Elemental Weakness"
           ]
         ]
       ],
@@ -2223,13 +2211,21 @@ module.exports = {
         "dex": 0,
         "int": 150
       },
-      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Elemental Weakness and Lightning Conduit for you. Pain Offering on bosses. Lightning Mastery on the Storm Mages once you have it. Upgrade the sceptre for minion levels and Spirit before anything else.",
+      "note": "Army: Raging Spirits for fire damage, one Frost Mage for chill and freeze, and the rest of your Spirit in Storm Mages for lightning and shock. Undead types: Storm Mage, Frost Mage and Warrior (3 types, Muster 21% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Flame Wall (spawning Raging Spirits) and Elemental Weakness for you. Pain Offering on bosses. Lightning Mastery on the Storm Mages once you have it. Upgrade the sceptre for minion levels and Spirit before anything else.",
       "gems": [
         [
           "Orb of Storms",
           [
             "Lasting Shock",
             "Shock Conduction I"
+          ]
+        ],
+        [
+          "Raging Spirits",
+          [
+            "Feeding Frenzy II",
+            "Muster",
+            "Minion Mastery"
           ]
         ],
         [
@@ -2256,20 +2252,6 @@ module.exports = {
           ]
         ],
         [
-          "Skeletal Brute",
-          [
-            "Muster",
-            "Meat Shield I"
-          ]
-        ],
-        [
-          "Skeletal Cleric",
-          [
-            "Muster",
-            "Last Gasp"
-          ]
-        ],
-        [
           "Summon Infernal Hound",
           [
             "Elemental Army"
@@ -2284,8 +2266,8 @@ module.exports = {
         [
           "Demon Magus",
           [
-            "Elemental Weakness",
-            "Lightning Conduit"
+            "Flame Wall",
+            "Elemental Weakness"
           ]
         ]
       ],
