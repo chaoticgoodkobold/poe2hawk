@@ -352,6 +352,8 @@ async function scanGems() {
       const extra = [];
       const sheet = screenRead.readCharSheet(text + (resist && resist.attrText ? '\n' + resist.attrText : ''), resist && resist.res);
       if (sheet) { p.sheet = Object.assign({}, p.sheet || {}, sheet, { at: Date.now(), level: p.level }); extra.push(sheet.res ? 'resists' : null, sheet.attrs ? 'attributes' : null, sheet.life ? 'life' : null); }
+      const who = screenRead.readCharName(text);
+      if (who && (!p.charName || who.name.toLowerCase() !== p.charName.toLowerCase())) offerFollow(i, { name: who.name, cls: null, level: who.level });
       const pts = screenRead.readPassivePoints(text + (ptsZoom != null ? '\nSKILL POINTS: ' + ptsZoom : ''));
       if (pts) { p.treePoints = Object.assign({ at: Date.now(), level: p.level }, pts); extra.push(pts.unspent + ' unspent point' + (pts.unspent === 1 ? '' : 's')); }
       const qkeys = screenRead.readQuests(text, QUESTS).filter((k) => !questView().find((q) => q.key === k && q.done));
@@ -986,17 +988,60 @@ function isOurs(ev) {
 const seenThisSession = new Set();
 // Every character's latest level-up in the log, in log order, so a newer character of the same class can be offered at startup too.
 const lastLevel = new Map(); let levelSeq = 0;
-function offerNewerCharacters() {
-  BUILDS.forEach((b, j) => {
-    const p = state.players[j]; if (!p || !p.charName || p.switchOffer) return;
-    const re = new RegExp(b.classMatch, 'i');
-    const mine = lastLevel.get(p.charName.toLowerCase());
-    let best = null;
-    for (const [k, e] of lastLevel) if (k !== p.charName.toLowerCase() && re.test(e.cls) && (!best || e.seq > best.seq)) best = e;
-    // only characters no other player follows
-    if (best && state.players.some((q) => q.charName && q.charName.toLowerCase() === best.name.toLowerCase())) best = null;
-    if (best && (!mine || best.seq > mine.seq)) { p.switchOffer = { name: best.name, cls: best.cls, level: best.level, at: Date.now() }; push(j); }
+// ---------- following a character switch (any class) ----------
+// The log names a character only on a level-up or death, and a scan of the inventory or tree shows its name.
+// When a slot's character changes, offer (never force) the switch: load that character's saved build if it has one,
+// otherwise open Change build for its class.
+function snapIdFor(key) {
+  if (!key) return null;
+  if (key.startsWith('guide:') || key.startsWith('preset:')) return key;
+  if (key.startsWith('urls:')) { const k = key.slice(5); const ix = (state.savedBuilds || []).findIndex((sv) => (sv.urls || []).join('|') === k); return ix >= 0 ? 'saved:' + ix : null; }
+  return null;
+}
+function snapFor(name) {
+  const n = String(name || '').toLowerCase();
+  for (const [k, v] of Object.entries(state.buildSnaps || {})) if (v && v.charName && v.charName.toLowerCase() === n) return k;
+  return null;
+}
+// Online party members show up in your log ("X has joined the area", and their level-ups): never offer those.
+const partyNames = new Set();
+function offerFollow(j, o) {
+  const p = state.players[j]; if (!p || !BUILDS[j] || p.switchOffer) return;
+  const n = String(o.name || '').toLowerCase();
+  if (partyNames.has(n)) return;
+  if (!n || state.players.some((q) => q.charName && q.charName.toLowerCase() === n)) return;
+  const key = snapFor(o.name), id = snapIdFor(key);
+  const sameClass = !!o.cls && new RegExp(BUILDS[j].classMatch, 'i').test(o.cls);
+  if (!o.cls && !id && !p.charName) return; // a scan of an unlinked slot: the next level-up links it
+  p.switchOffer = { name: o.name, cls: o.cls || '', level: o.level || p.level, at: Date.now(), buildId: id && key !== snapKey(j) ? id : null, newChar: !id && !sameClass };
+  push(j);
+}
+// Which slot a newly seen character most likely replaced: one whose character hasn't shown up this session,
+// preferring a slot with the same class.
+function slotForNewChar(cls, startup) {
+  const vis = BUILDS.map((_, i) => i).filter((i) => state.players[i]);
+  const stale = vis.filter((i) => {
+    const c = (state.players[i].charName || '').toLowerCase();
+    if (!c) return true;
+    if (startup) return true;
+    return !seenThisSession.has(c);
   });
+  const same = stale.filter((i) => cls && new RegExp(BUILDS[i].classMatch, 'i').test(cls));
+  return same.length ? same[0] : stale.length === 1 ? stale[0] : -1;
+}
+function offerNewerCharacters() {
+  // newest level-up in the log that no slot follows, if it is newer than the slot's own character
+  let best = null;
+  for (const [k, e] of lastLevel) if (!partyNames.has(k) && !state.players.some((q) => q.charName && q.charName.toLowerCase() === k) && (!best || e.seq > best.seq)) best = e;
+  if (!best) return;
+  const cands = BUILDS.map((_, i) => i).filter((i) => {
+    const p = state.players[i]; if (!p) return false;
+    const mine = p.charName ? lastLevel.get(p.charName.toLowerCase()) : null;
+    return !mine || best.seq > mine.seq;
+  });
+  const same = cands.filter((i) => new RegExp(BUILDS[i].classMatch, 'i').test(best.cls));
+  // at startup only a same-class character is offered: a different class may just be one you didn't play today
+  if (same.length) offerFollow(same[0], best);
 }
 function bindAndLevel(ev) {
   lastLevel.set(ev.name.toLowerCase(), { name: ev.name, cls: ev.cls, level: ev.level, seq: ++levelSeq });
@@ -1013,9 +1058,8 @@ function bindAndLevel(ev) {
     // A different character of a tracked player's class is levelling and that player's saved character hasn't shown up
     // this session: offer to switch (one click in Next steps), never switch on our own.
     if (!ev.backfill) {
-      const j = BUILDS.findIndex((b, i) => state.players[i] && state.players[i].charName && new RegExp(b.classMatch, 'i').test(ev.cls) &&
-        !seenThisSession.has(state.players[i].charName.toLowerCase()));
-      if (j >= 0) { state.players[j].switchOffer = { name: ev.name, cls: ev.cls, level: ev.level, at: Date.now() }; saveState(); push(j); }
+      const j = slotForNewChar(ev.cls, false);
+      if (j >= 0) { offerFollow(j, { name: ev.name, cls: ev.cls, level: ev.level }); saveState(); }
     }
     return;
   }
@@ -1061,6 +1105,7 @@ function startLog() {
     (stats.deaths[k] = stats.deaths[k] || []).push({ ts: ev.ts, zone: zone || '?' });
     if (!ev.backfill) pushAll();
   });
+  watcher.on('party', (ev) => { if (!state.players.some((q) => q.charName && q.charName.toLowerCase() === ev.name.toLowerCase())) partyNames.add(ev.name.toLowerCase()); });
   watcher.on('passive', (ev) => {
     if (!trackingLive) return;
     // A node "allocated" that we already count as taken proves the game refunded it earlier without a log line.
@@ -1120,6 +1165,18 @@ ipcMain.on('action', (e, a) => {
     case 'resetTicks': p.ticks = {}; break;
     case 'switchChar': {
       const o = p.switchOffer; if (!o) return;
+      if (a.accept && o.buildId) {
+        // that character has a saved build: switch the slot to it, which brings its progress back
+        delete p.switchOffer; seenThisSession.add(o.name.toLowerCase());
+        pickBuild(i, o.buildId);
+        return;
+      }
+      if (a.accept && o.newChar) {
+        // no saved build and a different class: the panel opens Change build for that class; link the name once one is picked
+        p.pendingLink = { name: o.name, level: o.level };
+        delete p.switchOffer; seenThisSession.add(o.name.toLowerCase());
+        break;
+      }
       if (a.accept) {
         Object.assign(p, { charName: o.name, level: o.level, equipped: {}, ticks: {}, gemsOwned: {}, sheet: null, treePoints: null, treeDrift: null });
         if (tracker.taken && tracker.taken[i]) tracker.taken[i].clear();
@@ -1513,7 +1570,12 @@ function saveSnap(i) {
 function loadSnap(i) {
   resetPlayer(i);
   const sn = (state.buildSnaps || {})[snapKey(i)];
-  if (!sn) return false;
+  const pl = state.players[i].pendingLink;
+  if (pl) delete state.players[i].pendingLink;
+  if (!sn || (pl && sn.charName && sn.charName.toLowerCase() !== pl.name.toLowerCase())) {
+    if (pl) Object.assign(state.players[i], { charName: pl.name, level: pl.level || 1 });
+    return false;
+  }
   Object.assign(state.players[i], { charName: sn.charName || '', level: sn.level || 1, equipped: sn.equipped || {}, ticks: sn.ticks || {}, gemsOwned: sn.gemsOwned || {}, variants: sn.variants || {} });
   if (tracker.taken && tracker.taken[i]) for (const n of sn.taken || []) tracker.taken[i].add(n);
   if (tracker.asc && tracker.asc[i]) for (const n of sn.asc || []) tracker.asc[i].add(n);

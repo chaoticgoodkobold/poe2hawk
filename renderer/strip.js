@@ -64,7 +64,10 @@ document.addEventListener('click', (e) => {
   else if (a === 'updBtn') act({ type: (S.update && S.update.available) ? 'installUpdate' : 'checkUpdate' });
   else if (a === 'captureStart') act({ type: 'captureStart' });
   else if (a === 'captureStop') act({ type: 'captureStop' });
-  else if (a === 'switchChar') act({ type: 'switchChar', accept: b.dataset.accept === '1' });
+  else if (a === 'switchChar') {
+    act({ type: 'switchChar', accept: b.dataset.accept === '1' });
+    if (b.dataset.accept === '1' && b.dataset.cls != null) { CHANGE_FILTER = b.dataset.cls || ''; renderCurBuild(); $('changeBox').classList.remove('hidden'); }
+  }
   else if (a === 'captureSkip') act({ type: 'captureSkip', slot: b.dataset.slot });
   else if (a === 'trade') act({ type: 'trade', slot: b.dataset.slot, resShort: resShortNow() });
   else if (a === 'leagueSave') { act({ type: 'ui', league: $('leagueIn').value }); toast('Trade league saved'); }
@@ -86,7 +89,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'unpin') act({ type: 'unpin', k: b.dataset.k, id: b.dataset.id });
   else if (a === 'openLink') act({ type: 'openLink', url: b.dataset.url });
   else if (a === 'copyLink') act({ type: 'copy', text: b.dataset.url, label: 'build link' });
-  else if (a === 'changeOpen') { renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
+  else if (a === 'changeOpen') { CHANGE_FILTER = ''; renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
   else if (a === 'changeCancel') $('changeBox').classList.add('hidden');
   else if (a === 'preset') { act({ type: 'changeBuild', preset: b.dataset.key }); $('changeBox').classList.add('hidden'); }
   else if (a === 'presetGo') { const k = $('presetPick').value; if (k) { act({ type: 'pickBuild', id: k }); $('changeBox').classList.add('hidden'); } }
@@ -865,8 +868,9 @@ function renderNow() {
   const tp = S.player.treePoints;
   if (tp && tp.unspent > 0 && Date.now() - tp.at < 30 * 60 * 1000) add(78, 'Points', '<b>' + tp.unspent + '</b> unspent passive point' + (tp.unspent > 1 ? 's' : '') + (tp.weapon ? ' + <b>' + tp.weapon + '</b> weapon set' : '') + ' <span class="dim">· seen ' + ago(tp.at) + '</span>', 'warn', 'passives');
   const so = S.player.switchOffer;
-  if (so) add(95, 'Character', '<b>' + esc(so.name) + '</b> (' + esc(so.cls) + ', Lv ' + so.level + ') is levelling, not ' + esc(S.player.charName || 'your saved character') + '. ' +
-    '<button class="mini" data-act="switchChar" data-accept="1">Switch to ' + esc(so.name) + '</button> <button class="mini" data-act="switchChar" data-accept="0">Keep</button>', 'warn', null);
+  if (so) add(95, 'Character', '<b>' + esc(so.name) + '</b> (' + (so.cls ? esc(so.cls) + ', ' : '') + 'Lv ' + so.level + ') is playing, not ' + esc(S.player.charName || 'a linked character') + '. ' +
+    (so.buildId ? '<span class="dim">Its saved build and progress come back.</span> ' : so.newChar ? '<span class="dim">No saved build yet: pick one for it.</span> ' : '') +
+    '<button class="mini" data-act="switchChar" data-accept="1"' + (so.newChar ? ' data-cls="' + esc(so.cls) + '"' : '') + '>' + (so.newChar ? 'Pick a build' : 'Switch to ' + esc(so.name)) + '</button> <button class="mini" data-act="switchChar" data-accept="0">Keep</button>', 'warn', null);
   add(70, 'Passive', NOW.passive, '', 'passives');
   if (NOW.drift) add(/Ctrl\+click/.test(NOW.drift) ? 72 : 20, 'Tree sync', NOW.drift, /Ctrl\+click/.test(NOW.drift) ? 'warn' : 'soft', 'passives');
   add(60, 'Gem', NOW.gem, '', 'gems');
@@ -1034,9 +1038,11 @@ function renderCurBuild() {
     (rows || '<div class="dim">No link saved for this build.</div>');
   renderChoices(L);
 }
+let CHANGE_FILTER = ''; // class to show first in Change build (set by a "Pick a build" offer)
 function renderChoices(L) {
   const sel = $('presetPick'); if (!sel) return;
-  const list = L.choices || []; const groups = [];
+  let list = L.choices || []; const groups = [];
+  if (CHANGE_FILTER) { const f = CHANGE_FILTER.toLowerCase(); const hit = list.filter((c) => String(c.cls || c.label || '').toLowerCase().includes(f)); if (hit.length) list = hit; }
   for (const c of list) { let g = groups.find((x) => x.name === c.group); if (!g) groups.push(g = { name: c.group, items: [] }); g.items.push(c); }
   sel.innerHTML = groups.map((g) => '<optgroup label="' + esc(g.name) + '">' + g.items.map((c) => '<option value="' + esc(c.id) + '"' + (c.id === L.current ? ' selected' : '') + '>' + esc(c.label) + (c.id === L.current ? ' (current)' : '') + '</option>').join('') + '</optgroup>').join('');
 }

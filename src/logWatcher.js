@@ -97,6 +97,8 @@ class LogWatcher extends EventEmitter {
     if (m) { this.emit('death', { name: m[1], ts, backfill }); return; }
     m = line.match(PASSIVE_RE);
     if (m) { this.emit('passive', { kind: m[1], id: m[2].trim(), name: m[3], backfill }); return; }
+    m = line.match(/\] : (\S+) has (joined|left) the area\.\s*$/);
+    if (m) { this.emit('party', { name: m[1], ts, backfill }); return; }
     m = line.match(LEVEL_RE);
     if (m) { this.emit('level', { name: m[1], cls: m[2], level: +m[3], ts, backfill }); return; }
     m = line.match(ZONE_RE);

@@ -110,4 +110,18 @@ function readQuests(text, quests) {
   return done;
 }
 
-module.exports = { parseBoxes, readResistWords, readCharSheet, readPassivePoints, readQuests };
+// Inventory and passive tree screens show the character's name with "Lvl 42" (OCR may read "Lvi 46") under or after it.
+function readCharName(text) {
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 25);
+  const LV = /^lv[li1i]?\.?\s*(\d{1,3})$/i;
+  const NAME = /^[A-Za-z][A-Za-z0-9_]{2,23}$/;
+  const SKIP = /^(inventory|passives|stash|character|skills|equipment|lb|rb)$/i;
+  for (let k = 0; k < lines.length; k++) {
+    let m = lines[k].match(/^([A-Za-z][A-Za-z0-9_]{2,23})\s+lv[li1i]?\.?\s*(\d{1,3})$/i);
+    if (m && !SKIP.test(m[1])) return { name: m[1], level: +m[2] };
+    if (NAME.test(lines[k]) && !SKIP.test(lines[k]) && lines[k + 1] && LV.test(lines[k + 1])) return { name: lines[k], level: +lines[k + 1].match(LV)[1] };
+  }
+  return null;
+}
+
+module.exports = { readCharName, parseBoxes, readResistWords, readCharSheet, readPassivePoints, readQuests };
