@@ -109,3 +109,13 @@ body.dash.tabbed .rail section.railsec.flash { box-shadow: 0 0 0 2px var(--gold)
 .tabsplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .tabsplit .tscol { min-width: 0; }
 body.dash.tabbed #passives { columns: 1 !important; }
+
+/* UX pass */
+body.dash .toast { top: auto; bottom: 18px; right: 22px; }
+body.dash.tabbed .rail > #item, body.dash.tabbed .rail > #loot { align-self: stretch; width: auto; }
+body.dash.tabbed .legend { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.dash.tabbed .rail section.railfold h3 { cursor: pointer !important; }
+body.dash.tabbed .rail section.railfold h3::before { content: "\25B8  " !important; color: var(--gold); }
+body.dash.tabbed .rail section.railfold:not(.closed) h3::before { content: "\25BE  " !important; }
+body.dash.tabbed .rail section.railsec.closed .sec-body { display: none !important; }
+body.dash.tabbed .rail section.railsec.closed h3 { margin-bottom: 0; }

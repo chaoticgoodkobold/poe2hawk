@@ -66,7 +66,7 @@ module.exports = {
     'Defence order: resistances to 75% first (fire before the others, since Altered Flesh turns some hits into fire), then life, then Energy Shield.',
     'Chaos resistance: aim for 40%+ by early maps and 60% at endgame (amulet, belt, rings). Altered Flesh turns part of physical hits into chaos, so it pays off.',
     'In maps, the top 1.0 minion guide (Maxroll) spends leftover Spirit on Bind Spectre: Vaal Guard (bomb variant). Treat it as the mapping upgrade once the army below is complete.',
-    'Off-hand: a Str/Int crest shield (life, fire resistance, Energy Shield) instead of a focus. You lose the focus minion level but gain block. Put a few attribute points into Strength if the shield needs it.',
+    'Off-hand: a focus with Energy Shield and resistances (Deathrattle is a good early pick), or a Str/Int crest shield if you want block over Intelligence.',
     'Passives from Act 6 on lean defensive: Heavy Buffer, Dampening Shield and Pure Energy come early, Glazed Flesh and Enhanced Barrier in early maps. Deadly Swarm was dropped for this.',
     'Spirit is the limit at every stage. Higher gem levels cost less Spirit, so level your minion gems before you add more minions.'
   ],

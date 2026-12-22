@@ -216,7 +216,8 @@ function render() {
         const r = !locked && gemReq(skill, lv);
         if (!r || !(r.str || r.dex || r.int)) return '';
         reqs.push(r);
-        const part = (k, l) => r[k] ? '<span class="' + (HA.v[k] < r[k] ? 'short' : '') + '">' + l + ' ' + r[k] + '</span>' : '';
+        if (!['str', 'dex', 'int'].some((k) => r[k] && HA.v[k] < r[k])) return ''; // only shown when you're short
+        const part = (k, l) => r[k] && HA.v[k] < r[k] ? '<span class="short">' + l + ' ' + r[k] + '</span>' : '';
         return '<span class="reqb" title="Attributes a level ' + r.gemLv + ' gem needs (the highest level you can use now). Yours: Str ' + HA.v.str + ', Dex ' + HA.v.dex + ', Int ' + HA.v.int + (HA.real ? ' (character panel)' : ' (tree and saved gear)') + '.">' + [part('str', 'Str'), part('dex', 'Dex'), part('int', 'Int')].filter(Boolean).join(' ') + '</span>';
       })() +
       (sups.length ? '<div class="sup">' + supHtml + '</div>' : '') + '</div>';
@@ -748,7 +749,7 @@ function renderGemShop(b, idx, lv, rows) {
   for (const k of ['skill', 'spirit', 'support']) for (const e of groups[k]) if (!owned[e.g] && !e.locked && !e.soon) usable.push(e.g);
   if (idx === S.phaseIdx) NOW.gemsMissing = usable;
   const bulk = usable.length ? '<button class="mini gsbulk" data-act="gemsBulk" data-names="' + esc(usable.join('|')) + '">I already have all ' + usable.length + ' usable now</button>' : '';
-  const scan = '<div class="gsscan">Open the skills window, character panel (C) or passive tree in game and press <b>Ctrl+Shift+C</b> (without copying anything first) to scan it. For a support gem, hover it and press it again. <button class="mini" data-act="scanGems">Scan now</button></div>';
+  const scan = '<div class="gsscan" title="Open the skills window, character panel (C) or passive tree and press Ctrl+Shift+C without copying anything first. For a support gem, hover it and press again.">Scan in game: <b>Ctrl+Shift+C</b> with the skills window open. <button class="mini" data-act="scanGems">Scan now</button></div>';
   $('gemshop').innerHTML = pick + scan + bulk + html.join('') + '<div class="dim gsh">' + how + ' <button class="mini" data-act="readClip">Read copied item</button> Or click a gem to tick it.</div>';
 }
 
@@ -1290,7 +1291,7 @@ function renderResFix() {
   d.className = 'resfix';
   d.innerHTML = '<b>Fix ' + RF.el + ' first.</b> ' + (RF.itemName ? 'Your ' + esc(RF.slotName) + ' (' + esc(RF.itemName) + ') has ' + (RF.has ? RF.has + '%' : 'no') + ' ' + RF.el + ' resist.' : 'Your ' + esc(RF.slotName) + ' slot is empty.') +
     ' A replacement around your level can roll about +' + RF.add + '%, taking you to ~' + RF.after + '%.' + (RF.second ? ' You are ' + RF.short + '% short, so plan on your ' + esc(RF.second.slotName) + ' too.' : '') +
-    ' <button class="mini" data-act="trade" data-slot="' + esc(RF.slot) + '">Find ' + esc(RF.slotName) + '</button>' + (RF.from === 'estimate' ? ' <span class="dim">(estimate from saved gear; scan your character panel for exact numbers)</span>' : '');
+    ' <button class="mini" data-act="trade" data-slot="' + esc(RF.slot) + '">Find ' + esc(RF.slotName) + '</button>' + (RF.from === 'estimate' ? ' <span class="dim" title="Estimated from saved gear. Scan your character panel (Ctrl+Shift+C) for exact numbers.">(estimate)</span>' : '');
   el.appendChild(d);
 }
 
@@ -1629,10 +1630,10 @@ function toast(text) {
 // ---------- dashboard layout: action rail on the left, tabs on the right ----------
 const TABS = [
   ['tree', 'Tree & Gear', ['tree', 'passives', 'attrs', 'asc', 'res', 'gear', 'flasks']],
-  ['quests', 'Quests', ['quests']],
-  ['notes', 'Notes', ['tips']],
+  ['quests', 'Quests & Notes', ['quests', 'tips']],
 ];
 const RAIL_SECS = ['skills', 'gems', 'vendor', 'next'];
+const RAIL_OPEN = ['skills']; // the others fold to one-line headers; click to open (remembered)
 let TAB = localStorageSafe('tab:' + pid) || 'tree';
 function tabOf(sec) { const t = TABS.find(([, , s]) => s.includes(sec)); return t ? t[0] : null; }
 function showTab(k) {
@@ -1642,7 +1643,7 @@ function showTab(k) {
   document.querySelectorAll('.tabbar [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === k));
   const secs = TABS.find((t) => t[0] === k)[2];
   document.querySelectorAll('.tabpane section[data-sec]').forEach((s) => s.classList.toggle('tabhide', !secs.includes(s.dataset.sec)));
-  const foot = document.querySelector('.tabpane > footer'); if (foot) foot.classList.toggle('tabhide', k !== 'notes');
+  const foot = document.querySelector('.tabpane > footer'); if (foot) foot.classList.toggle('tabhide', k !== 'quests');
   const pane = document.querySelector('.tabpane'); if (pane) pane.scrollTop = 0;
   if (typeof render === 'function' && S) requestAnimationFrame(() => render());
 }
@@ -1661,7 +1662,7 @@ function setupTabs() {
   const rail = document.createElement('div'); rail.className = 'rail';
   ['captureBar', 'now', 'item', 'loot'].forEach((id) => { const e = $(id); if (e) rail.appendChild(e); });
   // Gems live under Next steps on the left, always visible (not a tab). A copied item card sits above them.
-  for (const n of RAIL_SECS) { const sec = document.querySelector('section[data-sec="' + n + '"]'); if (sec) { sec.classList.remove('closed'); sec.classList.add('railsec'); rail.appendChild(sec); } }
+  for (const n of RAIL_SECS) { const sec = document.querySelector('section[data-sec="' + n + '"]'); if (sec) { sec.classList.add('railsec'); if (RAIL_OPEN.includes(n)) sec.classList.remove('closed'); else { sec.classList.add('railfold'); if (localStorageSafe(secKey(n)) !== 'open') sec.classList.add('closed'); } rail.appendChild(sec); } }
   const area = document.createElement('div'); area.className = 'tabarea';
   const bar = document.createElement('nav'); bar.className = 'tabbar';
   bar.innerHTML = TABS.map(([k, l]) => '<button data-tab="' + k + '"><span>' + l + '</span><i class="tbadge" id="tb-' + k + '"></i></button>').join('');
