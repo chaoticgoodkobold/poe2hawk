@@ -196,6 +196,10 @@ function render() {
   }
   const HA = haveAttrs(b, ph);
   const reqs = [];
+  // gem levels: what you have (from a skills-window scan or a copied gem) vs the highest your level allows
+  const GL = S.player.gemLevels || {};
+  let maxGl = 1; for (let k = 0; k < GEM_LV_REQ.length; k++) if (GEM_LV_REQ[k] <= lv) maxGl = k + 1;
+  const cuts = [];
   $('skills').innerHTML = gemRows.map(([skill, sups, ws, tag]) => {
     const isNew = prev && !prevSkills.has(skill);
     const ps = prevSkills.get(skill);
@@ -214,6 +218,13 @@ function render() {
       (tag === 'swap' ? '<span class="swapb">off if Spirit is short</span>' : '') +
       (u && u.level > 1 ? '<span class="lvb" title="' + (locked ? 'Unlocks at character level ' + u.level : 'Unlocked') + ' (tier ' + u.tier + ' gem)">Lv ' + u.level + '</span>' : '') +
       (() => {
+        if (locked || !u) return '';
+        const cur = GL[skill];
+        if (cur == null) return '<span class="glb dim" title="Gem level unknown. Scan the skills window (Ctrl+Shift+C) or Ctrl+C the gem. Your level allows ' + maxGl + '.">?/' + maxGl + '</span>';
+        if (cur < maxGl) cuts.push({ skill, cur, max: maxGl, row: gemRows.findIndex((g) => g[0] === skill), minion: (u.tags || []).includes('minion') });
+        return '<span class="glb' + (cur < maxGl ? ' behind' : '') + '" title="Gem level ' + cur + ' of ' + maxGl + ' your character level allows">' + cur + '/' + maxGl + '</span>';
+      })() +
+      (() => {
         const r = !locked && gemReq(skill, lv);
         if (!r || !(r.str || r.dex || r.int)) return '';
         reqs.push(r);
@@ -230,6 +241,10 @@ function render() {
       (u && u.level > lv ? ' <span class="sp">Lv ' + u.level + '</span>' : '') +
       (sups.length ? ' <span class="sp">' + sups.map(esc).join(' · ') + '</span>' : '') + '</div>';
   }).join('') || '<span class="dim">No skills for this stage.</span>';
+  // Cut next: main skill (first row) first, then minion gems (higher level also costs less Spirit), then the rest.
+  cuts.sort((x, y) => (x.row === 0 ? 0 : x.minion ? 1 : 2) - (y.row === 0 ? 0 : y.minion ? 1 : 2) || (y.max - y.cur) - (x.max - x.cur));
+  NOW.cut = !viewIdx || viewIdx === S.phaseIdx ? (cuts.length ? 'Cut <b>' + esc(cuts[0].skill) + '</b> to <b>Lv ' + cuts[0].max + '</b> <span class="dim">(now ' + cuts[0].cur + ')</span>' + (cuts.length > 1 ? ' <span class="dim">· then ' + cuts.slice(1, 3).map((c) => esc(c.skill)).join(', ') + '</span>' : '')
+    : (gemRows.some(([sk]) => GL[sk] != null) ? null : 'Scan your skills window (open it, Ctrl+Shift+C) so the overlay knows your gem levels')) : NOW.cut;
   GEM_NEED = reqs.length ? { gemLv: reqs[0].gemLv, str: Math.max(...reqs.map((r) => r.str)), dex: Math.max(...reqs.map((r) => r.dex)), int: Math.max(...reqs.map((r) => r.int)), have: HA } : null;
   renderNext(b, idx, lv);
   renderQuests();
@@ -854,6 +869,7 @@ function renderNow() {
   add(70, 'Passive', NOW.passive, '', 'passives');
   if (NOW.drift) add(/Ctrl\+click/.test(NOW.drift) ? 72 : 20, 'Tree sync', NOW.drift, /Ctrl\+click/.test(NOW.drift) ? 'warn' : 'soft', 'passives');
   add(60, 'Gem', NOW.gem, '', 'gems');
+  if (NOW.cut) add(/^Cut /.test(NOW.cut) ? 66 : 15, /^Cut /.test(NOW.cut) ? 'Cut next' : 'Gem levels', NOW.cut, /^Cut /.test(NOW.cut) ? '' : 'soft', 'skills');
   add(50, 'Quest', NOW.quest, '', 'quests');
   add(20, 'Next stage', NOW.stage, 'soft', 'next');
   add(65, 'Flask', NOW.flask, '', 'flasks');

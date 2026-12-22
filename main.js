@@ -342,6 +342,9 @@ async function scanGems() {
       if (text == null) throw new Error('Windows OCR: ' + (lastOcrError.split(/\r?\n/).find((l) => l.trim()) || 'did not run').slice(0, 120));
       const hits = gemScan.findGems(text, scanCandidates(i));
       for (const g of hits) markGem(i, g);
+      // gem levels next to the names in the skills window
+      const lvls = gemScan.findLevels(text, [...new Set(BUILDS[i].phases.flatMap((ph) => ph.gems.map(([sk]) => sk)))]);
+      if (Object.keys(lvls).length) { const p0 = state.players[i]; p0.gemLevels = Object.assign({}, p0.gemLevels || {}, lvls); }
       // the same picture also feeds the character panel, the passive point counter and the quest list
       const p = state.players[i];
       const extra = [];
@@ -508,7 +511,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
 
@@ -913,7 +916,12 @@ function readClipboardInner(manual) {
     return;
   }
   lastClip = text;
-  if (/Gem/i.test(item.itemClass) && !/^Uncut /i.test(item.name)) onGemCopied(item.name);
+  if (/Gem/i.test(item.itemClass) && !/^Uncut /i.test(item.name)) {
+    onGemCopied(item.name);
+    // a copied cut gem says its level ("Level: 9"): remember it for whoever uses that skill
+    const lm = String(item.raw || text).match(/^Level:\s*(\d{1,2})/m);
+    if (lm) BUILDS.forEach((b, k) => { if (b.phases.some((ph) => ph.gems.some(([sk]) => sk === item.name))) { const q = state.players[k]; q.gemLevels = Object.assign({}, q.gemLevels || {}, { [item.name]: +lm[1] }); } });
+  }
   lastItem = item;
   const results = BUILDS.map((b, i) => engine.evaluate(item, b, state.players[i]));
   lastEval = { at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, itemClass: item.itemClass, results };

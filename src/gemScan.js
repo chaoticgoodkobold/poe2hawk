@@ -55,4 +55,29 @@ function findGems(text, names) {
   return found;
 }
 
-module.exports = { findGems, norm, fixToken };
+// Gem levels from a skills-window scan: a found gem name with "Lv 9", "Lvl 9" or "Level 9" on its line or the
+// next two lines. OCR reads "l" as "i" or "1" at times ("Lvi 46"), so those are accepted too.
+function findLevels(text, names) {
+  const raw = String(text).split(/\r?\n/);
+  const lines = raw.map((l) => norm(l).split(' ').filter(Boolean).map(fixToken));
+  const LV = /\b(?:lv[li1i]?|level)\s*[.:]?\s*(\d{1,2})\b/i;
+  const out = {};
+  for (const name of names) {
+    const want = norm(name).split(' ').filter(Boolean);
+    for (let li = 0; li < lines.length && out[name] == null; li++) {
+      const tok = lines[li];
+      let at = -1;
+      for (let i = 0; i + want.length <= tok.length && at < 0; i++) {
+        let ok = true;
+        for (let k = 0; k < want.length && ok; k++) ok = tokenOk(want[k], tok[i + k]);
+        const next = tok[i + want.length];
+        if (ok && !(next && NUMERAL.test(next) && !NUMERAL.test(want[want.length - 1]))) at = i;
+      }
+      if (at < 0) continue;
+      for (const l of [raw[li], raw[li + 1], raw[li + 2]]) { const m = String(l || '').match(LV); if (m && +m[1] >= 1 && +m[1] <= 40) { out[name] = +m[1]; break; } }
+    }
+  }
+  return out;
+}
+
+module.exports = { findGems, findLevels, norm, fixToken };
