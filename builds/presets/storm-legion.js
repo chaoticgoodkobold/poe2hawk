@@ -105,7 +105,7 @@ module.exports = {
   "tips": [
     "Lightning variant of Flame Wall Legion: same tree, gear and defences, but from level 46 the damage is Skeletal Storm Mages instead of Raging Spirits and Arsonists.",
     "Made for a duo with a lightning partner (Lightning Arrow Deadeye): every Storm Mage hit can shock, and Lightning Exposure plus the Magus's Elemental Weakness lower lightning resistance for both of you.",
-    "Buttons: none while mapping. Pain Offering on bosses. The Demon Magus casts your curse and spells.",
+    "Buttons: Orb of Storms (drop it and keep moving), Pain Offering on bosses. The Demon Magus casts Elemental Weakness and Lightning Conduit (Spark until 52).",
     "Spirit is the limit: level the Storm Mage gem before adding more mages, higher gem levels cost less Spirit.",
     "Trade-offs vs Flame Wall Legion: the Hound and Altered Flesh are fire-themed and help less, Muster has fewer types, and early clear is slower until you have 3+ Storm Mages.",
     "Defence order: resistances to 75% first, then life, then Energy Shield. Chaos resistance toward 60% at endgame. Dousing Charm first."
@@ -735,8 +735,14 @@ module.exports = {
         "dex": 0,
         "int": 95
       },
-      "note": "Lightning switch: drop Flame Wall, Raging Spirits and Arsonists and put that Spirit into Skeletal Storm Mages (as many as Spirit allows). Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage and Warrior (3 types, Muster 21% more). The Demon Magus casts Elemental Weakness and Orb of Storms for you. Your only button is Pain Offering on bosses.",
+      "note": "Lightning switch: drop Flame Wall, Raging Spirits and Arsonists and put that Spirit into Skeletal Storm Mages (as many as Spirit allows). Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage and Warrior (3 types, Muster 21% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Elemental Weakness and Spark (Lightning Conduit from 52) for you. Pain Offering on bosses.",
       "gems": [
+        [
+          "Orb of Storms",
+          [
+            "Lasting Shock"
+          ]
+        ],
         [
           "Skeletal Storm Mage",
           [
@@ -774,7 +780,7 @@ module.exports = {
           "Demon Magus",
           [
             "Elemental Weakness",
-            "Orb of Storms"
+            "Spark"
           ]
         ]
       ],
@@ -1049,8 +1055,15 @@ module.exports = {
         "dex": 0,
         "int": 110
       },
-      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). The Demon Magus casts Elemental Weakness and Orb of Storms for you, then Lightning Conduit. Your only button is Pain Offering on bosses.",
+      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Elemental Weakness and Lightning Conduit for you. Pain Offering on bosses.",
       "gems": [
+        [
+          "Orb of Storms",
+          [
+            "Lasting Shock",
+            "Shock Conduction I"
+          ]
+        ],
         [
           "Skeletal Storm Mage",
           [
@@ -1103,7 +1116,6 @@ module.exports = {
           "Demon Magus",
           [
             "Elemental Weakness",
-            "Orb of Storms",
             "Lightning Conduit"
           ]
         ]
@@ -1404,8 +1416,15 @@ module.exports = {
         "dex": 0,
         "int": 125
       },
-      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). The Demon Magus casts Elemental Weakness and Orb of Storms for you, then Lightning Conduit. Your only button is Pain Offering on bosses.",
+      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Elemental Weakness and Lightning Conduit for you. Pain Offering on bosses.",
       "gems": [
+        [
+          "Orb of Storms",
+          [
+            "Lasting Shock",
+            "Shock Conduction I"
+          ]
+        ],
         [
           "Skeletal Storm Mage",
           [
@@ -1458,7 +1477,6 @@ module.exports = {
           "Demon Magus",
           [
             "Elemental Weakness",
-            "Orb of Storms",
             "Lightning Conduit"
           ]
         ]
@@ -1776,8 +1794,15 @@ module.exports = {
         "dex": 0,
         "int": 140
       },
-      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). The Demon Magus casts Elemental Weakness and Orb of Storms for you, then Lightning Conduit. Your only button is Pain Offering on bosses. Lightning Mastery on the Storm Mages once you have it. Upgrade the sceptre for minion levels and Spirit before anything else.",
+      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Elemental Weakness and Lightning Conduit for you. Pain Offering on bosses. Lightning Mastery on the Storm Mages once you have it. Upgrade the sceptre for minion levels and Spirit before anything else.",
       "gems": [
+        [
+          "Orb of Storms",
+          [
+            "Lasting Shock",
+            "Shock Conduction I"
+          ]
+        ],
         [
           "Skeletal Storm Mage",
           [
@@ -1831,7 +1856,6 @@ module.exports = {
           "Demon Magus",
           [
             "Elemental Weakness",
-            "Orb of Storms",
             "Lightning Conduit"
           ]
         ]
@@ -2199,8 +2223,15 @@ module.exports = {
         "dex": 0,
         "int": 150
       },
-      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). The Demon Magus casts Elemental Weakness and Orb of Storms for you, then Lightning Conduit. Your only button is Pain Offering on bosses. Lightning Mastery on the Storm Mages once you have it. Upgrade the sceptre for minion levels and Spirit before anything else.",
+      "note": "Army: as many Storm Mages as Spirit allows for damage, plus one of each other type. Undead types: Storm Mage, Frost Mage, Warrior, Brute and Cleric (5 types, Muster 35% more). Your one button is Orb of Storms: drop it where you fight and keep moving; it shocks everything near it, which also helps a lightning partner. The Demon Magus casts Elemental Weakness and Lightning Conduit for you. Pain Offering on bosses. Lightning Mastery on the Storm Mages once you have it. Upgrade the sceptre for minion levels and Spirit before anything else.",
       "gems": [
+        [
+          "Orb of Storms",
+          [
+            "Lasting Shock",
+            "Shock Conduction I"
+          ]
+        ],
         [
           "Skeletal Storm Mage",
           [
@@ -2254,7 +2285,6 @@ module.exports = {
           "Demon Magus",
           [
             "Elemental Weakness",
-            "Orb of Storms",
             "Lightning Conduit"
           ]
         ]
