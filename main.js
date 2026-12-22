@@ -211,6 +211,50 @@ function scanCandidates(i) {
   return [...names].filter((g) => !owned.has(g.toLowerCase()));
 }
 // Find the word "Resistances" on a piece of the screenshot, crop the row of numbers under it, enlarge, read left to right.
+// Passive tree open: the "Skill points" number sits at the far right of its label and often drops out of a
+// full-screen read, so find the label and read the strip to its right (and the weapon set rows under it) zoomed in.
+async function readPointsStrip(file, piece, tmp) {
+  const out = await runOcr(file, true);
+  if (!out) return null;
+  const words = screenRead.parseBoxes(out);
+  const lab = words.filter((w) => /^points:?$/i.test(w.text) && !words.some((v) => v.line === w.line && /ascend/i.test(v.text))).sort((p, q) => p.y - q.y)[0]; // the skill points row is the top one
+  if (!lab) return null;
+  const sz = piece.getSize();
+  const x0 = Math.max(0, Math.round(lab.x + lab.w + lab.h * 0.6)), x1 = Math.min(sz.width, Math.round(lab.x + lab.w * 4.5));
+  const y0 = Math.max(0, Math.round(lab.y - lab.h * 0.4)), y1 = Math.min(sz.height, Math.round(lab.y + lab.h * 2.2));
+  if (x1 - x0 < 10 || y1 - y0 < 6) return null;
+  // Windows OCR skips a lone digit, so: scale the strip to 300 px tall, make it dark text on white,
+  // and put a printed word ("Points") in front of it. Then it reads "Points 4".
+  const H = 300;
+  let crop = piece.crop({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
+  const W = Math.round((x1 - x0) * H / (y1 - y0));
+  crop = crop.resize({ width: W, height: H, quality: 'best' });
+  const label = nativeImage.createFromPath(path.join(__dirname, 'assets', 'ocr-label.png'));
+  const ls = label.getSize();
+  const lb = label.resize({ width: Math.round(ls.width * H / ls.height), height: H }).toBitmap();
+  const LW = Math.round(ls.width * H / ls.height);
+  const cb = crop.toBitmap();
+  // threshold, then keep only the ink (the number) so it sits right after the word
+  const ink = (x, y) => { const si = (y * W + x) * 4; return (cb[si] + cb[si + 1] + cb[si + 2]) / 3 > 150; };
+  let bx0 = W, bx1 = -1, by0 = H, by1 = -1;
+  for (let y = 2; y < H - 2; y++) for (let x = 0; x < W; x++) if (ink(x, y)) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
+  if (bx1 < 0) return null;
+  // scale the number to the printed word's height (about 100 px, from y 95) so OCR reads them as one line
+  const TH = 100, TY = 95, sc = TH / (by1 - by0 + 1), IW = Math.max(1, Math.round((bx1 - bx0 + 1) * sc)), gap = 45;
+  const outW = LW + gap + IW + 60, buf = Buffer.alloc(outW * H * 4, 255);
+  for (let y = 0; y < H; y++) lb.copy(buf, y * outW * 4, y * LW * 4, (y + 1) * LW * 4);
+  for (let y = 0; y < TH; y++) for (let x = 0; x < IW; x++) {
+    if (!ink(bx0 + Math.floor(x / sc), by0 + Math.floor(y / sc))) continue;
+    const di = ((TY + y) * outW + LW + gap + x) * 4; buf[di] = buf[di + 1] = buf[di + 2] = 0;
+  }
+  const f2 = file.replace(/\.png$/, '-pts.png');
+  fs.writeFileSync(f2, nativeImage.createFromBitmap(buf, { width: outW, height: H }).toPNG()); tmp.push(f2);
+  const t = await runOcr(f2, false);
+  try { fs.writeFileSync(path.join(__dirname, 'logs', 'last-scan-points.txt'), new Date().toISOString() + '\n' + (t || '(nothing)')); } catch (_) {}
+  const n = String(t || '').replace(/points/ig, ' ').replace(/[Oo]/g, '0').replace(/[lI|]/g, '1').match(/\b(\d{1,3})\b/);
+  return n ? +n[1] : null;
+}
+
 async function readResistStrip(file, piece, tmp) {
   const out = await runOcr(file, true);
   if (!out) return null;
@@ -270,6 +314,7 @@ async function scanGems() {
       const pieceH = Math.ceil(ps.height / 2) + 80;
       let text = '';
       let resist = null;
+      let ptsZoom = null;
       for (const y0 of [0, Math.max(0, ps.height - pieceH)]) {
         let piece = part.crop({ x: 0, y: y0, width: ps.width, height: Math.min(pieceH, ps.height - y0) });
         const q = piece.getSize();
@@ -282,6 +327,7 @@ async function scanGems() {
         text += t + '\n';
         // Character panel open: the resist numbers are small, so find the label and read that strip again, zoomed in.
         if (!resist && /resistances/i.test(t)) { try { resist = await readResistStrip(f, piece, tmp); } catch (_) {} }
+        if (ptsZoom == null && /skill\s+points/i.test(t)) { try { ptsZoom = await readPointsStrip(f, piece, tmp); } catch (_) {} }
       }
       // Keep what the last scan saw (a small picture and the text it read) next to the app, for troubleshooting.
       try {
@@ -301,8 +347,8 @@ async function scanGems() {
       const extra = [];
       const sheet = screenRead.readCharSheet(text + (resist && resist.attrText ? '\n' + resist.attrText : ''), resist && resist.res);
       if (sheet) { p.sheet = Object.assign({}, p.sheet || {}, sheet, { at: Date.now(), level: p.level }); extra.push(sheet.res ? 'resists' : null, sheet.attrs ? 'attributes' : null, sheet.life ? 'life' : null); }
-      const pts = screenRead.readPassivePoints(text);
-      if (pts) { p.treePoints = Object.assign({ at: Date.now() }, pts); extra.push(pts.unspent + ' unspent point' + (pts.unspent === 1 ? '' : 's')); }
+      const pts = screenRead.readPassivePoints(text + (ptsZoom != null ? '\nSKILL POINTS: ' + ptsZoom : ''));
+      if (pts) { p.treePoints = Object.assign({ at: Date.now(), level: p.level }, pts); extra.push(pts.unspent + ' unspent point' + (pts.unspent === 1 ? '' : 's')); }
       const qkeys = screenRead.readQuests(text, QUESTS).filter((k) => !questView().find((q) => q.key === k && q.done));
       for (const k of qkeys) state.questManual[k] = true;
       if (qkeys.length) extra.push(qkeys.length + ' quest' + (qkeys.length === 1 ? '' : 's'));
@@ -462,7 +508,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
 
@@ -935,6 +981,12 @@ function startLog() {
   });
   watcher.on('passive', (ev) => {
     if (!trackingLive) return;
+    // A node "allocated" that we already count as taken proves the game refunded it earlier without a log line.
+    if (ev.kind === 'allocated' && !ev.backfill) {
+      const node = tracker.sid[ev.id];
+      const owner = node == null ? -1 : tracker.taken.findIndex((s) => s.has(node));
+      if (owner >= 0) { state.players[owner].treeDrift = { at: Date.now(), name: ev.name }; push(owner); saveState(); }
+    }
     const i = tracker.apply(ev.kind, ev.id, ev.name);
     if (i >= 0 && !ev.backfill) { push(i); saveState(); }
   });
@@ -988,6 +1040,7 @@ ipcMain.on('action', (e, a) => {
     case 'treeToggle': {
       const n = +a.node; if (!tracker.taken[i] || !Number.isFinite(n)) return;
       if (tracker.taken[i].has(n)) tracker.taken[i].delete(n); else tracker.taken[i].add(n);
+      p.treeDrift = null; // you've reviewed the tree
       break;
     }
     case 'collapse': p.collapsed = !p.collapsed; break;

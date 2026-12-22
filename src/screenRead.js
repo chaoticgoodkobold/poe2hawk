@@ -86,9 +86,12 @@ function readPassivePoints(text) {
   const t = String(text || '');
   let m = t.match(/(\d{1,3})\s+(?:passive\s+)?(?:skill\s+)?points?\s+(?:left|remaining|available|to spend)/i);
   if (!m) m = t.match(/passive (?:skill )?points?(?: left| remaining| available)?[^\d\n]{0,6}(\d{1,3})\b/i);
+  // 1.0 tree header: "+ SKILL POINTS: 4" (and "WEAPON SET: 8 (8)" twice, then "ASCENDANCY POINTS: 0")
+  if (!m) m = t.match(/(?:^|\n)[^\n\d]{0,4}skill points:?[ \t]*(\d{1,3})\b/i);
   if (!m) return null;
   const weapon = t.match(/(\d{1,3})\s+weapon set (?:passive )?(?:skill )?points?/i) || t.match(/weapon set (?:passive )?(?:skill )?points?[^\d\n]{0,6}(\d{1,3})\b/i);
-  return { unspent: num(m[1]), weapon: weapon ? num(weapon[1]) : null };
+  const sets = [...t.matchAll(/weapon set:?[ \t]*(\d{1,2})\s*\((\d{1,2})\)/gi)].map((x) => ({ free: +x[1], total: +x[2] }));
+  return { unspent: num(m[1]), weapon: weapon ? num(weapon[1]) : (sets.length ? sets.reduce((s, x) => s + x.free, 0) : null), sets: sets.length ? sets : null };
 }
 
 // Quest list: a quest counts as done when its name or area sits on a line that also says complete/finished.

@@ -414,6 +414,20 @@ function computeTreeState(b, idx) {
   tv.dist = guideDistances(tv.guide, tv.taken, tv.start);
 }
 
+// Tracked tree vs what the game allows: one point per level after 1, plus 2 weapon set points per Book quest done.
+// The last passive-tree scan (Ctrl+Shift+C) tells us the unspent points; without one we can only check the upper bound.
+function treeDrift() {
+  const lv = S.player.level || 1;
+  const wsp = (S.quests || []).filter((q) => q.done && /Weapon Set Passive/.test(q.reward)).length * 2;
+  const max = lv - 1 + wsp;
+  const taken = (S.player.taken || []).length;
+  const tp = S.player.treePoints;
+  const fresh = tp && tp.unspent != null && Date.now() - tp.at < 6 * 3600e3 && (!tp.level || tp.level === lv);
+  const unspent = fresh ? tp.unspent : null;
+  const diff = taken + (unspent || 0) - max; // > 0: overlay counts points the game took back; < 0 (with a scan): it missed some
+  return { max, taken, unspent, diff, fresh, scanAt: tp && tp.at };
+}
+
 function renderPassives(b, idx) {
   const ph = b.phases[idx];
   const live = idx === S.phaseIdx;
@@ -422,7 +436,13 @@ function renderPassives(b, idx) {
   if (!TREE || !ph.tree) { renderTicks('passives', 'p', ph.passives, 5, 'passCount'); return; }
   computeTreeState(b, idx);
   const takenInGuide = tv.stageTaken, stageSize = tv.stageSize;
-  $('passCount').textContent = takenInGuide + '/' + stageSize + ' guide points' + (tv.ahead ? ' · planning ahead' : '') + (S.player.tracking ? '' : ' · waiting for log');
+  const TD = treeDrift();
+  $('passCount').textContent = takenInGuide + '/' + stageSize + ' guide points' + (TD.unspent != null ? ' · ' + TD.unspent + ' unspent' : '') + (tv.ahead ? ' · planning ahead' : '') + (S.player.tracking ? '' : ' · waiting for log');
+  if (live) {
+    NOW.drift = null;
+    const dr = S.player.treeDrift;
+    if (dr && Date.now() - dr.at < 3 * 3600e3) NOW.drift = 'You just took <b>' + esc(dr.name) + '</b> again, so the game refunded it earlier without logging it. Other refunds may be missing too: check the tree and Ctrl+click any node you no longer have.';
+  }
   if (live) { NOW.prog = NOW.prog || {}; NOW.prog.pass = [takenInGuide, stageSize]; NOW.passStat = { taken: takenInGuide, size: stageSize, refund: tv.refund.size, off: tv.off.size }; }
   const big = [...tv.guide].filter((n) => !tv.taken.has(n) && [1, 2, 3].includes(TREE.nodes[n][2]));
   big.sort((x, y) => (tv.dist.get(x) ?? 99) - (tv.dist.get(y) ?? 99));
@@ -476,7 +496,8 @@ function renderTree(b, idx) {
 function renderMiniTree(b, idx) {
   const ph = b.phases[idx];
   computeTreeState(b, idx);
-  $('miniCount').textContent = ph.tree ? 'Tree: ' + tv.stageTaken + ' of ' + tv.stageSize + ' taken' + (tv.refund.size ? ', ' + tv.refund.size + ' to refund' : '') + (tv.off.size ? ', ' + tv.off.size + ' off guide' : '') : 'No tree for this stage';
+  const TDm = treeDrift();
+  $('miniCount').textContent = ph.tree ? 'Tree: ' + tv.stageTaken + ' of ' + tv.stageSize + ' taken' + (TDm.unspent ? ', ' + TDm.unspent + ' unspent' : '') + (S.player.treeDrift && Date.now() - S.player.treeDrift.at < 3 * 3600e3 ? ', may be out of sync' : '') + (tv.refund.size ? ', ' + tv.refund.size + ' to refund' : '') + (tv.off.size ? ', ' + tv.off.size + ' off guide' : '') : 'No tree for this stage';
   const keep = { cx: tv.cx, cy: tv.cy, scale: tv.scale };
   fitTree('miniTree');
   drawTree('miniTree');
@@ -827,6 +848,7 @@ function renderNow() {
   const tp = S.player.treePoints;
   if (tp && tp.unspent > 0 && Date.now() - tp.at < 30 * 60 * 1000) add(78, 'Points', '<b>' + tp.unspent + '</b> unspent passive point' + (tp.unspent > 1 ? 's' : '') + (tp.weapon ? ' + <b>' + tp.weapon + '</b> weapon set' : '') + ' <span class="dim">· seen ' + ago(tp.at) + '</span>', 'warn', 'passives');
   add(70, 'Passive', NOW.passive, '', 'passives');
+  if (NOW.drift) add(/Ctrl\+click/.test(NOW.drift) ? 72 : 20, 'Tree sync', NOW.drift, /Ctrl\+click/.test(NOW.drift) ? 'warn' : 'soft', 'passives');
   add(60, 'Gem', NOW.gem, '', 'gems');
   add(50, 'Quest', NOW.quest, '', 'quests');
   add(20, 'Next stage', NOW.stage, 'soft', 'next');
