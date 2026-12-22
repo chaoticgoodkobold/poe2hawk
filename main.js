@@ -1503,6 +1503,9 @@ function snapKey(i) {
 function saveSnap(i) {
   const p = state.players[i]; if (!p) return;
   state.buildSnaps = state.buildSnaps || {};
+  // An empty slot (no character linked, nothing tracked) never overwrites a saved character's progress.
+  const old = state.buildSnaps[snapKey(i)];
+  if (!p.charName && !((tracker.taken && tracker.taken[i]) || new Set()).size && old && old.charName) return;
   state.buildSnaps[snapKey(i)] = { charName: p.charName, level: p.level, equipped: p.equipped || {}, ticks: p.ticks || {}, gemsOwned: p.gemsOwned || {}, variants: p.variants || {},
     taken: [...((tracker.taken && tracker.taken[i]) || [])], asc: [...((tracker.asc && tracker.asc[i]) || [])], at: Date.now() };
 }
