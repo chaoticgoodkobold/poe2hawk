@@ -1611,9 +1611,13 @@ function loadSnap(i, newCls) {
     }
     return false;
   }
-  Object.assign(state.players[i], { charName: sn.charName || '', level: sn.level || 1, equipped: sn.equipped || {}, ticks: sn.ticks || {}, gemsOwned: sn.gemsOwned || {}, variants: sn.variants || {} });
-  if (tracker.taken && tracker.taken[i]) for (const n of sn.taken || []) tracker.taken[i].add(n);
-  if (tracker.asc && tracker.asc[i]) for (const n of sn.asc || []) tracker.asc[i].add(n);
+  // Same character on a same-class build it played before: the character's own things (gear, gems, tree, level) come
+  // from whichever save is newer, and only the build's checklist ticks and options come from this build's save.
+  const prevC = from && from.key !== snapKey(i) && from.cls === (newCls || '') ? (state.buildSnaps || {})[from.key] : null;
+  const src = prevC && prevC.charName && sn.charName && prevC.charName.toLowerCase() === sn.charName.toLowerCase() && (prevC.at || 0) > (sn.at || 0) ? prevC : sn;
+  Object.assign(state.players[i], { charName: src.charName || '', level: src.level || 1, equipped: src.equipped || {}, ticks: sn.ticks || {}, gemsOwned: src.gemsOwned || {}, variants: sn.variants || {} });
+  if (tracker.taken && tracker.taken[i]) for (const n of src.taken || []) tracker.taken[i].add(n);
+  if (tracker.asc && tracker.asc[i]) for (const n of src.asc || []) tracker.asc[i].add(n);
   return true;
 }
 function rememberLinks(b, urls) {
