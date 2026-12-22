@@ -933,8 +933,10 @@ function equipLast(i) {
     const cur = Array.isArray(p.equipped.ring) ? p.equipped.ring.filter(Boolean).filter((x) => x.raw !== lastItem.raw) : [];
     if (cur.length < 2) cur.push(lastItem);
     else {
+      // replace the ring the comparison said it beats (R1 or R2), else the weaker one
+      const ri = r.ringCmp ? r.ringCmp.findIndex((c) => c.replace) : -1;
       const s = cur.map((it) => (engine.scoreItem(it, BUILDS[i]) || { total: 0 }).total);
-      cur[s[0] <= s[1] ? 0 : 1] = lastItem;
+      cur[ri >= 0 ? ri : s[0] <= s[1] ? 0 : 1] = lastItem;
     }
     p.equipped.ring = cur;
   } else p.equipped[r.slot] = lastItem;

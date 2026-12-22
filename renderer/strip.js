@@ -209,18 +209,23 @@ function render() {
     const ps = prevSkills.get(skill);
     const u = gi(skill);
     const locked = u && u.level > lv;
+    // Click a gem to tick it as owned (shared with the Gem shopping list): owned goes dim with a check, needed stays bright.
+    const OWN = new Set(Object.keys(S.player.gemsOwned || {}).map((g) => g.toLowerCase()));
+    const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
     const supHtml = sups.map((s) => {
       const su = gi(s);
+      const own = OWN.has(s.toLowerCase());
       const txt = (prev && ps && !ps.has(s)) ? '<b>' + esc(s) + '</b>' : esc(s);
-      if (su && su.level > lv) return '<span class="lk" title="Tier ' + su.tier + ' support. Tier ' + su.tier + ' uncut support gems start dropping around area level ' + su.level + '.">' + txt + ' <i>~' + su.level + '</i></span>';
-      return txt;
+      const badge = su ? '<i class="tierb" title="Tier ' + su.tier + ' support. Uncut support gems of this tier start dropping around area level ' + (su.level || 1) + '.">' + (ROMAN[su.tier] || su.tier) + ' · Lv ' + (su.level || 1) + '</i>' : '';
+      return '<span class="gpick ' + (own ? 'own' : 'need') + (su && su.level > lv ? ' lk' : '') + '" data-act="gem" data-name="' + esc(s) + '" title="Click to mark ' + (own ? 'not owned' : 'owned') + '">' + (own ? '\u2713 ' : '') + txt + ' ' + badge + '</span>';
     }).join(' · ');
-    return '<div class="gem' + (locked ? ' locked' : '') + '"><span class="s">' + esc(skill) + '</span>' +
+    const ownSkill = OWN.has(skill.toLowerCase());
+    return '<div class="gem' + (locked ? ' locked' : '') + '"><span class="s gpick ' + (ownSkill ? 'own' : 'need') + '" data-act="gem" data-name="' + esc(skill) + '" title="Click to mark ' + (ownSkill ? 'not owned' : 'owned') + '">' + (ownSkill ? '\u2713 ' : '') + esc(skill) + '</span>' +
       (ws ? '<span class="ws">' + esc(ws.replace('set', 'set ')) + '</span>' : '') +
       (isNew && !tag ? '<span class="new">NEW</span>' : '') +
       (tag === 'opt' ? '<span class="optb">optional</span>' : '') +
       (tag === 'swap' ? '<span class="swapb">off if Spirit is short</span>' : '') +
-      (u && u.level > 1 ? '<span class="lvb" title="' + (locked ? 'Unlocks at character level ' + u.level : 'Unlocked') + ' (tier ' + u.tier + ' gem)">Lv ' + u.level + '</span>' : '') +
+      (u ? '<span class="lvb" title="' + (locked ? 'Unlocks at character level ' + (u.level || 1) : 'Unlocked') + ' (tier ' + u.tier + ' gem)">Lv ' + (u.level || 1) + '</span>' : '') +
       (() => {
         if (locked || !u) return '';
         const cur = GL[skill];
@@ -1618,6 +1623,10 @@ function renderItem(ev) {
   if (r.pctTarget != null && r.verdict !== 'skip') info.push(r.pctTarget >= 150 ? 'Beats the guide target' : r.pctTarget + '% of guide target');
   if (!r.hasEquipped && r.kind === 'item' && r.verdict !== 'na') info.push('No worn item saved for this slot');
   if (r.lines && r.verdict !== 'na') info.push(...r.lines);
+  if (r.ringCmp && r.ringCmp.length) {
+    html += '<div class="ringcmp">' + r.ringCmp.map((c) => '<span class="' + (c.replace ? 'rep' : '') + '">vs <b>' + c.tag + '</b> ' + esc(c.name) + ' <i>Lv ' + (c.lv || '?') + '</i> ' +
+      (c.pct == null ? '' : '<b class="' + (c.pct >= 0 ? 'up' : 'down') + '">' + (c.pct >= 0 ? '+' : '') + c.pct + '%</b>') + (c.replace ? ' <em>replaces this one</em>' : '') + '</span>').join('') + '</div>';
+  }
   if (info.length) html += '<ul class="notes">' + info.map((t) => '<li class="' + (/^(Lower|Higher) level|A bit low/.test(t) ? 'lvl' : /^Wrong base|Missing a must/.test(t) ? 'warnl' : '') + '">' + esc(t) + '</li>').join('') + '</ul>';
 
   if (r.matched && r.matched.length) {

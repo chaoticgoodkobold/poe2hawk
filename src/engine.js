@@ -436,9 +436,19 @@ function evaluate(item, build, player) {
   // Wrong defence type: never better than a sidegrade unless it is a big jump over what is worn.
   if (sc.defenceFit === 'off' && (verdict === 'good' || (verdict === 'upgrade' && (pctEq == null || pctEq < 25)))) verdict = 'side';
 
+  // Rings: compare against each worn ring (R1, R2 in the order saved) and say which one it would replace.
+  let ringCmp = null;
+  if (sc.slot === 'ring' && eq) {
+    const worn = (Array.isArray(eq) ? eq : [eq]).filter(Boolean).slice(0, 2);
+    const pNew = priorityScore(item, build, phase, sc.slot);
+    ringCmp = worn.map((w, k) => {
+      const pOld = priorityScore(w, build, phase, sc.slot);
+      return { tag: 'R' + (k + 1), name: w.name, lv: itemLevelOf(w), pct: pOld > 0 ? Math.round(((pNew - pOld) / pOld) * 100) : null, replace: w === eqItem };
+    });
+  }
   const out = {
     kind: 'item', verdict, title: item.name, slot: sc.slot, slotLabel: SLOT_LABEL[sc.slot] || sc.slot,
-    pctEq, pctTarget, matched, notes, total: Math.round(sc.total), hasEquipped: !!eqItem
+    pctEq, pctTarget, matched, notes, total: Math.round(sc.total), hasEquipped: !!eqItem, ringCmp
   };
   out.craft = craftAdvice(item, build, player, out);
   return out;
