@@ -44,7 +44,7 @@ jobs:
         run: |
           VER="${GITHUB_REF_NAME#v}"
           mkdir out
-          (cd "dist/$APP/resources/app" && zip -qr -9 "$GITHUB_WORKSPACE/out/app-update.zip" .)
+          (cd "dist/$APP/resources/app" && zip -qr -9 "$GITHUB_WORKSPACE/out/app-update.zip" . -x 'node_modules/*')  # node_modules ship in the full zip only: the running app holds its .node file open
           (cd out && sha256sum app-update.zip | cut -d' ' -f1 > app-update.zip.sha256)
           (cd dist && zip -qr -9 "$GITHUB_WORKSPACE/out/PoE2-Build-Overlay-$VER.zip" "$APP")
           ls -la out

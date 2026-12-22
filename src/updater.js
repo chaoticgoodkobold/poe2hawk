@@ -40,6 +40,23 @@ function run(cmd, args) {
   return new Promise((resolve, reject) => execFile(cmd, args, { windowsHide: true, timeout: 120000 }, (err) => (err ? reject(err) : resolve())));
 }
 
+// Copies the new files over the app. Files that haven't changed are left alone, and a file Windows has locked
+// (the key listener's .node module is loaded while the app runs) is renamed aside first, which Windows allows.
+function copyOver(src, dst) {
+  for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, ent.name), d = path.join(dst, ent.name);
+    if (ent.isDirectory()) { fs.mkdirSync(d, { recursive: true }); copyOver(s, d); continue; }
+    if (fs.existsSync(d)) {
+      try { const a = fs.readFileSync(s), b = fs.readFileSync(d); if (a.length === b.length && a.equals(b)) continue; } catch (_) {}
+    }
+    try { fs.copyFileSync(s, d); } catch (e) {
+      if (!/EBUSY|EPERM|EACCES/.test(e.code || '')) throw e;
+      fs.renameSync(d, d + '.old-' + Date.now());
+      fs.copyFileSync(s, d);
+    }
+  }
+}
+
 // Downloads, verifies and unpacks the update over appDir. The caller restarts the app afterwards.
 async function install(fetchFn, info, appDir) {
   if (!info.zipUrl || !info.shaUrl) throw new Error('this release has no app-update files');
@@ -59,7 +76,7 @@ async function install(fetchFn, info, appDir) {
   // Windows 10 and 11 ship tar.exe, which unpacks zip files.
   await run(process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar', ['-xf', zipPath, '-C', out]);
   if (!fs.existsSync(path.join(out, 'main.js')) || !fs.existsSync(path.join(out, 'package.json'))) throw new Error('update archive looks wrong, nothing replaced');
-  fs.cpSync(out, appDir, { recursive: true, force: true });
+  copyOver(out, appDir);
   try { fs.rmSync(work, { recursive: true, force: true }); } catch (_) {}
 }
 
