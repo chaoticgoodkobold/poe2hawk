@@ -367,3 +367,5 @@ body.dash .updatebar { grid-column: 1 / -1; }
 .gemsrc { font-style: normal; font-size: 9px; margin-left: 3px; padding: 0 4px; border-radius: 6px; border: 1px solid rgba(232,132,106,0.5); color: #e8846a; }
 .glb { font-size: 9.5px; margin-left: 4px; padding: 0 4px; border-radius: 6px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
 .glb.behind { color: #e8c15a; border-color: rgba(232,193,90,0.45); }
+.equiphint { margin: 6px 10px 2px; font-size: 11.5px; color: #e8c15a; }
+.grow .gflags { flex: 0 0 auto; font-size: 10.5px; }

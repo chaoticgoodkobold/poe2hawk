@@ -301,8 +301,8 @@ function render() {
         '<span class="x" data-act="unequip" data-slot="' + slot + '" title="Clear">x</span>'
       : '<span class="dim">nothing saved</span>';
     const bar = pct != null ? '<span class="gbar" title="' + pct + '% of the guide target"><i style="width:' + Math.max(4, Math.min(100, pct)) + '%" class="' + (pct >= 70 ? 'ok' : pct >= 35 ? 'mid' : 'low') + '"></i></span><span class="gpct">' + Math.min(pct, 999) + '%</span>' : '';
-    const flags = viewing && g ? (g.wrong ? ' <span class="bad">wrong base</span>' : '') + (g.old ? ' <span class="warnc">old</span>' : '') : '';
-    return '<div class="gear-row grow"><div class="gtop"><span class="slot">' + esc(SLOT_LABEL[slot] || slot) + '</span><span class="gworn">' + worn + flags + '</span>' + bar + '</div>' +
+    const flags = viewing && g ? (g.wrong ? ' <span class="bad">wrong base</span>' : '') + (g.stale && items.length ? ' <span class="bad" title="Saved ' + (g.savedAt != null ? 'at Lv ' + g.savedAt : 'from an item made for Lv ' + g.lv) + '. Ctrl+C what you wear now, then Ctrl+V.">re-save</span>' : g.old ? ' <span class="warnc">old</span>' : '') : '';
+    return '<div class="gear-row grow"><div class="gtop"><span class="slot">' + esc(SLOT_LABEL[slot] || slot) + '</span><span class="gworn">' + worn + '</span>' + (flags ? '<span class="gflags">' + flags + '</span>' : '') + bar + '</div>' +
       (tgt ? '<div class="gtgt">' + tgt + '</div>' : '') + '</div>';
   }).join('') || '<span class="dim">No gear targets for this phase.</span>';
 
@@ -874,6 +874,8 @@ function renderNow() {
   add(70, 'Passive', NOW.passive, '', 'passives');
   if (NOW.drift) add(/Ctrl\+click/.test(NOW.drift) ? 72 : 20, 'Tree sync', NOW.drift, /Ctrl\+click/.test(NOW.drift) ? 'warn' : 'soft', 'passives');
   add(60, 'Gem', NOW.gem, '', 'gems');
+  const gs = S.player.gemScan;
+  if (!gs || (S.player.level || 1) - (gs.level || 0) >= 5) add(18, 'Gems', 'Scan your skills window (open it, <b>Ctrl+Shift+C</b>) so owned gems and their levels are current' + (gs ? ' <span class="dim">· last scan at Lv ' + gs.level + '</span>' : ''), 'soft', 'skills');
   if (NOW.cut) add(/^Cut /.test(NOW.cut) ? 66 : 15, /^Cut /.test(NOW.cut) ? 'Cut next' : 'Gem levels', NOW.cut, /^Cut /.test(NOW.cut) ? '' : 'soft', 'skills');
   add(50, 'Quest', NOW.quest, '', 'quests');
   add(20, 'Next stage', NOW.stage, 'soft', 'next');
@@ -1633,6 +1635,7 @@ function renderItem(ev) {
   if (r.craft && r.craft.lines && r.craft.lines.length) {
     html += '<div class="craft' + (r.craft.worth ? '' : ' no') + '"><span class="k">Craft</span><ul>' + r.craft.lines.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul></div>';
   }
+  if (r.slot && r.kind === 'item' && ['upgrade', 'unique', 'good'].includes(r.verdict)) html += '<div class="equiphint">Equipped it? Press <b>Ctrl+V</b> so later comparisons use it.</div>';
   if (r.slot && r.kind === 'item' && r.verdict !== 'na') html += '<button class="edit-only" data-act="equip">I\'m wearing this</button>';
 
   card.innerHTML = html;

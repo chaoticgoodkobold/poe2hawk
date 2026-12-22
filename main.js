@@ -347,6 +347,7 @@ async function scanGems() {
       // gem levels next to the names in the skills window
       const lvls = gemScan.findLevels(text, [...new Set(BUILDS[i].phases.flatMap((ph) => ph.gems.map(([sk]) => sk)))]);
       if (Object.keys(lvls).length) { const p0 = state.players[i]; p0.gemLevels = Object.assign({}, p0.gemLevels || {}, lvls); }
+      if (Object.keys(lvls).length || hits.length) { const p0 = state.players[i]; p0.gemScan = { at: Date.now(), level: p0.level }; for (const g of Object.keys(lvls)) { p0.gemsOwned = p0.gemsOwned || {}; p0.gemsOwned[g] = true; } }
       // the same picture also feeds the character panel, the passive point counter and the quest list
       const p = state.players[i];
       const extra = [];
@@ -516,7 +517,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
 
@@ -563,7 +564,7 @@ function popupForItem(results) {
   results.slice(0, n).forEach((r, i) => {
     const who = BUILDS[i] ? BUILDS[i].label : 'P' + (i + 1);
     if (r.verdict === 'unique') lines.push({ kind: 'unique', tag: 'BUILD UNIQUE', text: r.slotLabel || '', who });
-    else if (r.verdict === 'upgrade') lines.push({ kind: 'upgrade', tag: 'UPGRADE' + (r.pctEq != null ? ' +' + r.pctEq + '%' : ''), text: r.slotLabel || '', who });
+    else if (r.verdict === 'upgrade') lines.push({ kind: 'upgrade', tag: 'UPGRADE' + (r.pctEq != null ? ' +' + r.pctEq + '%' : ''), text: (r.slotLabel || '') + ' · equip, then Ctrl+V', who });
     else if (r.verdict === 'good') lines.push({ kind: 'good', tag: 'GOOD FIT', text: r.slotLabel || '', who });
   });
   showGamePopup(lines);
@@ -596,10 +597,12 @@ function gearCheck(i) {
         if (k in has) has[k] += st.value;
       }
       const missing = (r.matched || []).filter((m) => !m.ok).map((m) => (m.must ? '!' : '') + m.text);
-      const row = { name: it.name, base: it.base, rarity: it.rarity, pct, must, wrong, old: lvGap >= 15, has, lv: it.req && it.req.level || 0, missing };
+      const savedAt = (p.wornAt || {})[slot];
+      const stale = savedAt != null ? p.level - savedAt >= 8 : lvGap >= 8;
+      const row = { name: it.name, base: it.base, rarity: it.rarity, pct, must, wrong, old: lvGap >= 15, stale, savedAt, has, lv: it.req && it.req.level || 0, missing };
       if (!best || (pct || 0) > (best.pct || 0)) best = row;
     }
-    out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: worn.map((x) => x.name), items: worn.map((x) => ({ name: x.name, base: x.base, rarity: x.rarity })), missing: best.missing, pct: best.pct, must: best.must, wrong: best.wrong, old: best.old, has: best.has, lv: best.lv, target, want: (ph.gear || {})[slot] || [] });
+    out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: worn.map((x) => x.name), items: worn.map((x) => ({ name: x.name, base: x.base, rarity: x.rarity })), missing: best.missing, pct: best.pct, must: best.must, wrong: best.wrong, old: best.old, stale: best.stale, savedAt: best.savedAt, has: best.has, lv: best.lv, target, want: (ph.gear || {})[slot] || [] });
   }
   return out;
 }
@@ -792,7 +795,7 @@ function startKeyHook() {
       if (!e.ctrlKey || e.altKey) return;
       // Ctrl+C: compare the copied item. Ctrl+V: save it as worn (P1, or whoever is capturing). Ctrl+Shift+V: save for P2.
       if (e.keycode === UiohookKey.C && !e.shiftKey) setTimeout(readClipboardOnce, 250);
-      else if (e.keycode === UiohookKey.V) saveWornKey(e.shiftKey ? 1 : 0);
+      else if (e.keycode === UiohookKey.V) saveWornKey(e.shiftKey);
     });
     uIOhook.start();
     app.on('will-quit', () => { try { uIOhook.stop(); } catch (_) {} });
@@ -908,6 +911,7 @@ function captureItem(item) {
     p.equipped[slot] = item;
     capture.slots.add(slot === 'weapon3' ? 'weapon' : slot);
   }
+  p.wornAt = Object.assign({}, p.wornAt || {}, { [slot === 'weapon3' ? 'weapon' : slot]: p.level });
   recap.upgrades++;
   const need = captureNeeded(i);
   const done = need.filter((s) => capture.slots.has(s)).length;
@@ -934,23 +938,39 @@ function equipLast(i) {
     }
     p.equipped.ring = cur;
   } else p.equipped[r.slot] = lastItem;
+  p.wornAt = Object.assign({}, p.wornAt || {}, { [r.slot]: p.level });
   // Re-evaluate the shown item against the new baseline for both players.
   lastEval.results = BUILDS.map((b, k) => engine.evaluate(lastItem, b, state.players[k]));
   BUILDS.forEach((_, k) => send(k, 'item', lastEval));
   return r.slot;
 }
 // Ctrl+V / Ctrl+Shift+V. Only acts when the clipboard still holds the item you just compared, so pasting in other apps is left alone.
-function saveWornKey(k) {
+// Ctrl+V: save the item you just compared as worn, for whoever it suits. Ctrl+Shift+V: for the other player instead.
+const VERDICT_PICK = { unique: 6, upgrade: 5, good: 4, side: 3, base: 2, skip: 1, na: 0 };
+function wornTarget(item) {
+  const n = visibleCount();
+  const ok = BUILDS.map((b, i) => i).filter((i) => i < n && lastEval && lastEval.results[i] && lastEval.results[i].slot);
+  if (ok.length <= 1) return ok.length ? ok[0] : -1;
+  // a weapon class only one build uses decides it (bows and quivers, sceptres and foci, ...)
+  const own = ok.filter((i) => Object.keys(BUILDS[i].weaponClasses || {}).includes(item.itemClass));
+  if (own.length === 1) return own[0];
+  // otherwise whoever it fits better: base type, then verdict, then % of their guide target
+  const score = (i) => { const r = lastEval.results[i]; const wrong = (r.notes || []).some((x) => /Wrong base type/.test(x)); return (wrong ? 0 : 1000) + (VERDICT_PICK[r.verdict] || 0) * 100 + Math.min(99, r.pctTarget || 0); };
+  return ok.slice().sort((a, b) => score(b) - score(a))[0];
+}
+function saveWornKey(other) {
   let text = ''; try { text = clipboard.readText(); } catch (_) { return; }
   if (!lastItem || text !== lastItem.raw && text !== lastClip) return;
   if (!engine.parseItem(text)) return;
-  const i = capture ? capture.i : k;
-  if (i >= visibleCount()) return;
+  let i = capture ? capture.i : wornTarget(lastItem);
+  if (other && !capture && visibleCount() > 1) i = i === 0 ? 1 : 0;
+  if (i < 0 || i >= visibleCount()) { BUILDS.forEach((_, k) => send(k, 'toast', { text: lastItem.name + ': neither build uses this slot' })); return; }
   if (capture && capture.i === i) { captureItem(lastItem); return; }
   const slot = equipLast(i);
   if (!slot) { send(i, 'toast', { text: lastItem.name + ': not a slot ' + BUILDS[i].label + ' uses' }); return; }
   saveState(); pushAll();
-  send(i, 'toast', { text: 'Saved as worn for ' + BUILDS[i].label + ': ' + (engine.SLOT_LABEL[slot] || slot) });
+  const msg = 'Saved as worn for ' + BUILDS[i].label + ' (' + (state.players[i].charName || BUILDS[i].className) + '): ' + (engine.SLOT_LABEL[slot] || slot) + (visibleCount() > 1 ? '. Wrong player? Ctrl+Shift+V' : '');
+  BUILDS.forEach((_, k) => send(k, 'toast', { text: msg }));
 }
 
 function readClipboardInner(manual) {
