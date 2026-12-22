@@ -508,7 +508,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
 
@@ -927,7 +927,10 @@ function isOurs(ev) {
     return (p.charName && p.charName.toLowerCase() === ev.name.toLowerCase()) || (!p.charName && new RegExp(b.classMatch, 'i').test(ev.cls)); });
 }
 
+// Characters seen levelling this session (live log lines only), so a new character of the same class can be offered.
+const seenThisSession = new Set();
 function bindAndLevel(ev) {
+  if (!ev.backfill) seenThisSession.add(ev.name.toLowerCase());
   recapLevel(ev);
   if (isOurs(ev)) trackingLive = true;
   // Match by saved character name first, then by class/ascendancy name.
@@ -936,7 +939,16 @@ function bindAndLevel(ev) {
     idx = BUILDS.findIndex((b, i) => !state.players[i].charName && new RegExp(b.classMatch, 'i').test(ev.cls));
     if (idx >= 0) state.players[idx].charName = ev.name;
   }
-  if (idx < 0) return;
+  if (idx < 0) {
+    // A different character of a tracked player's class is levelling and that player's saved character hasn't shown up
+    // this session: offer to switch (one click in Next steps), never switch on our own.
+    if (!ev.backfill) {
+      const j = BUILDS.findIndex((b, i) => state.players[i] && state.players[i].charName && new RegExp(b.classMatch, 'i').test(ev.cls) &&
+        !seenThisSession.has(state.players[i].charName.toLowerCase()));
+      if (j >= 0) { state.players[j].switchOffer = { name: ev.name, cls: ev.cls, level: ev.level, at: Date.now() }; saveState(); push(j); }
+    }
+    return;
+  }
   const p = state.players[idx];
   const prevPhase = engine.phaseFor(BUILDS[idx], p.level);
   const prevLevel = p.level;
@@ -1036,6 +1048,18 @@ ipcMain.on('action', (e, a) => {
       break;
     }
     case 'resetTicks': p.ticks = {}; break;
+    case 'switchChar': {
+      const o = p.switchOffer; if (!o) return;
+      if (a.accept) {
+        Object.assign(p, { charName: o.name, level: o.level, equipped: {}, ticks: {}, gemsOwned: {}, sheet: null, treePoints: null, treeDrift: null });
+        if (tracker.taken && tracker.taken[i]) tracker.taken[i].clear();
+        if (tracker.asc && tracker.asc[i]) tracker.asc[i].clear();
+        seenThisSession.add(o.name.toLowerCase());
+        send(i, 'toast', { text: 'Now following ' + o.name + '. Its tree fills in as you take points; scan the tree (Ctrl+Shift+C) to check.' });
+      } else seenThisSession.add(String(p.charName || '').toLowerCase()); // "keep": stop asking this session
+      delete p.switchOffer;
+      break;
+    }
     // Manual fix for the tracked tree: the game sometimes refunds points without logging it.
     case 'treeToggle': {
       const n = +a.node; if (!tracker.taken[i] || !Number.isFinite(n)) return;

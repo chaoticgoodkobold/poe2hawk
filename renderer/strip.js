@@ -64,6 +64,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'updBtn') act({ type: (S.update && S.update.available) ? 'installUpdate' : 'checkUpdate' });
   else if (a === 'captureStart') act({ type: 'captureStart' });
   else if (a === 'captureStop') act({ type: 'captureStop' });
+  else if (a === 'switchChar') act({ type: 'switchChar', accept: b.dataset.accept === '1' });
   else if (a === 'captureSkip') act({ type: 'captureSkip', slot: b.dataset.slot });
   else if (a === 'trade') act({ type: 'trade', slot: b.dataset.slot, resShort: resShortNow() });
   else if (a === 'leagueSave') { act({ type: 'ui', league: $('leagueIn').value }); toast('Trade league saved'); }
@@ -847,6 +848,9 @@ function renderNow() {
   add(75, 'Attributes', NOW.attr, 'warn', 'attrs');
   const tp = S.player.treePoints;
   if (tp && tp.unspent > 0 && Date.now() - tp.at < 30 * 60 * 1000) add(78, 'Points', '<b>' + tp.unspent + '</b> unspent passive point' + (tp.unspent > 1 ? 's' : '') + (tp.weapon ? ' + <b>' + tp.weapon + '</b> weapon set' : '') + ' <span class="dim">· seen ' + ago(tp.at) + '</span>', 'warn', 'passives');
+  const so = S.player.switchOffer;
+  if (so) add(95, 'Character', '<b>' + esc(so.name) + '</b> (' + esc(so.cls) + ', Lv ' + so.level + ') is levelling, not ' + esc(S.player.charName || 'your saved character') + '. ' +
+    '<button class="mini" data-act="switchChar" data-accept="1">Switch to ' + esc(so.name) + '</button> <button class="mini" data-act="switchChar" data-accept="0">Keep</button>', 'warn', null);
   add(70, 'Passive', NOW.passive, '', 'passives');
   if (NOW.drift) add(/Ctrl\+click/.test(NOW.drift) ? 72 : 20, 'Tree sync', NOW.drift, /Ctrl\+click/.test(NOW.drift) ? 'warn' : 'soft', 'passives');
   add(60, 'Gem', NOW.gem, '', 'gems');
