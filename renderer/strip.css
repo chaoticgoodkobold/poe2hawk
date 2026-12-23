@@ -397,3 +397,15 @@ body.dash .updatebar { grid-column: 1 / -1; }
 .armyrow { display: flex; gap: 8px; font-size: 12px; padding: 1px 0; }
 .armyrow .an { min-width: 130px; color: #f1e4c8; }
 .armyrow .av { color: var(--dim); }
+.gmode { float: right; text-transform: none; letter-spacing: 0; }
+.gmode .mini { margin-left: 3px; }
+.gmode .mini.on { background: rgba(227,165,74,0.25); color: #fff3dc; }
+section.gbasic #gear, .tabpane section.gbasic #gear.sec-body, body.dash.tabbed .rail section.gbasic #gear { display: none !important; }
+.gearbasic .gbh { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold, #e3a54a); margin: 6px 0 3px; }
+.gbrow { display: flex; gap: 8px; font-size: 12px; padding: 2px 0; }
+.gbrow .slot { min-width: 64px; color: var(--accent); font-weight: 600; }
+.gbrow b { color: #fff3dc; }
+.gurow { display: flex; gap: 8px; align-items: baseline; font-size: 12px; padding: 1px 0; }
+.gurow .ul { min-width: 44px; color: var(--dim); font-size: 11px; }
+.gurow a { color: #e8a15a; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(232,161,90,0.4); }
+.gurow.later a { color: #b9946a; }

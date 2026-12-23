@@ -29,7 +29,8 @@ document.querySelectorAll('section[data-sec]').forEach((sec) => {
   const saved = localStorageSafe(secKey(n));
   if (saved === 'closed') sec.classList.add('closed');
   if (saved === 'open') sec.classList.remove('closed');
-  sec.querySelector('h3').addEventListener('click', () => {
+  sec.querySelector('h3').addEventListener('click', (e) => {
+    if (e.target.closest('button')) return; // buttons in a header (Basic / Advanced) don't fold it
     if (document.body.classList.contains('tabbed')) return;
     if (!DASH && !document.body.classList.contains('edit')) return;
     sec.classList.toggle('closed');
@@ -65,6 +66,8 @@ document.addEventListener('click', (e) => {
   else if (a === 'updBtn') act({ type: (S.update && S.update.available) ? 'installUpdate' : 'checkUpdate' });
   else if (a === 'captureStart') act({ type: 'captureStart' });
   else if (a === 'captureStop') act({ type: 'captureStop' });
+  else if (a === 'gearMode') { localStorageSafe('gearmode:' + pid, b.dataset.mode); render(); }
+  else if (a === 'tradeUnique') act({ type: 'tradeUnique', name: b.dataset.name });
   else if (a === 'switchChar') {
     act({ type: 'switchChar', accept: b.dataset.accept === '1' });
     if (b.dataset.accept === '1' && b.dataset.cls != null) { CHANGE_FILTER = b.dataset.cls || ''; renderCurBuild(); $('changeBox').classList.remove('hidden'); }
@@ -183,6 +186,32 @@ function rotationFor(b, rows, lv) {
   const rest = actives.filter((g) => g !== main && g !== boss);
   if (rest.length) full.push('Also in the build: ' + rest.join(', ') + '.');
   return { basic: main + (boss ? ' · ' + boss + ' on bosses' : ''), full, auto: true };
+}
+
+// ---------- gear targets: Basic view (what to look for) ----------
+const DEF_BASE = { es: 'Energy Shield (Int)', evasion: 'Evasion (Dex)', armour: 'Armour (Str)', 'armour/evasion': 'Armour/Evasion (Str/Dex)', 'armour/es': 'Armour/ES (Str/Int)', 'evasion/es': 'Evasion/ES (Dex/Int)' };
+const ARMOUR_SLOTS = new Set(['helmet', 'body', 'gloves', 'boots']);
+function renderGearBasic(b, ph) {
+  const mode = localStorageSafe('gearmode:' + pid) || 'basic';
+  document.querySelectorAll('[data-act="gearMode"]').forEach((x) => x.classList.toggle('on', x.dataset.mode === mode));
+  const sec = document.querySelector('section[data-sec="gear"]');
+  if (sec) sec.classList.toggle('gbasic', mode === 'basic');
+  if (mode !== 'basic') { $('gearBasic').innerHTML = ''; return; }
+  const defName = DEF_BASE[b.defence] || (b.defence ? b.defence : 'any');
+  const weaponType = Object.entries(b.weaponClasses || {}).filter(([, s]) => s === 'weapon').map(([c]) => c).join(' or ');
+  const offType = Object.entries(b.weaponClasses || {}).filter(([, s]) => s === 'offhand' || s === 'quiver').map(([c]) => c).join(' or ');
+  const slots = Object.keys(ph.gear || {}).sort((x, y) => SLOT_ORDER.indexOf(x) - SLOT_ORDER.indexOf(y));
+  const rows = slots.map((slot) => {
+    const type = ARMOUR_SLOTS.has(slot) ? defName : slot === 'weapon' ? (weaponType || 'weapon') : (slot === 'offhand' || slot === 'quiver') ? (offType || '') : '';
+    const stats = (ph.gear[slot] || []).filter((m) => !m.startsWith('U:')).slice(0, 3).map((m) => esc(shortMod(m.replace(/^!/, ''))));
+    return '<div class="gbrow"><span class="slot">' + esc(SLOT_LABEL[slot] || slot) + '</span><span>' + (type ? '<b>' + esc(type) + '</b>' + (stats.length ? ' · ' : '') : '') + stats.join(', ') + '</span></div>';
+  }).join('');
+  const lv = S.player.level || 1;
+  const U = window.UNIQUES || {};
+  const uniq = (b.uniques || []).map((n) => ({ n, u: U[n] || {} })).sort((x, y) => (x.u.level || 0) - (y.u.level || 0));
+  const urows = uniq.map(({ n, u }) => '<div class="gurow' + (u.level && u.level > lv ? ' later' : '') + '"><span class="ul">' + (u.level != null ? 'Lv ' + u.level : '') + '</span><a data-act="tradeUnique" data-name="' + esc(n) + '" title="Search the trade site for ' + esc(n) + '">' + esc(n) + '</a><span class="dim">' + esc(u.slot || '') + '</span></div>').join('');
+  $('gearBasic').innerHTML = '<div class="gbh">What to look for</div>' + (rows || '<span class="dim">No gear targets for this stage.</span>') +
+    (urows ? '<div class="gbh">Uniques for this build <span class="dim">· click to search trade</span></div>' + urows : '');
 }
 
 // ---------- render ----------
@@ -348,6 +377,7 @@ function render() {
       (tgt && (pct == null || pct < 70) ? '<div class="gtgt">' + tgt + '</div>' : '') + '</div>';
   }).join('') || '<span class="dim">No gear targets for this phase.</span>';
 
+  renderGearBasic(b, ph);
   $('gear').insertAdjacentHTML('afterbegin', '<div class="capline">' + CAPTURE_BTN + ' <span class="dim">or anytime: Ctrl+C compares an item, Ctrl+V saves it as worn for P1, Ctrl+Shift+V for P2. Red = missing from the guide target.</span></div>');
   $('tips').innerHTML = (b.tips || []).length ? '<ul class="tips">' + b.tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '';
   document.querySelector('section[data-sec="tips"]').classList.toggle('hidden', !(b.tips || []).length);

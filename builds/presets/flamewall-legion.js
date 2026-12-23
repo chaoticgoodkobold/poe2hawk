@@ -38,7 +38,7 @@ module.exports = {
     base_armour: 0.02, base_evasion: 0.02, base_es: 0.14
   },
   dpsWeights: { phys: 0.1, lightning: 0.1, cold: 0.1, fire: 0.1, chaos: 0.1, ele: 0.1 },
-  uniques: ['Enfolding Dawn', 'Bones of Ullr', 'Prism Guardian'],
+  uniques: ['Enfolding Dawn', 'Bones of Ullr', 'Deathrattle', 'Prism Guardian'],
   charms: [['Dousing Charm', 'Altered Flesh lets cold and lightning hits ignite you'], ['Thawing Charm', 'freeze can lock you in place until you die']],
   optional: {
     autoWall: {

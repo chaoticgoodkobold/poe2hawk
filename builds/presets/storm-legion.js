@@ -84,7 +84,7 @@ module.exports = {
   "uniques": [
     "Enfolding Dawn",
     "Bones of Ullr",
-    "Prism Guardian"
+    "Deathrattle", "Prism Guardian"
   ],
   "charms": [
     [

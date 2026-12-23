@@ -1225,6 +1225,12 @@ ipcMain.on('action', (e, a) => {
       state.questManual[a.key] = !q.done;
       saveState(); pushAll(); return;
     }
+    case 'tradeUnique': {
+      // official trade site, searching for that unique by name
+      const q = { query: { status: { option: 'online' }, name: String(a.name || '').slice(0, 60) } };
+      const url = 'https://www.pathofexile.com/trade2/search/poe2/' + encodeURIComponent(uiState().league) + '?q=' + encodeURIComponent(JSON.stringify(q));
+      shell.openExternal(url); return;
+    }
     case 'openLink': if (/^https:\/\/(www\.)?mobalytics\.gg\//.test(String(a.url))) shell.openExternal(String(a.url)); return;
     case 'copy': lastClip = String(a.text || ''); clipboard.writeText(lastClip); send(i, 'toast', { kind: 'copy', text: 'Copied: ' + (a.label || 'text') }); return;
     case 'readClip': readClipboardOnce(true); return;
