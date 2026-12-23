@@ -160,6 +160,31 @@ function haveAttrs(b, ph) {
   return { v, real: false };
 }
 
+// ---------- skill rotation (top of Skills, one line on the strip) ----------
+let ROT_OPEN = false;
+function rotationFor(b, rows, lv) {
+  const keys = [b.presetId, b.id, b.title, (b.urls || []).join(' '), b.url].filter(Boolean).join(' | ');
+  const entry = (window.ROTATIONS || []).find((e) => e.match.test(keys));
+  if (entry) { const st = entry.stages.filter((s) => s.from <= lv).pop() || entry.stages[0]; return { basic: st.basic, full: st.full, auto: false }; }
+  // worked out from the gem list: first attack or spell is the main skill, a mark, curse, totem or big hit is for bosses
+  const info = (g) => (b.gemInfo || {})[g] || {};
+  const tags = (g) => info(g).tags || [];
+  const buff = (g) => /^herald|^attrition|^berserk|^wind dancer|^ghost dance|^purity|^charge regulation|^combat frenzy/i.test(g) || tags(g).includes('persistent');
+  const usable = rows.map((r) => r[0]).filter((g) => !(info(g).level > lv));
+  const actives = usable.filter((g) => !buff(g));
+  const main = actives[0];
+  const boss = actives.find((g) => g !== main && /mark|curse|offering|totem|snipe|rod|calamity|rampage|engage|bomb|weakness|despair|vulnerability|conductivity|flammability/i.test(g)) || actives[1];
+  const buffs = usable.filter(buff);
+  if (!main) return null;
+  const full = [];
+  if (buffs.length) full.push('Keep ' + buffs.join(', ') + ' on.');
+  full.push('Mapping: ' + main + ' into packs.');
+  if (boss) full.push('Rares and bosses: ' + boss + ' first, then ' + main + '.');
+  const rest = actives.filter((g) => g !== main && g !== boss);
+  if (rest.length) full.push('Also in the build: ' + rest.join(', ') + '.');
+  return { basic: main + (boss ? ' · ' + boss + ' on bosses' : ''), full, auto: true };
+}
+
 // ---------- render ----------
 function render() {
   if (!S) return;
@@ -258,6 +283,11 @@ function render() {
   NOW.cut = !viewIdx || viewIdx === S.phaseIdx ? (cuts.length ? 'Cut <b>' + esc(cuts[0].skill) + '</b> to <b>Lv ' + cuts[0].max + '</b> <span class="dim">(now ' + cuts[0].cur + ')</span>' + (cuts.length > 1 ? ' <span class="dim">· then ' + cuts.slice(1, 3).map((c) => esc(c.skill)).join(', ') + '</span>' : '')
     : (gemRows.some(([sk]) => GL[sk] != null) ? null : 'Scan your skills window (open it, Ctrl+Shift+C) so the overlay knows your gem levels')) : NOW.cut;
   GEM_NEED = reqs.length ? { gemLv: reqs[0].gemLv, str: Math.max(...reqs.map((r) => r.str)), dex: Math.max(...reqs.map((r) => r.dex)), int: Math.max(...reqs.map((r) => r.int)), have: HA } : null;
+  const ROT = rotationFor(b, gemRows, lv);
+  $('rotation').innerHTML = ROT ? '<div class="rotb"><span class="rk">Rotation</span> ' + esc(ROT.basic) + '</div>' +
+    '<details class="rotfull"' + (ROT_OPEN ? ' open' : '') + '><summary>Full rotation' + (ROT.auto ? ' <span class="dim">(from the gem list)</span>' : '') + '</summary><ol>' + ROT.full.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ol></details>' : '';
+  { const dd = $('rotation').querySelector('details'); if (dd) dd.addEventListener('toggle', () => { ROT_OPEN = dd.open; }); }
+  if (!DASH && $('pinRot')) $('pinRot').innerHTML = ROT ? '<span class="rk">Rotation</span> ' + esc(ROT.basic) : '';
   renderNext(b, idx, lv);
   renderQuests();
   renderGemShop(b, idx, lv, gemRows);

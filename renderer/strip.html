@@ -72,6 +72,7 @@
     <div id="pin" class="pin strip-only">
       <canvas id="miniTree" title="Passive tree: solid = taken, rings = guide wants it"></canvas>
       <div id="miniCount" class="pincount dim"></div>
+      <div id="pinRot" class="pinrot"></div>
       <div id="pinGems" class="pingems"></div>
     </div>
     <div id="stats" class="stats"></div>
@@ -96,7 +97,7 @@
 
       <section data-sec="skills">
         <h3>Skills <span class="dim">· Lv = unlocks at</span></h3>
-        <div class="sec-body"><div id="optRow" class="optrow"></div><div id="skills"></div></div>
+        <div class="sec-body"><div id="rotation" class="rot"></div><div id="optRow" class="optrow"></div><div id="skills"></div></div>
       </section>
 
       <section data-sec="gems">
@@ -187,6 +188,7 @@
   </div>
   <script src="../data/tree.js"></script>
   <script src="../data/gem-attrs.js"></script>
+  <script src="../data/rotations.js"></script>
   <script src="strip.js"></script>
 </body>
 </html>
