@@ -1593,6 +1593,13 @@ function saveSnap(i) {
     taken: [...((tracker.taken && tracker.taken[i]) || [])], asc: [...((tracker.asc && tracker.asc[i]) || [])], at: Date.now() };
 }
 // Clears the player, then brings back what they had on this build last time, if anything. Returns true when restored.
+// Newest save of a character that has a passive tree.
+function fullestSnap(name) {
+  const n = String(name || '').toLowerCase(); if (!n) return null;
+  let best = null;
+  for (const v of Object.values(state.buildSnaps || {})) if (v && v.charName && v.charName.toLowerCase() === n && (v.taken || []).length && (!best || (v.at || 0) > (best.at || 0))) best = v;
+  return best;
+}
 // Which class a saved build is for, from its key.
 function snapClass(key) {
   try {
@@ -1624,6 +1631,7 @@ function loadSnap(i, newCls) {
       }
       prev = best;
     }
+    if (prev && prev.charName && !(prev.taken || []).length) prev = Object.assign({}, prev, { taken: (fullestSnap(prev.charName) || {}).taken || [], asc: (fullestSnap(prev.charName) || {}).asc || prev.asc || [] });
     if (prev && prev.charName) {
       Object.assign(state.players[i], { charName: prev.charName, level: prev.level || 1, equipped: prev.equipped || {}, gemsOwned: prev.gemsOwned || {} });
       if (tracker.taken && tracker.taken[i]) for (const n of prev.taken || []) tracker.taken[i].add(n);
@@ -1636,9 +1644,14 @@ function loadSnap(i, newCls) {
   // from whichever save is newer, and only the build's checklist ticks and options come from this build's save.
   const prevC = from && from.key !== snapKey(i) && from.cls === (newCls || '') ? (state.buildSnaps || {})[from.key] : null;
   const src = prevC && prevC.charName && sn.charName && prevC.charName.toLowerCase() === sn.charName.toLowerCase() && (prevC.at || 0) > (sn.at || 0) ? prevC : sn;
-  Object.assign(state.players[i], { charName: src.charName || '', level: src.level || 1, equipped: src.equipped || {}, ticks: sn.ticks || {}, gemsOwned: src.gemsOwned || {}, variants: sn.variants || {} });
-  if (tracker.taken && tracker.taken[i]) for (const n of src.taken || []) tracker.taken[i].add(n);
-  if (tracker.asc && tracker.asc[i]) for (const n of src.asc || []) tracker.asc[i].add(n);
+  // A save with an empty tree (e.g. the slot was linked by a level-up before switching) takes the tree, gear and gems
+  // from the newest other save of the same character that has them.
+  const fill = fullestSnap(src.charName);
+  const tree = (src.taken || []).length ? src : fill || src;
+  Object.assign(state.players[i], { charName: src.charName || '', level: Math.max(src.level || 1, (fill && fill.level) || 1), equipped: Object.keys(src.equipped || {}).length ? src.equipped : (fill && fill.equipped) || {}, ticks: sn.ticks || {},
+    gemsOwned: Object.keys(src.gemsOwned || {}).length ? src.gemsOwned : (fill && fill.gemsOwned) || {}, variants: sn.variants || {} });
+  if (tracker.taken && tracker.taken[i]) for (const n of tree.taken || []) tracker.taken[i].add(n);
+  if (tracker.asc && tracker.asc[i]) for (const n of tree.asc || []) tracker.asc[i].add(n);
   return true;
 }
 function rememberLinks(b, urls) {
