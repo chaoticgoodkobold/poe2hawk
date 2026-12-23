@@ -391,3 +391,9 @@ body.dash .updatebar { grid-column: 1 / -1; }
 .rotfull summary { cursor: pointer; font-size: 11px; }
 .rotfull ol { margin: 4px 0 2px; padding-left: 18px; }
 .pinrot { font-size: 11.5px; color: #fff3dc; margin: 4px 0 2px; }
+.army { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.armyh { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold, #e3a54a); margin-bottom: 3px; }
+.armyh .dim { text-transform: none; letter-spacing: 0; }
+.armyrow { display: flex; gap: 8px; font-size: 12px; padding: 1px 0; }
+.armyrow .an { min-width: 130px; color: #f1e4c8; }
+.armyrow .av { color: var(--dim); }

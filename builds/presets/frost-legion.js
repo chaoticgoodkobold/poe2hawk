@@ -164,7 +164,7 @@ module.exports = {
     {
       name: "Act 4 (lvl 46-54)", min: 46, max: 54,
       attrs: {str: 20, dex: 0, int: 95},
-      note: "Second Storm Mage now (2 Arsonists, 1 Storm Mage, 2 Frost Mages, sceptre Warriors). With a Lightning Arrow Deadeye partner, constant shock and Lightning Exposure on the Storm Mages raise his damage as well as yours. Magnified Area II on Arsonists once you have it. Third trial: Altered Flesh; cap fire resistance first since it turns some hits into fire.",
+      note: "Second Frost Mage now (2 Arsonists, 1 Storm Mage, 2 Frost Mages, sceptre Warriors). With an Ice Shot Deadeye partner, chill, freeze and Cold Exposure from the Frost Mages raise his damage as well as yours; the Storm Mage keeps shock up, which boosts every hit. Magnified Area II on Arsonists once you have it. Third trial: Altered Flesh; cap fire resistance first since it turns some hits into fire.",
       gems: [["Flame Wall", ["Wildfire", "Rapid Casting I", "Efficiency I"]], ["Raging Spirits", ["Feeding Frenzy I", "Muster"]], ["Skeletal Arsonist", ["Muster", "Magnified Area II"]], ["Skeletal Storm Mage", ["Muster", "Elemental Army"]], ["Skeletal Frost Mage", ["Muster", "Cold Exposure"]], ["Skeletal Warrior", ["Muster", "Meat Shield I"]], ["Summon Infernal Hound", ["Searing Flame I", "Fire Exposure"]], ["Pain Offering", ["Prolonged Duration II"]], ["Demon Magus", ["Elemental Weakness", "Living Bomb"]]],
       passives: ["Emboldening Lead", "Necrotised Flesh", "Gravedigger", "Expendable Army", "Bringer of Order", "Growing Swarm", "Relentless Fallen", "Restless Dead", "Lord of Horrors", "Vile Mending"],
       ascendancy: ["Vassal of K'Tash", "Loyal Hellhound"],

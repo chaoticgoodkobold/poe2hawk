@@ -287,6 +287,10 @@ function render() {
   $('rotation').innerHTML = ROT ? '<div class="rotb"><span class="rk">Rotation</span> ' + esc(ROT.basic) + '</div>' +
     '<details class="rotfull"' + (ROT_OPEN ? ' open' : '') + '><summary>Full rotation' + (ROT.auto ? ' <span class="dim">(from the gem list)</span>' : '') + '</summary><ol>' + ROT.full.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ol></details>' : '';
   { const dd = $('rotation').querySelector('details'); if (dd) dd.addEventListener('toggle', () => { ROT_OPEN = dd.open; }); }
+  // ideal number of each minion for this stage (minion presets), under the skills
+  const AR = ((window.ARMY || {})[b.presetId] || {})[String(ph.name).replace(/\s*\(.*$/, '')];
+  $('army').innerHTML = AR ? '<div class="armyh">Ideal army <span class="dim">· + means more if your Spirit allows</span></div>' +
+    Object.entries(AR).map(([k, v]) => '<div class="armyrow"><span class="an">' + esc(k.replace(/^Skeletal |^Summon /, '')) + '</span><span class="av">' + esc(v) + '</span></div>').join('') : '';
   if (!DASH && $('pinRot')) $('pinRot').innerHTML = ROT ? '<span class="rk">Rotation</span> ' + esc(ROT.basic) : '';
   renderNext(b, idx, lv);
   renderQuests();
