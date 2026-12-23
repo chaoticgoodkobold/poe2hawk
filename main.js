@@ -1593,6 +1593,14 @@ function saveSnap(i) {
     taken: [...((tracker.taken && tracker.taken[i]) || [])], asc: [...((tracker.asc && tracker.asc[i]) || [])], at: Date.now() };
 }
 // Clears the player, then brings back what they had on this build last time, if anything. Returns true when restored.
+// Which class a saved build is for, from its key.
+function snapClass(key) {
+  try {
+    if (key.startsWith('preset:')) { const pr = PRESETS[key.slice(7)]; return pr ? require(pr.file).className : null; }
+    if (key.startsWith('urls:')) { const sv = (state.savedBuilds || []).find((x) => (x.urls || []).join('|') === key.slice(5)); return sv ? String(sv.cls || '').split(' / ')[0] : null; }
+  } catch (_) {}
+  return null;
+}
 // The build a slot was on just before a switch, so a switch between builds of the same class keeps the character.
 const lastSaved = {};
 function loadSnap(i, newCls) {
@@ -1604,7 +1612,18 @@ function loadSnap(i, newCls) {
   if (!sn || (pl && sn.charName && sn.charName.toLowerCase() !== pl.name.toLowerCase())) {
     if (pl) Object.assign(state.players[i], { charName: pl.name, level: pl.level || 1 });
     // nothing saved on this build yet: same class as the build you came from, so carry that character over
-    const prev = !pl && from && from.key !== snapKey(i) && BUILDS[i] && from.cls === (newCls || '') ? (state.buildSnaps || {})[from.key] : null;
+    let prev = !pl && from && from.key !== snapKey(i) && BUILDS[i] && from.cls === (newCls || '') ? (state.buildSnaps || {})[from.key] : null;
+    // otherwise the newest saved character of the same class (e.g. coming from a different-class build)
+    if (!pl && !prev) {
+      const want = (newCls || '');
+      let best = null;
+      for (const [k, v] of Object.entries(state.buildSnaps || {})) {
+        if (k === snapKey(i) || !v || !v.charName || snapClass(k) !== want) continue;
+        if (state.players.some((q, j) => j !== i && q.charName && q.charName.toLowerCase() === v.charName.toLowerCase())) continue;
+        if (!best || (v.at || 0) > (best.at || 0)) best = v;
+      }
+      prev = best;
+    }
     if (prev && prev.charName) {
       Object.assign(state.players[i], { charName: prev.charName, level: prev.level || 1, equipped: prev.equipped || {}, gemsOwned: prev.gemsOwned || {} });
       if (tracker.taken && tracker.taken[i]) for (const n of prev.taken || []) tracker.taken[i].add(n);
