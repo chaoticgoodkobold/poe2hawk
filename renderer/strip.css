@@ -234,7 +234,7 @@ body.dash #passives { columns: auto; }
 .vrow code { display: block; font-family: Consolas, monospace; font-size: 10.5px; color: var(--dim); word-break: break-all; margin-top: 2px; }
 .vh { font-size: 10.5px; margin-top: 2px; }
 
-.legend .sw.refund { background: transparent; border: 2px solid #f0913a; width: 7px; height: 7px; }
+.legend .sw.refund { background: #e0565b; border: 2px solid #fff; box-shadow: 0 0 0 2px rgba(224,86,91,0.55); width: 7px; height: 7px; }
 .treetip .tg.refund { color: #f0913a; }
 .prefund { font-size: 11.5px; color: #f0913a; border-left: 2px solid #f0913a; padding-left: 6px; margin-bottom: 5px; }
 .prefund b { color: #f0913a; }

@@ -715,7 +715,9 @@ function drawTree(id) {
     const taken = tv.taken.has(nid), guide = tv.guide.has(nid), off = tv.off.has(nid), start = nid === tv.start;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
     if (start) { ctx.fillStyle = accent; ctx.fill(); continue; }
-    if (taken && tv.refund.has(nid)) { ctx.fillStyle = '#15131b'; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = ORANGE; ctx.stroke(); continue; }
+    // to refund: solid red with a red halo, so respec targets stand out
+    if (taken && tv.refund.has(nid)) { ctx.fillStyle = RED; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(224,86,91,0.55)'; ctx.stroke(); continue; }
     if (taken) { ctx.fillStyle = off ? RED : accent; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; if (k === 1 || k === 2) ctx.stroke(); }
     else if (guide) { ctx.fillStyle = '#15131b'; ctx.fill(); ctx.lineWidth = k === 1 || k === 2 ? 2.4 : 1.8; ctx.strokeStyle = accent; ctx.stroke(); }
     else { ctx.fillStyle = k === 1 || k === 2 ? '#3a3640' : k === 3 ? '#2b3550' : '#2a2830'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.stroke(); }
@@ -723,18 +725,19 @@ function drawTree(id) {
   if (mini) return;
   // 5. labels for guide and taken notables
   ctx.font = '12px Segoe UI, sans-serif'; ctx.textBaseline = 'middle';
-  const labelled = new Set([...tv.guide, ...tv.off]);
+  const labelled = new Set([...tv.guide, ...tv.off, ...tv.refund]);
   for (const id of labelled) {
     const n = N[id];
-    if (!n || (n[2] !== 1 && n[2] !== 2)) continue;
+    // notables always; small nodes only when they are to be refunded (so every respec target is named)
+    if (!n || ((n[2] !== 1 && n[2] !== 2) && !tv.refund.has(id))) continue;
     const [x, y] = toScreen(n[0], n[1], w, h);
     if (x < 0 || x > w || y < 0 || y > h) continue;
     const label = nodeName(id, tv.cls);
     const tw = ctx.measureText(label).width;
     const off = Math.max(8, WORLD_R[n[2]] * tv.scale + 4);
     ctx.fillStyle = 'rgba(11,10,15,0.8)'; ctx.fillRect(x + off, y - 8, tw + 6, 16);
-    ctx.fillStyle = tv.off.has(id) ? RED : tv.taken.has(id) ? '#fff' : accent;
-    ctx.fillText(label, x + off + 3, y);
+    ctx.fillStyle = tv.off.has(id) || tv.refund.has(id) ? RED : tv.taken.has(id) ? '#fff' : accent;
+    ctx.fillText(tv.refund.has(id) ? label + ' (refund)' : label, x + off + 3, y);
   }
   if (tv.hover != null) {
     const n = N[tv.hover];
