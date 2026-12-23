@@ -31,7 +31,7 @@ document.querySelectorAll('section[data-sec]').forEach((sec) => {
   if (saved === 'open') sec.classList.remove('closed');
   sec.querySelector('h3').addEventListener('click', (e) => {
     if (e.target.closest('button')) return; // buttons in a header (Basic / Advanced) don't fold it
-    if (document.body.classList.contains('tabbed')) return;
+    if (document.body.classList.contains('tabbed') && !sec.classList.contains('railfold')) return; // folding rail sections still open and close
     if (!DASH && !document.body.classList.contains('edit')) return;
     sec.classList.toggle('closed');
     localStorageSafe(secKey(n), sec.classList.contains('closed') ? 'closed' : 'open');
@@ -110,6 +110,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'lootDrop') act({ type: 'lootDrop', idx: +b.dataset.idx });
   else if (a === 'tvToggle') act({ type: 'ui', tv: !(S.ui && S.ui.tv) });
   else if (a === 'nowMore') { NOW_ALL = !NOW_ALL; renderNow(); }
+  else if (a === 'nowDone') { const k = b.dataset.key; const L = JSON.parse(localStorageSafe('nowdone:' + pid) || '[]'); if (!L.includes(k)) L.push(k); localStorageSafe('nowdone:' + pid, JSON.stringify(L.slice(-80))); renderNow(); }
   else if (a === 'more') { LESS = !LESS; localStorageSafe('less:' + pid, LESS ? '1' : '0'); applyLess(); }
   else if (a === 'scanGems') act({ type: 'scanGems' });
   else if (a === 'gemsBulk') act({ type: 'gemsBulk', names: (b.dataset.names || '').split('|').filter(Boolean) });
@@ -967,12 +968,16 @@ function renderNow() {
   const P = NOW.prog || {};
   const bars = [P.stage ? progBar('Stage', P.stage[0], P.stage[1]) : '', P.pass ? progBar('Passives', P.pass[0], P.pass[1]) : '', P.gems ? progBar('Gems', P.gems[0], P.gems[1]) : ''].join('');
   const seen = new Set();
-  const LIMIT = DASH ? 4 : 2;
+  // compact list: a small box ticks an item off (hidden until its text changes)
+  const DONE = new Set(JSON.parse(localStorageSafe('nowdone:' + pid) || '[]'));
+  const keyOf = (x) => x.label + '|' + x.html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  for (let k = items.length - 1; k >= 0; k--) if (DONE.has(keyOf(items[k]))) items.splice(k, 1);
+  const LIMIT = DASH ? 6 : 3;
   const extra = Math.max(0, items.length - LIMIT);
   const rows = items.map((x, idx) => {
     const key = x.label + '|' + x.html.replace(/<[^>]+>/g, '');
     seen.add(key);
-    return '<div class="nowrow ' + (x.cls || '') + (idx === 0 ? ' top' : '') + (idx >= LIMIT ? ' over' : '') + (nowSeen.has(key) ? '' : ' enter') + '" data-goto="' + x.sec + '" title="' + esc(x.html.replace(/<[^>]+>/g, '')) + '"><span class="nk">' + icon(x.label) + x.label + '</span><span class="nv"><i class="nl">' + x.label + '</i>' + x.html + '</span></div>';
+    return '<div class="nowrow ' + (x.cls || '') + (idx === 0 ? ' top' : '') + (idx >= LIMIT ? ' over' : '') + (nowSeen.has(key) ? '' : ' enter') + '" data-goto="' + x.sec + '" title="' + esc(x.html.replace(/<[^>]+>/g, '')) + '"><span class="nbox" data-act="nowDone" data-key="' + esc(keyOf(x)) + '" title="Tick off"></span><span class="nv"><i class="nl">' + x.label + '</i> ' + x.html + '</span></div>';
   }).join('');
   nowSeen = seen;
   const head = '<div class="nowhead"><span>Next steps</span>' + (bars ? '<div class="prog">' + bars + '</div>' : '') + '</div>';

@@ -119,3 +119,14 @@ body.dash.tabbed .rail section.railfold h3::before { content: "\25B8  " !importa
 body.dash.tabbed .rail section.railfold:not(.closed) h3::before { content: "\25BE  " !important; }
 body.dash.tabbed .rail section.railsec.closed .sec-body { display: none !important; }
 body.dash.tabbed .rail section.railsec.closed h3 { margin-bottom: 0; }
+
+/* Next steps, compact: small box, tiny tag, one line each (full text on hover) */
+.nowrow, body.dash .nowrow, body.dash.tabbed .nowrow { display: grid !important; grid-template-columns: 14px 1fr; gap: 6px; padding: 4px 10px !important; align-items: center; background: none !important; }
+.now.all .nowrow.over { display: grid !important; }
+.nowrow.over { display: none !important; }
+.nowrow .nbox { width: 11px; height: 11px; border: 1.5px solid rgba(var(--gold-rgb), 0.6); border-radius: 2px; cursor: pointer; }
+.nowrow .nbox:hover { background: rgba(var(--gold-rgb), 0.35); }
+.nowrow .nv, .nowrow.top .nv, body.dash .nowrow .nv, body.dash .nowrow.top .nv, body.dash.tabbed .nowrow.top .nv, body.dash .nowrow.soft .nv, .nowrow.soft .nv { font-size: 12.5px !important; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nowrow .nl, body.dash .nowrow .nl { display: inline !important; font-size: 9.5px !important; margin-right: 2px; }
+.nowrow .nv .dim { font-size: 11.5px; }
+.nowrow button.mini { font-size: 10px; padding: 0 5px; }
