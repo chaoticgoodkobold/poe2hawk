@@ -1535,26 +1535,32 @@ function renderQuests() {
   const acts = [...new Set(qs.map((q) => q.act))];
   const here = qs.find((q) => q.area.toLowerCase() === z);
   const focusAct = here ? here.act : (qs.find((q) => !q.done) || qs[qs.length - 1] || {}).act;
+  // Every act gets its own group with all its rewards; the act you're in (or the next unfinished one) starts open.
   const rows = [];
   for (const act of acts) {
     const list = qs.filter((q) => q.act === act);
     const d = list.filter((q) => q.done).length;
-    if (act !== focusAct) { rows.push('<div class="qact dim">' + esc(act) + ' · ' + d + '/' + list.length + '</div>'); continue; }
-    rows.push('<div class="qact">' + esc(act) + ' · ' + d + '/' + list.length + '</div>');
-    const doneQ = list.filter((q) => q.done);
-    if (doneQ.length) rows.push('<div class="gsgot"><span class="k">Done:</span> ' + doneQ.map((q) => '<span class="gchip" data-act="quest" data-key="' + esc(q.key) + '" title="' + esc(q.reward) + '. Click to untick.">' + esc(q.area) + '</span>').join(' ') + '</div>');
-    const nextQ = (here && !here.done) ? here : list.find((q) => !q.done);
-    NOW.quest = nextQ ? (nextQ === here ? 'Here: ' : 'Next: ') + '<b>' + esc(nextQ.area) + '</b> <span class="dim">' + esc(nextQ.reward) + '</span>' +
-      ' <button class="mini nowdone" data-act="quest" data-key="' + esc(nextQ.key) + '" title="Got this reward? Tick it now.">Done</button>' : null;
+    const saved = localStorageSafe('qact:' + pid + ':' + act);
+    const open = saved ? saved === 'open' : act === focusAct;
+    const sp = list.reduce((n, q) => { const m = q.reward.match(/\+(\d+) to Spirit/); return n + (m ? +m[1] : 0); }, 0);
+    const ws = list.filter((q) => /Weapon Set Passive/.test(q.reward)).length * 2;
+    const sum = [sp ? sp + ' Spirit' : '', ws ? ws + ' weapon set points' : ''].filter(Boolean).join(', ');
+    rows.push('<details class="qactd' + (d === list.length ? ' alldone' : '') + '" data-act-name="' + esc(act) + '"' + (open ? ' open' : '') + '><summary class="qact">' + esc(act) + ' · ' + d + '/' + list.length + (sum ? ' <span class="dim">· ' + sum + '</span>' : '') + '</summary>');
+    if (act === focusAct) {
+      const nextQ = (here && !here.done) ? here : list.find((q) => !q.done);
+      NOW.quest = nextQ ? (nextQ === here ? 'Here: ' : 'Next: ') + '<b>' + esc(nextQ.area) + '</b> <span class="dim">' + esc(nextQ.reward) + '</span>' +
+        ' <button class="mini nowdone" data-act="quest" data-key="' + esc(nextQ.key) + '" title="Got this reward? Tick it now.">Done</button>' : null;
+    }
     for (const q of list) {
-      if (q.done) continue;
       const isHere = q.area.toLowerCase() === z;
-      rows.push('<div class="qrow' + (q.done ? ' done' : '') + (isHere ? ' here' : '') + '" data-act="quest" data-key="' + esc(q.key) + '" title="' + (q.manual ? 'Set by you. ' : 'Ticked from the game log. ') + 'Click the box to toggle.">' +
+      rows.push('<div class="qrow' + (q.done ? ' done' : '') + (isHere ? ' here' : '') + '" data-act="quest" data-key="' + esc(q.key) + '" title="' + (q.manual ? 'Set by you. ' : q.done ? 'Ticked from the game log. ' : '') + 'Click the box to toggle.">' +
         '<span class="box"></span><span class="qa">' + esc(q.area) + '</span> <span class="qn">' + esc(q.name) + '</span>' + (isHere ? ' <span class="qhere">you are here</span>' : '') +
         '<div class="qr">' + esc(q.reward) + '</div></div>');
     }
+    rows.push('</details>');
   }
   $('quests').innerHTML = rows.join('');
+  $('quests').querySelectorAll('details.qactd').forEach((dd) => dd.addEventListener('toggle', () => localStorageSafe('qact:' + pid + ':' + dd.dataset.actName, dd.open ? 'open' : 'closed')));
 }
 
 function renderVendor(b) {

@@ -1105,6 +1105,28 @@ function bindAndLevel(ev) {
   else send(idx, 'toast', { kind: 'level', text: 'Level ' + ev.level });
 }
 
+// One-time repair: build switches used to wipe quest progress. Replay every zone change in the whole log
+// (same rule as live: leaving a quest area, or reaching a new act's town, ticks it) to bring it back.
+function rebuildQuestsFromLog() {
+  try {
+    const file = watcher.file; if (!file) return;
+    const text = fs.readFileSync(file, 'latin1');
+    const RE = /(?:\] : You have entered (.+?)\.?\s*$|\[SCENE\] Set Source \[(?!\(null\))(.+?)\])/;
+    let field = null, town = null; const got = new Set();
+    for (const line of text.split(/\r?\n/)) {
+      const m = line.match(RE); if (!m) continue;
+      const z = (m[1] || m[2] || '').trim(); if (!z || IGNORE_ZONE.test(z)) continue;
+      const lz = z.toLowerCase();
+      if (TOWN_ZONE.test(z) && !questAreas.has(lz)) { if (town && town !== lz && field && questAreas.has(field)) got.add(field); town = lz; continue; }
+      if (field && field !== lz && questAreas.has(field)) got.add(field);
+      field = lz;
+    }
+    for (const a of got) questAuto.add(a);
+    state.questsRebuilt = true;
+    pushAll();
+  } catch (_) {}
+}
+
 function startLog() {
   watcher.removeAllListeners();
   watcher.on('status', (s) => { logStatus = s; pushAll(); });
@@ -1149,7 +1171,7 @@ function startLog() {
     }
     if (!z.backfill) { pushAll(); saveState(); }
   });
-  watcher.on('backfilled', () => { offerNewerCharacters(); saveState(); });
+  watcher.on('backfilled', () => { offerNewerCharacters(); if (!state.questsRebuilt) rebuildQuestsFromLog(); saveState(); });
   // First run with saved progress: read the whole log once to recover everything; after that, resume where we left off.
   watcher.start(state.logPath, state.logResume || { full: true });
   pushAll();
@@ -1579,8 +1601,7 @@ function resetPlayer(i) {
   Object.assign(p, { charName: '', level: 1, equipped: {}, ticks: {}, gemsOwned: {}, variants: {} });
   if (tracker.taken && tracker.taken[i]) tracker.taken[i].clear();
   if (tracker.asc && tracker.asc[i]) tracker.asc[i].clear();
-  state.questManual = {};
-  questAuto.clear();
+  // quest progress is the game's, shared by both players: switching builds no longer clears it
   gemPick = null;
 }
 // ---------- saved builds: every build a player loads stays in the dropdown, with that character's progress ----------

@@ -409,3 +409,7 @@ section.gbasic #gear, .tabpane section.gbasic #gear.sec-body, body.dash.tabbed .
 .gurow .ul { min-width: 44px; color: var(--dim); font-size: 11px; }
 .gurow a { color: #e8a15a; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(232,161,90,0.4); }
 .gurow.later a { color: #b9946a; }
+.qactd { margin: 2px 0; }
+.qactd > summary.qact { cursor: pointer; }
+.qactd.alldone > summary { opacity: 0.6; }
+.qrow.done .qa, .qrow.done .qn, .qrow.done .qr { opacity: 0.5; text-decoration: line-through; }
