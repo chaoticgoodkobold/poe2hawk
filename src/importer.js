@@ -45,12 +45,18 @@ function richText(node) {
 }
 
 // ---------- stages and level ranges ----------
-const SKIP_STAGE = /twink|my character|live char|showcase|^pob$/i;
+const SKIP_STAGE = /twink|my character|live char|showcase|^pob$|outdated/i;
+// Campaign acts as character levels (1.0): "Act 1-3" is levels 1-45, not 1-3.
+const ACT_MIN = { 1: 1, 2: 16, 3: 33, 4: 46, 5: 55, 6: 62 };
+const ACT_MAX = { 1: 15, 2: 32, 3: 45, 4: 54, 5: 61, 6: 65 };
 
 function guessRange(title, siblings) {
   const t = title.toLowerCase();
   if (/\bt\d{1,2}\b/.test(t)) return [80, null]; // map tiers like "T15+"
-  let m = t.match(/(\d+)\s*(?:-|–|to)\s*(\d+)/);
+  let m = t.match(/\bacts?\s*(\d)(?:\s*(?:-|–|to|&|and)\s*(?:act\s*)?(\d))?\b/);
+  if (m && ACT_MIN[+m[1]] && !/(?:lvl|level)\s*\d/.test(t)) return [ACT_MIN[+m[1]], ACT_MAX[+(m[2] || m[1])] || ACT_MAX[+m[1]]];
+  if (/interlude/.test(t) && !/\d/.test(t)) return [62, null];
+  m = t.match(/(\d+)\s*(?:-|–|to)\s*(\d+)/);
   if (m) return [+m[1], +m[2]];
   m = t.match(/(\d+)\s*\+/);
   if (m) return [+m[1], 100];
