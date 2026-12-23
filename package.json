@@ -1,6 +1,6 @@
 {
   "name": "poe2-build-overlay",
-  "version": "1.0.36",
+  "version": "1.0.37",
   "description": "Couch co-op or solo PoE2 build tracker that imports Mobalytics build links",
   "main": "main.js",
   "private": true,
