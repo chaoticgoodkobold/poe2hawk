@@ -1431,7 +1431,8 @@ const PRESETS = {
   'la-deadeye': { file: './builds/p2-ranger', name: 'Lightning Arrow Deadeye (Fubgun), tuned, with optional Tame Beast' },
   'flamewall-legion': { file: './builds/presets/flamewall-legion', name: 'Flame Wall Legion Infernalist (minion, 1 button)' },
   'storm-legion': { file: './builds/presets/storm-legion', name: 'Storm Legion Infernalist (fire, lightning and cold hybrid, 1 button)' },
-  'frost-legion': { file: './builds/presets/frost-legion', name: 'Frost Legion Infernalist (Flame Wall Legion tuned for a cold partner, 1 button)' }
+  'frost-legion': { file: './builds/presets/frost-legion', name: 'Frost Legion Infernalist (Flame Wall Legion tuned for a cold partner, 1 button)' },
+  'ice-shot-deadeye': { file: './builds/presets/ice-shot-deadeye', name: 'Ice Shot Deadeye (Fubgun 1.0 leveling guide)' }
 };
 const presetCachePath = () => path.join(app.getPath('userData'), 'preset-guides.json');
 function presetGuides() { try { return JSON.parse(fs.readFileSync(presetCachePath(), 'utf8')); } catch (_) { return null; } }
