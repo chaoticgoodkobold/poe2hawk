@@ -18,6 +18,7 @@
       ['Ice Shot', 'your clear skill: each level is a big jump in damage'],
       ['Snipe', 'your boss hit: level scales the charged shot'],
       ['Tornado Shot', 'mapping clear once you use it'],
+      ['Blazing Vortex', 'endgame guide damage skill from level 75: level is damage'],
       ['Lightning Arrow', 'early clear skill, until Ice Shot takes over'],
       ['Freezing Salvo', 'extra cold hits and freeze build-up'],
       ['Herald of Ice', 'shatter explosions scale with level, helps clear'],

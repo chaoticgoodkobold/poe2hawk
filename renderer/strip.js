@@ -498,6 +498,57 @@ function guideDistances(guide, taken, start) {
   return dist;
 }
 
+// The guide's tree is finished but you still have points: pick nearby notables that fit the build (its skills' tags
+// and its defence), cheapest good ones first, and plan them like guide points so "Take next" and the tree rings work.
+const KW = { projectile: [/projectile/i, 3], cold: [/cold|freez|chill/i, 3], bow: [/\bbows?\b|arrow/i, 3], attack: [/attack/i, 2], lightning: [/lightning|shock/i, 3], fire: [/fire|ignite|burn/i, 3],
+  minion: [/minion/i, 4], spell: [/spell/i, 2], melee: [/melee|strike/i, 2], physical: [/physical|bleed/i, 2], chaos: [/chaos/i, 2], mark: [/\bmarks?\b/i, 2], herald: [/herald/i, 2] };
+function extendPicks(b, taken, spare) {
+  const tags = new Set();
+  const late = b.phases.slice(-2); // endgame skills only: early leveling skills (Lightning Arrow before Ice Shot) don't count
+  for (const ph of late) for (const [sk] of ph.gems || []) for (const t of (((b.gemInfo || {})[sk] || {}).tags || [])) tags.add(String(t).toLowerCase());
+  if (/bow|ranger|deadeye/i.test(b.className + ' ' + b.title)) tags.add('bow');
+  // gem tags aren't always loaded: read the main skills' names too (first gem row of each stage)
+  const mains = late.map((ph) => ((ph.gems || [])[0] || [])[0] || '').join(' ') + ' ' + b.title;
+  const NAME = [[/ice|frost|freez|cold|glacial/i, ['cold']], [/arrow|shot|snipe|barrage|tornado|bow/i, ['bow', 'projectile', 'attack']], [/lightning|storm|shock|spark|volt/i, ['lightning']],
+    [/fire|flame|burn|ember|infernal|ash/i, ['fire']], [/skelet|minion|legion|raging spirit|summon/i, ['minion']], [/slash|strike|blade|cyclone|sword/i, ['melee', 'attack', 'physical']]];
+  for (const [re, ts] of NAME) if (re.test(mains)) ts.forEach((t) => tags.add(t));
+  const rules = [...tags].filter((t) => KW[t]).map((t) => KW[t]);
+  const def = String(b.defence || '').toLowerCase();
+  // things this build doesn't do count against a node
+  const NOT = { melee: /melee|parr(y|ied)|strike range/i, minion: /minion|companion/i, spell: /\bspells?\b/i, fire: /ignite|fire damage/i, chaos: /poison|chaos/i, physical: /bleed/i };
+  for (const [t, re] of Object.entries(NOT)) if (!tags.has(t)) rules.push([re, -6]);
+  rules.push([/shield|block|totem|mace|sword|axe|dagger|spear|quarterstaff|crossbow|wand|staff/i, /bow/.test([...tags].join(' ')) ? -4 : 0]);
+  rules.push([/to maximum life|increased maximum life/i, 2], [/resistance/i, 1], [/damage|critical|speed/i, 1]);
+  if (/evasion/.test(def)) rules.push([/evasion/i, 2]); if (/energy/.test(def)) rules.push([/energy shield/i, 2]); if (/armour/.test(def)) rules.push([/armour/i, 2]);
+  const score = (n) => { const st = nodeStats(n, b.className).join(' '); return rules.reduce((a, [re, w]) => a + (re.test(st) ? w : 0), 0); };
+  const have = new Set(taken); const picks = []; let left = spare;
+  while (left > 0 && picks.length < 6) {
+    // 0-1 BFS from everything taken: cost = untaken nodes on the way, other classes' starts and masteries skipped
+    const cost = new Map(), par = new Map(), dq = [];
+    for (const t of have) { cost.set(t, 0); dq.push(t); }
+    while (dq.length) {
+      const x = dq.shift();
+      for (const y of ADJ.get(x) || []) {
+        const ny = TREE.nodes[y]; if (!ny || ny[2] === 4 || ny[2] === 5) continue;
+        const c = cost.get(x) + (have.has(y) ? 0 : 1);
+        if (cost.has(y) && cost.get(y) <= c) continue;
+        cost.set(y, c); par.set(y, x); if (have.has(y)) dq.unshift(y); else dq.push(y);
+      }
+    }
+    let best = null;
+    for (const [n, c] of cost) {
+      if (have.has(n) || c > left || c > 6 || TREE.nodes[n][2] !== 1) continue;
+      const s = score(n); if (s < 4) continue;
+      const v = s / (c + 1); // damage-heavy picks beat cheap side nodes
+      if (!best || v > best.v) best = { n, c, v, s };
+    }
+    if (!best) break;
+    const path = []; for (let x = best.n; x != null && !have.has(x); x = par.get(x)) path.push(x);
+    path.forEach((x) => have.add(x));
+    picks.push({ n: best.n, cost: path.length, path }); left -= path.length;
+  }
+  return picks;
+}
 function computeTreeState(b, idx) {
   const ph = b.phases[idx];
   tv.cls = b.className;
@@ -524,6 +575,12 @@ function computeTreeState(b, idx) {
       tv.ahead = nx.name;
       break;
     }
+  }
+  tv.extend = null;
+  if (ph.tree && !tv.ahead && tv.stageTaken >= tv.guide.size && idx === S.phaseIdx) {
+    const TD = treeDrift();
+    const spare = TD.unspent != null ? TD.unspent : TD.max - TD.taken;
+    if (spare > 0) { tv.extend = { spare, picks: extendPicks(b, tv.taken, spare) }; for (const p of tv.extend.picks) p.path.forEach((x) => tv.guide.add(x)); }
   }
   tv.dist = guideDistances(tv.guide, tv.taken, tv.start);
 }
@@ -572,11 +629,11 @@ function renderPassives(b, idx) {
   if (live && !NOW.passive && big.length) NOW.passive = 'Head toward <b>' + esc(nodeName(big[0], tv.cls)) + '</b>';
   if (live && tv.refund.size) NOW.refund = 'Refund <b>' + tv.refund.size + '</b> point' + (tv.refund.size > 1 ? 's' : '') + ' this stage no longer uses';
   const limit = DASH ? 10 : 5;
-  rows.push(...big.slice(0, limit).map((n) => {
+  if (!tv.extend) rows.push(...big.slice(0, limit).map((n) => {
     const d = tv.dist.get(n);
     return '<div class="prow">' + pinBtn('node', n, nodeName(n, tv.cls)) + '<span class="pn">' + esc(nodeName(n, tv.cls)) + '</span><span class="pd">' + (d == null ? 'not linked yet' : d + ' pt' + (d === 1 ? '' : 's')) + '</span></div>';
   }));
-  if (big.length > limit) rows.push('<div class="more">+' + (big.length - limit) + ' more notables</div>');
+  if (!tv.extend && big.length > limit) rows.push('<div class="more">+' + (big.length - limit) + ' more notables</div>');
   const doneBig = [...tv.guide].filter((n) => tv.taken.has(n) && [1, 2].includes(TREE.nodes[n][2])).map((n) => nodeName(n, tv.cls));
   if (doneBig.length) rows.push('<details class="pdoned"><summary>Taken (' + doneBig.length + ')</summary><div class="pdone">' + doneBig.map(esc).join(', ') + '</div></details>');
   if (tv.refund.size) {
@@ -586,7 +643,9 @@ function renderPassives(b, idx) {
       Object.entries(names).map(([k, c]) => esc(k) + (c > 1 ? ' x' + c : '')).join(', ') + '. Then take the next points below.</div>');
   }
   if (tv.off.size) rows.push('<div class="poff">Off guide: ' + [...tv.off].map((n) => esc(nodeName(n, tv.cls))).join(', ') + '</div>');
-  if (!big.length && !nextSmall.length) rows.push('<span class="dim">' + (tv.ahead ? 'Nothing linked yet from the next stage.' : 'Every guide point in this build is taken.') + '</span>');
+  if (tv.extend) rows.unshift('<div class="pext"><b>Guide tree done.</b> You have ' + tv.extend.spare + ' spare point' + (tv.extend.spare > 1 ? 's' : '') + (tv.extend.picks.length ? '. Good picks near your tree for this build (marked on the tree):' : ', and nothing close by fits this build well: save them for when the guide updates.') + '</div>' +
+    tv.extend.picks.map((p) => '<div class="prow" title="' + esc(nodeStats(p.n, tv.cls).join(' \u00b7 ')) + '"><span class="pn">' + esc(nodeName(p.n, tv.cls)) + ' <span class="dim">' + esc(nodeStats(p.n, tv.cls).join(' \u00b7 ').slice(0, 70)) + '</span></span><span class="pd">' + p.cost + ' pt' + (p.cost === 1 ? '' : 's') + '</span></div>').join(''));
+  if (!big.length && !nextSmall.length && !tv.extend) rows.push('<span class="dim">' + (tv.ahead ? 'Nothing linked yet from the next stage.' : 'Every guide point in this build is taken.') + '</span>');
   el.innerHTML = rows.join('');
 }
 
