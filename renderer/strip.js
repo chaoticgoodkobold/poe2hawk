@@ -165,7 +165,14 @@ function haveAttrs(b, ph) {
 }
 
 // ---------- skill rotation (top of Skills, one line on the strip) ----------
+let GP_OPEN = false;
 let ROT_OPEN = false;
+// gem upgrade order for this build (data/gempriority.js), or null
+function gemPriority(b) {
+  const keys = [b.presetId, b.id, b.title, (b.urls || []).join(' '), b.url].filter(Boolean).join(' | ');
+  const e = (window.GEM_PRIORITY || []).find((x) => x.match.test(keys));
+  return e ? e.order : null;
+}
 function rotationFor(b, rows, lv) {
   const keys = [b.presetId, b.id, b.title, (b.urls || []).join(' '), b.url].filter(Boolean).join(' | ');
   const entry = (window.ROTATIONS || []).find((e) => e.match.test(keys));
@@ -309,7 +316,10 @@ function render() {
       (sups.length ? ' <span class="sp">' + sups.map(esc).join(' · ') + '</span>' : '') + '</div>';
   }).join('') || '<span class="dim">No skills for this stage.</span>';
   // Cut next: main skill (first row) first, then minion gems (higher level also costs less Spirit), then the rest.
-  cuts.sort((x, y) => (x.row === 0 ? 0 : x.minion ? 1 : 2) - (y.row === 0 ? 0 : y.minion ? 1 : 2) || (y.max - y.cur) - (x.max - x.cur));
+  const GP = gemPriority(b);
+  const gpi = (s) => { const k = GP ? GP.findIndex((x) => x[0] === s) : -1; return k < 0 ? 99 : k; };
+  if (GP) cuts.sort((x, y) => gpi(x.skill) - gpi(y.skill) || x.row - y.row); // the build's own upgrade order
+  else cuts.sort((x, y) => (x.row === 0 ? 0 : x.minion ? 1 : 2) - (y.row === 0 ? 0 : y.minion ? 1 : 2) || (y.max - y.cur) - (x.max - x.cur));
   NOW.cut = !viewIdx || viewIdx === S.phaseIdx ? (cuts.length ? 'Cut <b>' + esc(cuts[0].skill) + '</b> to <b>Lv ' + cuts[0].max + '</b> <span class="dim">(now ' + cuts[0].cur + ')</span>' + (cuts.length > 1 ? ' <span class="dim">· then ' + cuts.slice(1, 3).map((c) => esc(c.skill)).join(', ') + '</span>' : '')
     : (gemRows.some(([sk]) => GL[sk] != null) ? null : 'Scan your skills window (open it, Ctrl+Shift+C) so the overlay knows your gem levels')) : NOW.cut;
   GEM_NEED = reqs.length ? { gemLv: reqs[0].gemLv, str: Math.max(...reqs.map((r) => r.str)), dex: Math.max(...reqs.map((r) => r.dex)), int: Math.max(...reqs.map((r) => r.int)), have: HA } : null;
@@ -317,6 +327,17 @@ function render() {
   $('rotation').innerHTML = ROT ? '<div class="rotb"><span class="rk">Rotation</span> ' + esc(ROT.basic) + '</div>' +
     '<details class="rotfull"' + (ROT_OPEN ? ' open' : '') + '><summary>Full rotation' + (ROT.auto ? ' <span class="dim">(from the gem list)</span>' : '') + '</summary><ol>' + ROT.full.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ol></details>' : '';
   { const dd = $('rotation').querySelector('details'); if (dd) dd.addEventListener('toggle', () => { ROT_OPEN = dd.open; }); }
+  // upgrade first: which of this stage's skills to spend uncut gems and Gemcutter's Prisms on, in order
+  if (GP) {
+    const have = new Set(gemRows.map((g) => g[0]).filter((s) => { const u = gi(s); return !(u && u.level > lv); }));
+    const ord = GP.filter((x) => have.has(x[0]));
+    if (ord.length) {
+      const top = ord.slice(0, 3);
+      $('rotation').insertAdjacentHTML('beforeend', '<div class="gprio"><span class="rk">Upgrade first</span> ' + top.map((x, k) => '<b>' + (k + 1) + '</b> ' + esc(x[0]) + (GL[x[0]] != null ? ' <span class="dim">Lv ' + GL[x[0]] + '</span>' : '')).join(' \u00b7 ') + '</div>' +
+        '<details class="rotfull gpfull"' + (GP_OPEN ? ' open' : '') + '><summary>Why this order</summary><ol>' + ord.map((x) => '<li><b>' + esc(x[0]) + '</b>: ' + esc(x[1]) + '</li>').join('') + '</ol><div class="dim">Spend uncut skill gems and Gemcutter\'s Prisms in this order. Buffs and marks barely gain from levels.</div></details>');
+      const gd = $('rotation').querySelector('.gpfull'); if (gd) gd.addEventListener('toggle', () => { GP_OPEN = gd.open; });
+    }
+  }
   // ideal number of each minion for this stage (minion presets), under the skills
   const AR = ((window.ARMY || {})[b.presetId] || {})[String(ph.name).replace(/\s*\(.*$/, '')];
   $('army').innerHTML = AR ? '<div class="armyh">Ideal army <span class="dim">· + means more if your Spirit allows</span></div>' +
