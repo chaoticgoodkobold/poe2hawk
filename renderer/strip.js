@@ -1121,12 +1121,27 @@ function renderCurBuild() {
   renderChoices(L);
 }
 let CHANGE_FILTER = ''; // class to show first in Change build (set by a "Pick a build" offer)
+// what an entry in Change build holds: "NovaClaw Lv 49, 58 passives" or "no saved progress"
+function saveTag(c) {
+  const s = c.save;
+  if (!s || (!s.who && !s.passives)) return ' \u00b7 no saved progress';
+  return ' \u00b7 ' + (s.who || 'unnamed') + ' Lv ' + s.level + (s.passives ? ', ' + s.passives + ' passives' : ', no tree yet') + (s.on && s.on.length ? ' (' + s.on.join(', ') + ' now)' : '');
+}
+function saveInfo(c) {
+  const s = c && c.save; if (!c) return '';
+  if (!s || (!s.who && !s.passives)) return 'No saved progress on this build yet. Switching starts it fresh and keeps your current build saved.';
+  const ago = s.on && s.on.length ? 'in use by ' + s.on.join(' and ') : agoText(s.at);
+  return 'Holds ' + (s.who || 'an unnamed character') + ', level ' + s.level + ', ' + s.passives + ' passives (' + ago + '). Switching brings it back and keeps your current build saved.';
+}
+function agoText(t) { if (!t) return 'last played some time ago'; const m = Math.round((Date.now() - t) / 60000); return 'last played ' + (m < 60 ? m + ' min' : m < 2880 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + ' days') + ' ago'; }
 function renderChoices(L) {
   const sel = $('presetPick'); if (!sel) return;
   let list = L.choices || []; const groups = [];
   if (CHANGE_FILTER) { const f = CHANGE_FILTER.toLowerCase(); const hit = list.filter((c) => String(c.cls || c.label || '').toLowerCase().includes(f)); if (hit.length) list = hit; }
   for (const c of list) { let g = groups.find((x) => x.name === c.group); if (!g) groups.push(g = { name: c.group, items: [] }); g.items.push(c); }
-  sel.innerHTML = groups.map((g) => '<optgroup label="' + esc(g.name) + '">' + g.items.map((c) => '<option value="' + esc(c.id) + '"' + (c.id === L.current ? ' selected' : '') + '>' + esc(c.label) + (c.id === L.current ? ' (current)' : '') + '</option>').join('') + '</optgroup>').join('');
+  sel.innerHTML = groups.map((g) => '<optgroup label="' + esc(g.name) + '">' + g.items.map((c) => '<option value="' + esc(c.id) + '"' + (c.id === L.current ? ' selected' : '') + '>' + esc(c.label) + esc(saveTag(c)) + '</option>').join('') + '</optgroup>').join('');
+  const info = () => { const c = list.find((x) => x.id === sel.value); const el = $('presetInfo'); if (el) el.textContent = saveInfo(c); };
+  sel.onchange = info; info();
 }
 const _cls = document.getElementById('cls');
 if (_cls) _cls.addEventListener('click', () => { renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; });

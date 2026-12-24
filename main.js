@@ -1690,10 +1690,23 @@ function rememberLinks(b, urls) {
 function buildChoices(i) {
   const sp = (state.setup.players || [])[i] || {};
   const out = Object.entries(PRESETS).map(([k, p]) => ({ id: 'preset:' + k, label: p.name, group: 'Ready-made' }));
-  (state.savedBuilds || []).forEach((x, k) => out.push({ id: 'saved:' + k, label: x.title + ' (' + x.cls + ')', group: 'Your saved links' }));
+  (state.savedBuilds || []).forEach((x, k) => out.push({ id: 'saved:' + k, label: x.title + ' (' + x.cls + ') \u00b7 ' + linkSlug((x.urls || [])[0]), group: 'Your saved links' }));
   const cur = sp.preset ? 'preset:' + sp.preset : (() => { const k = (state.savedBuilds || []).findIndex((x) => x.urls.join('|') === (sp.urls || []).join('|')); return k >= 0 ? 'saved:' + k : ''; })();
+  for (const c of out) c.save = choiceSave(c.id);
   return { choices: out, current: cur };
 }
+// Change build: whose progress each entry holds (character, level, passives, when), so look-alike builds can't be mixed up.
+function choiceSave(id) {
+  let key = id;
+  if (id.startsWith('saved:')) { const sv = (state.savedBuilds || [])[+id.slice(6)]; key = sv ? 'urls:' + (sv.urls || []).join('|') : ''; }
+  const on = [];
+  for (let j = 0; j < (state.players || []).length; j++) { try { if (state.players[j] && snapKey(j) === key) on.push(j); } catch (_) {} }
+  if (on.length) { const j = on[0], p = state.players[j]; return { who: p.charName || '', level: p.level || 0, passives: ((tracker.taken && tracker.taken[j]) || new Set()).size, at: Date.now(), on: on.map((x) => 'P' + (x + 1)) }; }
+  const v = key && (state.buildSnaps || {})[key];
+  return v ? { who: v.charName || '', level: v.level || 0, passives: (v.taken || []).length, at: v.at || 0, on: [] } : null;
+}
+const linkSlug = (u) => { try { return new URL(u).pathname.split('/').filter(Boolean).pop(); } catch (_) { return ''; } };
+
 function pickBuild(i, id) {
   id = String(id || '');
   if (id.startsWith('preset:')) return changeBuild(i, null, id.slice(7));
