@@ -560,7 +560,7 @@ function computeTreeState(b, idx) {
   const ph = b.phases[idx];
   tv.cls = b.className;
   tv.start = TREE && TREE.starts ? TREE.starts[b.className] : null;
-  tv.guide = new Set(ph.tree ? ph.tree.main : []);
+  tv.guide = new Set(ph.tree ? ph.tree.main.filter((n) => TREE.nodes[n]) : []); // skip ids this tree data doesn't have (ascendancy-locked or newer nodes)
   tv.allGuide = new Set(b.phases.flatMap((p) => (p.tree ? p.tree.main : [])));
   tv.taken = new Set(S.player.taken || []);
   tv.off = new Set([...tv.taken].filter((n) => !tv.allGuide.has(n)));
@@ -575,7 +575,7 @@ function computeTreeState(b, idx) {
   if (ph.tree && tv.stageTaken >= tv.guide.size) {
     for (const nx of b.phases.slice(idx + 1)) {
       if (!nx.tree) continue;
-      const extra = nx.tree.main.filter((n) => !tv.taken.has(n));
+      const extra = nx.tree.main.filter((n) => !tv.taken.has(n) && TREE.nodes[n]);
       if (!extra.length) continue;
       extra.forEach((n) => tv.guide.add(n));
       for (const [n, a] of nx.tree.attr || []) if (!(n in tv.attr)) tv.attr[n] = a;

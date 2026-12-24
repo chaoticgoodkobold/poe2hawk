@@ -1,0 +1,3 @@
+// Used only when importing a Mobalytics profile build: keeps the build data the page fetches after it opens.
+const of=window.fetch;window.__caps=[];window.fetch=async function(...a){const r=await of.apply(this,a);try{const c=r.clone();c.text().then(t=>{if(t.indexOf('buildVariants')>=0)window.__caps.push(t)}).catch(()=>{})}catch(_){}return r};
+const ox=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(...a){this.addEventListener('load',()=>{try{if(typeof this.responseText==='string'&&this.responseText.indexOf('buildVariants')>=0)window.__caps.push(this.responseText)}catch(_){}});return ox.apply(this,a)};

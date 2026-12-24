@@ -1445,8 +1445,18 @@ let PAGES = {}; // url -> { fetchedAt, page }
 function loadPageCache() { try { PAGES = JSON.parse(fs.readFileSync(pagesPath(), 'utf8')); } catch (_) { PAGES = {}; } }
 function savePageCache() { try { fs.writeFileSync(pagesPath(), JSON.stringify(PAGES)); } catch (_) {} }
 
+// Profile builds (mobalytics.gg/poe-2/profile/...) fetch their stages after the page opens: open it hidden and keep that data.
+async function renderBuildPage(url) {
+  const w = new BrowserWindow({ show: false, width: 1200, height: 900, webPreferences: { preload: path.join(__dirname, 'src', 'capture-preload.js'), contextIsolation: false, sandbox: false, nodeIntegration: false } });
+  try {
+    w.webContents.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36');
+    await w.loadURL(url);
+    for (let k = 0; k < 40; k++) { await new Promise((r) => setTimeout(r, 500)); if (await w.webContents.executeJavaScript('(window.__caps || []).length')) break; }
+    return await w.webContents.executeJavaScript('window.__caps || []');
+  } finally { w.destroy(); }
+}
 async function fetchPage(url) {
-  const page = await importer.importPage(url, (u, o) => net.fetch(u, o));
+  const page = await importer.importPage(url, (u, o) => net.fetch(u, o), renderBuildPage);
   PAGES[url] = { fetchedAt: new Date().toISOString(), page };
   savePageCache();
   return page;
@@ -1460,6 +1470,7 @@ const PRESETS = {
   'flamewall-legion': { file: './builds/presets/flamewall-legion', name: 'Flame Wall Legion Infernalist (minion, 1 button)' },
   'storm-legion': { file: './builds/presets/storm-legion', name: 'Storm Legion Infernalist (fire, lightning and cold hybrid, 1 button)' },
   'frost-legion': { file: './builds/presets/frost-legion', name: 'Frost Legion Infernalist (Flame Wall Legion tuned for a cold partner, 1 button)' },
+  'bone-cage-infernalist': { file: './builds/presets/bone-cage-infernalist', name: 'Bone Cage Infernalist (MazBro, 1 button spell)' },
   'ice-shot-deadeye': { file: './builds/presets/ice-shot-deadeye', name: 'Ice Shot Deadeye (Fubgun 1.0 leveling + endgame)' }
 };
 const presetCachePath = () => path.join(app.getPath('userData'), 'preset-guides.json');
@@ -1726,7 +1737,7 @@ async function changeBuild(i, urls, preset) {
     refreshGuides(false);
     return;
   }
-  urls = [...new Set((urls || []).map((u) => String(u).trim()).filter((u) => /^https:\/\/(www\.)?mobalytics\.gg\/poe-2\/builds\//i.test(u)))].slice(0, 4);
+  urls = [...new Set((urls || []).map((u) => String(u).trim()).filter((u) => /^https:\/\/(www\.)?mobalytics\.gg\/poe-2\/(profile\/[^/]+\/)?builds\//i.test(u)))].slice(0, 4);
   if (!urls.length) { send(i, 'toast', { text: 'Paste a mobalytics.gg/poe-2/builds/ link' }); return; }
   changing = true;
   send(i, 'toast', { text: 'Loading the new build...' });

@@ -23,6 +23,10 @@ function findDoc(st) {
       if (x && x.data && x.data.data && x.data.data.buildVariants) return x.data;
     } catch (_) { /* keep looking */ }
   }
+  // profile builds (mobalytics.gg/poe-2/profile/<user>/builds/<id>) sit under another query name: find any document with stages
+  let hit = null;
+  walk(q.queries, (o) => { if (!hit && o.data && o.data.data && o.data.data.buildVariants) hit = o.data; });
+  if (hit) return hit;
   throw new Error('No build stages found on this page');
 }
 
@@ -170,12 +174,19 @@ function classInfo(doc) {
 }
 
 // Fetch and parse one page.
-async function importPage(url, fetchFn) {
+async function importPage(url, fetchFn, renderFn) {
   if (!/^https:\/\/(www\.)?mobalytics\.gg\/poe-2\/(profile\/[^/]+\/)?builds\//i.test(url)) throw new Error('Paste a Mobalytics PoE 2 build link (mobalytics.gg/poe-2/builds/...)');
   const res = await fetchFn(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) PoE2BuildOverlay/1.0', 'Accept': 'text/html' } });
   if (!res.ok) throw new Error('Could not load the page (HTTP ' + res.status + ')');
-  const st = extractState(await res.text());
-  const doc = findDoc(st);
+  let st = extractState(await res.text());
+  let doc;
+  try { doc = findDoc(st); } catch (e) {
+    // profile builds load their stages after the page opens: renderFn opens the page and returns the build data it fetched
+    if (!renderFn) throw e;
+    const texts = await renderFn(url);
+    st = { poe2State: { apollo: { graphqlV2: { queries: Object.fromEntries((texts || []).map((t, k) => { try { return [k, JSON.parse(t)]; } catch (_) { return [k, null]; } })) } } } };
+    doc = findDoc(st);
+  }
   const titles = {}; const descs = {};
   walk(st, (o) => {
     if (o.__typename === 'NgfDocumentCmWidgetContentVariantsV1') for (const c of o.data.childrenVariants) {
