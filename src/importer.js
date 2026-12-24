@@ -252,6 +252,9 @@ function buildFromPages(pages, opts) {
     }
   }
   if (!all.length) throw new Error('None of the stages on these pages have skill gems listed');
+  // gems renamed in 1.0 that guides may still list under the old name
+  const RENAMED = { 'Mirage Archer': 'Projected Mirage' };
+  for (const s of all) s.gems = s.gems.map(([g, sups]) => [RENAMED[g] || g, sups.map((x) => RENAMED[x] || x)]);
   assignLevels(all);
   const first = pages[0];
   const gemNames = new Set();

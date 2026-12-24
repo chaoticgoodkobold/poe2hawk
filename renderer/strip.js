@@ -261,6 +261,10 @@ function render() {
     if (o.replaces) gemRows = gemRows.map((g) => (g[0] === o.replaces ? [g[0], g[1], g[2], 'swap'] : g));
     optNotes.push(o.note);
   }
+  // a meta gem (Projected Mirage) holding a skill you already use: the game won't cut a second copy of it
+  { const mains = new Set(gemRows.map((g) => g[0])); const dup = {};
+    for (const [g, sups] of gemRows) { const inner = (sups || [])[0]; if (inner && mains.has(inner) && inner !== g && (/Mirage/.test(g) || ((gi(g) || {}).tags || []).includes('meta'))) (dup[inner] = dup[inner] || []).push(g); }
+    for (const [inner, gs] of Object.entries(dup)) optNotes.push(gs.join(' and ') + (gs.length > 1 ? ' each want their' : ' wants its') + ' own ' + inner + ', but the game won\u2019t cut a second ' + inner + ' (it is greyed out). Use attacks you don\u2019t use elsewhere instead' + (/bow/i.test(b.title + ' ' + b.className + ' ' + gemRows.map((r) => r[0]).join(' ')) || /Deadeye|Ranger/.test(b.className + ' ' + b.ascendancy) ? ', for example ' + ['Freezing Salvo', 'Lightning Arrow'].filter((x) => !mains.has(x)).slice(0, gs.length).join(' and ') : '') + '.'); }
   const HA = haveAttrs(b, ph);
   const reqs = [];
   // gem levels: what you have (from a skills-window scan or a copied gem) vs the highest your level allows
