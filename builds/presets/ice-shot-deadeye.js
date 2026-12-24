@@ -1242,7 +1242,7 @@ module.exports = {
           ]
         ],
         [
-          "Mirage Archer",
+          "Projected Mirage",
           [
             "Ice Shot",
             "Elemental Armament II",
@@ -1531,7 +1531,7 @@ module.exports = {
           ]
         ],
         [
-          "Mirage Archer",
+          "Projected Mirage",
           [
             "Ice Shot",
             "Elemental Armament II",
@@ -1830,7 +1830,7 @@ module.exports = {
           ]
         ],
         [
-          "Mirage Archer",
+          "Projected Mirage",
           [
             "Ice Shot",
             "Elemental Armament II",
@@ -2154,7 +2154,7 @@ module.exports = {
           ]
         ],
         [
-          "Mirage Archer",
+          "Projected Mirage",
           [
             "Ice Shot",
             "Elemental Armament II",
