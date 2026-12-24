@@ -130,3 +130,14 @@ body.dash.tabbed .rail section.railsec.closed h3 { margin-bottom: 0; }
 .nowrow .nl, body.dash .nowrow .nl { display: inline !important; font-size: 9.5px !important; margin-right: 2px; }
 .nowrow .nv .dim { font-size: 11.5px; }
 .nowrow button.mini { font-size: 10px; padding: 0 5px; }
+
+/* UI pass 3 */
+body.dash .card .verdict, body.dash.tabbed .card .verdict { font-size: 14px !important; padding: 4px 10px !important; margin: 6px 12px 6px !important; letter-spacing: 0.08em; }
+.card.collapsed > *:not(.t):not(.verdict):not(.sub) { display: none !important; }
+.card.collapsed { cursor: pointer; padding-bottom: 4px !important; }
+.card.collapsed .verdict { margin-bottom: 4px !important; }
+.gsgotd, .pdoned { margin-top: 4px; font-size: 11.5px; }
+.gsgotd summary, .pdoned summary { cursor: pointer; color: var(--dim); }
+.stagebar .note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; cursor: pointer; }
+.stagebar.open .note { display: block; }
+body.dash.tabbed .attrnote { font-size: 11.5px; }

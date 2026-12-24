@@ -557,7 +557,7 @@ function renderPassives(b, idx) {
   }));
   if (big.length > limit) rows.push('<div class="more">+' + (big.length - limit) + ' more notables</div>');
   const doneBig = [...tv.guide].filter((n) => tv.taken.has(n) && [1, 2].includes(TREE.nodes[n][2])).map((n) => nodeName(n, tv.cls));
-  if (doneBig.length) rows.push('<div class="pdone"><span class="k">Taken:</span> ' + doneBig.map(esc).join(', ') + '</div>');
+  if (doneBig.length) rows.push('<details class="pdoned"><summary>Taken (' + doneBig.length + ')</summary><div class="pdone">' + doneBig.map(esc).join(', ') + '</div></details>');
   if (tv.refund.size) {
     const names = {};
     for (const n of tv.refund) { const nm = nodeName(n, tv.cls); names[nm] = (names[nm] || 0) + 1; }
@@ -846,7 +846,7 @@ function renderGemShop(b, idx, lv, rows) {
         (req ? '<span class="gr">' + esc(req) + '</span>' : '') + '</div>');
     }
   }
-  if (gotList.length) html.push('<div class="gsgot"><span class="k">In hand:</span> ' + gotList.map((g) => '<span class="gchip" data-act="gem" data-name="' + esc(g) + '" title="Click to untick">' + esc(g) + '</span>').join(' ') + '</div>');
+  if (gotList.length) html.push('<details class="gsgotd"><summary>In hand (' + gotList.length + ')</summary><div class="gsgot">' + gotList.map((g) => '<span class="gchip" data-act="gem" data-name="' + esc(g) + '" title="Click to untick">' + esc(g) + '</span>').join(' ') + '</div></details>');
   if (idx === S.phaseIdx) {
     const from = { skill: 'Uncut Skill Gem', spirit: 'Uncut Spirit Gem', support: 'Uncut Support Gem' };
     NOW.gem = firstMissing ? 'Cut <b>' + esc(firstMissing.e.g) + '</b> <span class="dim">from an ' + from[firstMissing.k] + '</span>' : null;
@@ -1099,7 +1099,7 @@ function renderFlasks(b, lv) {
   const have = plan.filter((c) => c.level <= lv), soon = plan.filter((c) => c.level > lv).slice(0, 2);
   let html = '<div class="frow"><span class="fk">Life flask</span><b>' + esc(life ? life.name : '-') + '</b>' + (life ? ' <span class="dim">' + life.life + ' life</span>' : '') + (nl ? ' <span class="dim">· ' + esc(nl.name.replace(' Life Flask', '')) + ' at ' + nl.level + '</span>' : '') + '</div>';
   html += '<div class="frow"><span class="fk">Mana flask</span><b>' + esc(mana ? mana.name : '-') + '</b>' + (mana ? ' <span class="dim">' + mana.mana + ' mana</span>' : '') + '</div>';
-  html += '<div class="fsub">Charms, best first (your belt decides how many you can use):</div>';
+  html += '<div class="fsub" title="Your belt decides how many charms you can use.">Charms, best first:</div>';
   html += have.slice(0, 4).map((c) => '<div class="frow"><span class="fk">' + esc(c.name.replace(' Charm', '')) + '</span>' + esc(c.buff || '') + ' <span class="dim">· ' + esc(c.why) + '</span></div>').join('');
   if (soon.length) html += '<div class="fsub dim">Coming: ' + soon.map((c) => esc(c.name) + ' at ' + c.level).join(', ') + '</div>';
   $('flasks').innerHTML = html;
@@ -1738,7 +1738,10 @@ function renderItem(ev) {
   if (renderItem.lastKey !== ev.at) { renderItem.lastKey = ev.at; card.classList.remove('enter'); void card.offsetWidth; card.classList.add('enter'); }
 
   clearTimeout(itemTimer);
-  if (DASH) return; // dashboard keeps the last item until the next copy
+  card.classList.remove('collapsed');
+  if (!card._collapseWired) { card._collapseWired = true; card.addEventListener('click', (e) => { if (card.classList.contains('collapsed') && !e.target.closest('[data-act], summary, a')) card.classList.remove('collapsed'); }); }
+  // dashboard keeps the last item, folded to its name and verdict after 3 minutes (click to open)
+  if (DASH) { itemTimer = setTimeout(() => card.classList.add('collapsed'), 180000); return; }
   const quiet = r.verdict === 'na';
   itemTimer = setTimeout(() => { if (!S || !S.interact) { card.classList.add('hidden'); lastItem = null; } }, quiet ? 6000 : 30000);
 }
@@ -1824,6 +1827,7 @@ function setupTabs() {
   bar.innerHTML = TABS.map(([k, l]) => '<button data-tab="' + k + '"><span>' + l + '</span><i class="tbadge" id="tb-' + k + '"></i></button>').join('');
   const pane = document.createElement('div'); pane.className = 'tabpane';
   const stage = document.createElement('div'); stage.className = 'stagebar';
+  stage.addEventListener('click', (e) => { if (!e.target.closest('button')) stage.classList.toggle('open'); }); // long stage notes fold to two lines
   const ph = document.querySelector('.phase'), note = $('phaseNote');
   if (ph) stage.appendChild(ph); if (note) stage.appendChild(note);
   pane.appendChild(stage);
@@ -1831,7 +1835,7 @@ function setupTabs() {
   const split = document.createElement('div'); split.className = 'tabsplit';
   const colL = document.createElement('div'), colR = document.createElement('div');
   colL.className = 'tscol'; colR.className = 'tscol'; split.appendChild(colL); split.appendChild(colR); pane.appendChild(split);
-  const SPLIT_L = ['tree', 'asc', 'attrs', 'passives'], SPLIT_R = ['gear', 'res', 'flasks'];
+  const SPLIT_L = ['tree', 'asc', 'attrs', 'passives'], SPLIT_R = ['res', 'gear', 'flasks']; // resistances first: the most urgent fix
   for (const [list, col] of [[SPLIT_L, colL], [SPLIT_R, colR]]) for (const n of list) { const sec = document.querySelector('section[data-sec="' + n + '"]'); if (sec) { sec.classList.remove('closed'); col.appendChild(sec); } }
   document.querySelectorAll('section[data-sec]').forEach((sec) => { if (RAIL_SECS.includes(sec.dataset.sec) || sec.closest('.tabsplit')) return; sec.classList.remove('closed'); pane.appendChild(sec); });
   const foot = document.querySelector('footer'); if (foot) pane.appendChild(foot);
