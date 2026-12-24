@@ -1164,7 +1164,7 @@ module.exports = {
         "dex": 80,
         "int": 50
       },
-      "note": "Entering maps/early progression. This gear should be easily acquirable with pure SSF gameplay or very little trading.",
+      "note": "Entering maps/early progression. This gear should be easily acquirable with pure SSF gameplay or very little trading. Projected Mirage (was Mirage Archer) wants its own Ice Shot, but the game greys out a second Ice Shot when cutting one. Put Freezing Salvo in Projected Mirage instead; a second Ice Shot from trade or a drop may still work (untested).",
       "gems": [
         [
           "Ice Shot",
@@ -1450,7 +1450,7 @@ module.exports = {
         "dex": 95,
         "int": 60
       },
-      "note": "Midgame setup that should be able to do the quest version of all pinnacle bosses.This gear should be easily acquirable with pure SSF gameplay or very little trading. This is a non-crit and pure life/evasion setup.",
+      "note": "Midgame setup that should be able to do the quest version of all pinnacle bosses.This gear should be easily acquirable with pure SSF gameplay or very little trading. This is a non-crit and pure life/evasion setup. Projected Mirage (was Mirage Archer) wants its own Ice Shot, but the game greys out a second Ice Shot when cutting one. Put Freezing Salvo in Projected Mirage instead; a second Ice Shot from trade or a drop may still work (untested).",
       "gems": [
         [
           "Ice Shot",
@@ -1750,7 +1750,7 @@ module.exports = {
         "dex": 100,
         "int": 55
       },
-      "note": "",
+      "note": " Projected Mirage (was Mirage Archer) wants its own Ice Shot, but the game greys out a second Ice Shot when cutting one. Put Freezing Salvo in Projected Mirage instead; a second Ice Shot from trade or a drop may still work (untested).",
       "gems": [
         [
           "Ice Shot",
@@ -2067,7 +2067,7 @@ module.exports = {
         "dex": 100,
         "int": 60
       },
-      "note": "This is the high end version of Ice Shot deadeye, will be very expensive.",
+      "note": "This is the high end version of Ice Shot deadeye, will be very expensive. Projected Mirage (was Mirage Archer) wants its own Ice Shot, but the game greys out a second Ice Shot when cutting one. Put Freezing Salvo in Projected Mirage instead; a second Ice Shot from trade or a drop may still work (untested).",
       "gems": [
         [
           "Ice Shot",
