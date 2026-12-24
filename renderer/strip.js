@@ -286,10 +286,13 @@ function render() {
       // tier and level on hover only, unless you can't use it yet
       const tip = su ? 'Tier ' + (ROMAN[su.tier] || su.tier) + ' support, drops from about area level ' + (su.level || 1) + '. ' : '';
       const badge = su && su.level > lv ? '<i class="tierb">' + (ROMAN[su.tier] || su.tier) + ' · Lv ' + (su.level || 1) + '</i>' : '';
-      return '<span class="gpick ' + (own ? 'own' : 'need') + (su && su.level > lv ? ' lk' : '') + '" data-act="gem" data-name="' + esc(s) + '" title="' + tip + 'Click to mark ' + (own ? 'not owned' : 'owned') + '">' + (own ? '\u2713 ' : '') + txt + (badge ? ' ' + badge : '') + '</span>';
+      // which uncut support gem level cuts it (its tier), always shown so it's easy to track
+      const ucut = su && !badge ? '<i class="ucb' + (su.support === false ? ' ucskill' : '') + '" title="Cut from an Uncut ' + (su.support === false ? 'Skill' : 'Support') + ' Gem of level ' + Math.max(su.tier, 1) + ' or higher">' + Math.max(su.tier, 1) + '</i>' : '';
+      return '<span class="gpick ' + (own ? 'own' : 'need') + (su && su.level > lv ? ' lk' : '') + '" data-act="gem" data-name="' + esc(s) + '" title="' + tip + 'Click to mark ' + (own ? 'not owned' : 'owned') + '">' + (own ? '\u2713 ' : '') + txt + (badge ? ' ' + badge : '') + (ucut ? ' ' + ucut : '') + '</span>';
     }).join(' · ');
     const ownSkill = OWN.has(skill.toLowerCase());
     return '<div class="gem' + (locked ? ' locked' : '') + '"><span class="s gpick ' + (ownSkill ? 'own' : 'need') + '" data-act="gem" data-name="' + esc(skill) + '" title="Click to mark ' + (ownSkill ? 'not owned' : 'owned') + '">' + (ownSkill ? '\u2713 ' : '') + esc(skill) + '</span>' +
+      (u ? '<i class="ucb" title="Cut from an Uncut ' + ((u.tags || []).includes('persistent') || (u.tags || []).includes('meta') ? 'Spirit' : 'Skill') + ' Gem of level ' + Math.max(u.tier, 1) + ' or higher">' + Math.max(u.tier, 1) + '</i>' : '') +
       (ws ? '<span class="ws">' + esc(ws.replace('set', 'set ')) + '</span>' : '') +
       (isNew && !tag ? '<span class="new">NEW</span>' : '') +
       (tag === 'opt' ? '<span class="optb">optional</span>' : '') +
