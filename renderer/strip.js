@@ -602,7 +602,7 @@ function treeDrift() {
 function renderPassives(b, idx) {
   const ph = b.phases[idx];
   const live = idx === S.phaseIdx;
-  if (live) { NOW.passive = null; NOW.refund = null; }
+  if (live) { NOW.passive = null; NOW.refund = null; NOW.buildEnd = null; }
   const el = $('passives');
   if (!TREE || !ph.tree) { renderTicks('passives', 'p', ph.passives, 5, 'passCount'); return; }
   computeTreeState(b, idx);
@@ -627,6 +627,14 @@ function renderPassives(b, idx) {
     if (live) NOW.passive = 'Take ' + Object.entries(names).slice(0, 3).map(([k, c]) => '<b>' + esc(k) + '</b>' + (c > 1 ? ' x' + c : '')).join(', ');
   }
   if (live && !NOW.passive && big.length) NOW.passive = 'Head toward <b>' + esc(nodeName(big[0], tv.cls)) + '</b>';
+  // end of the build: last stage reached and its tree finished, so it's time for an endgame guide or another build
+  if (live && ph.tree && idx === b.phases.length - 1 && tv.stageTaken >= tv.stageSize && !tv.ahead) {
+    const urls = [].concat(b.urls || [], b.url || []);
+    const lev = urls.find((u) => /-leveling(-guide)?\/?$/i.test(u));
+    const endUrl = lev ? lev.replace(/-leveling(-guide)?\/?$/i, '') : null;
+    NOW.buildEnd = 'You\u2019ve reached the end of <b>' + esc(b.title) + '</b>. ' + (endUrl && !urls.includes(endUrl) ? 'This is a leveling guide: load its endgame guide <span class="dim">(' + esc(endUrl.replace(/^https:\/\/(www\.)?/, '')) + ')</span> or another build.' : 'Time to move to an endgame build.') +
+      ' <span class="dim">Spare points go to nearby notables meanwhile.</span> <button class="mini" data-act="changeOpen">Change build</button>';
+  }
   if (live && tv.refund.size) NOW.refund = 'Refund <b>' + tv.refund.size + '</b> point' + (tv.refund.size > 1 ? 's' : '') + ' this stage no longer uses';
   const limit = DASH ? 10 : 5;
   if (!tv.extend) rows.push(...big.slice(0, limit).map((n) => {
@@ -1011,6 +1019,7 @@ function renderNow() {
   add(100, 'Gear', NOW.upgrade, 'hot', 'gear');
   add(NOW.zoneRank || 0, 'Zone', NOW.zone, NOW.zoneCls, 'quests');
   add(90, 'Respec', NOW.refund, 'warn', 'passives');
+  add(88, 'Build end', NOW.buildEnd, 'hot', 'passives');
   const RF = S.player.resFix;
   if (RF) {
     const elName = RF.el === 'lightning' ? 'Lightning' : RF.el[0].toUpperCase() + RF.el.slice(1);
