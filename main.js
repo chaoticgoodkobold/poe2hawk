@@ -508,6 +508,19 @@ function wc(i) {
 }
 function send(i, ch, payload) { const w = wc(i); if (w) w.send(ch, payload); }
 
+// Spirit from saved gear in weapon set 1 (the item's Spirit line, or "+N to Spirit" mods), for the Spirit budget.
+function gearSpirit(p) {
+  let v = 0;
+  for (const [slot, val] of Object.entries(p.equipped || {})) {
+    if (slot === 'weapon3') continue;
+    for (const it of [].concat(val || [])) {
+      if (!it) continue;
+      const pv = it.props && it.props.Spirit; if (pv) { v += parseInt(pv, 10) || 0; continue; }
+      for (const m of it.mods || []) { const mm = String(m.text || m).match(/^\+(\d+) to Spirit/i); if (mm) v += +mm[1]; }
+    }
+  }
+  return v;
+}
 function playerView(i) {
   const p = state.players[i];
   const eq = {};
@@ -516,7 +529,7 @@ function playerView(i) {
     eq[slot] = list.filter(Boolean).map((it) => it.name);
   }
   return {
-    charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq,
+    charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq, gearSpirit: gearSpirit(p),
     taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }

@@ -167,6 +167,48 @@ function haveAttrs(b, ph) {
 // ---------- skill rotation (top of Skills, one line on the strip) ----------
 let GP_OPEN = false;
 let ROT_OPEN = false;
+// ---------- Spirit budget: what reserves Spirit this stage, the total, and what to drop first if you're short ----------
+let SP_OPEN = false;
+function spiritHave() {
+  const sh = S.player.sheet;
+  if (sh && sh.spirit != null && Date.now() - (sh.at || 0) < 12 * 3600e3) return { v: +sh.spirit, how: 'character panel' };
+  let v = 0;
+  for (const q of S.quests || []) if (q.done) { const m = String(q.reward).match(/\+(\d+) to Spirit/); if (m) v += +m[1]; }
+  v += S.player.gearSpirit || 0;
+  return { v, how: 'quests and saved gear, estimate' };
+}
+function renderSpirit(b, ph, gemRows, lv, maxGl, GL, GP) {
+  const el = $('rotation'); if (!el || !window.SPIRIT_COST) return;
+  const gi = (g) => (b.gemInfo || {})[g];
+  const AR = ((window.ARMY || {})[b.presetId] || {})[String(ph.name).replace(/\s*\(.*$/, '')] || {};
+  const rows = [];
+  for (const [g, sups] of gemRows) {
+    const u = gi(g) || {};
+    if (!(u.spirit || (u.tags || []).includes('persistent')) || (u.tags || []).includes('companion') || (u.level || 1) > lv) continue;
+    const c = SPIRIT_COST[g] || SPIRIT_COST[g.replace(/^Summon /, '')];
+    const glv = GL[g] != null ? GL[g] : maxGl;
+    if (c == null) { rows.push({ g, cost: null }); continue; }
+    if (c.perCurse) { const n = Math.max(1, (sups || []).filter((s) => (gi(s) ? gi(s).support === false : true) && /weakness|vulnerab|chains|despair|enfeeble|conductiv|flammab|frostbite|exposure|curse/i.test(s) && !/^Ritualistic|Curse$/i.test(s)).length); rows.push({ g, cost: c.perCurse * n, note: n + ' curse' + (n > 1 ? 's' : '') }); continue; }
+    const each = Array.isArray(c) ? c[Math.min(c.length, Math.max(1, glv)) - 1] : c;
+    if (/sceptre/i.test(String(AR[g] || ''))) { rows.push({ g, cost: 0, note: 'granted by your sceptre, no Spirit' }); continue; }
+    const cnt = Array.isArray(c) ? (parseInt(String(AR[g] || '1'), 10) || 1) : 1;
+    rows.push({ g, cost: each * cnt, note: (cnt > 1 ? cnt + ' x ' + each : '') + (Array.isArray(c) ? (cnt > 1 ? ', ' : '') + 'gem Lv ' + glv + (GL[g] == null ? ' (max for your level)' : '') : '') });
+  }
+  if (!rows.length) return;
+  const need = rows.reduce((a, r) => a + (r.cost || 0), 0);
+  const H = spiritHave();
+  const short = need - H.v;
+  // drop first: lowest in the build's upgrade order (or last in the gem list), until it fits
+  const rank = (g) => { const k = GP ? GP.findIndex((x) => x[0] === g) : -1; return k < 0 ? 100 + gemRows.findIndex((x) => x[0] === g) : k; };
+  const drop = []; let left = short;
+  for (const r of rows.filter((x) => x.cost).sort((x, y) => rank(y.g) - rank(x.g))) { if (left <= 0) break; drop.push(r); left -= r.cost; }
+  const unknown = rows.filter((r) => r.cost == null);
+  el.insertAdjacentHTML('beforeend', '<div class="gprio spb' + (short > 0 ? ' short' : '') + '"><span class="rk">Spirit</span> needs <b>' + need + '</b>' + (unknown.length ? '+' : '') + ' of <b>' + H.v + '</b> <span class="dim">(' + H.how + ')</span>' +
+    (short > 0 ? ' \u00b7 <span class="warn">short ' + short + ': drop ' + drop.map((r) => esc(r.g)).join(', ') + ' first</span>' : ' \u00b7 fits') + '</div>' +
+    '<details class="rotfull spfull"' + (SP_OPEN ? ' open' : '') + '><summary>What uses Spirit</summary><ol>' + rows.map((r) => '<li><b>' + esc(r.g) + '</b>: ' + (r.cost == null ? '<span class="dim">cost not in the game data, check in game</span>' : r.cost + (r.note ? ' <span class="dim">(' + esc(r.note) + ')</span>' : '')) + '</li>').join('') +
+    '</ol><div class="dim">Costs from Path of Building 1.0 data; minions cost less as their gem levels up. Spirit comes from quests, your sceptre or other gear and some passives.</div></details>');
+  const sd = el.querySelector('.spfull'); if (sd) sd.addEventListener('toggle', () => { SP_OPEN = sd.open; });
+}
 // gem upgrade order for this build (data/gempriority.js), or null
 function gemPriority(b) {
   const keys = [b.presetId, b.id, b.title, (b.urls || []).join(' '), b.url].filter(Boolean).join(' | ');
@@ -345,6 +387,7 @@ function render() {
       const gd = $('rotation').querySelector('.gpfull'); if (gd) gd.addEventListener('toggle', () => { GP_OPEN = gd.open; });
     }
   }
+  renderSpirit(b, ph, gemRows, lv, maxGl, GL, GP);
   // ideal number of each minion for this stage (minion presets), under the skills
   const AR = ((window.ARMY || {})[b.presetId] || {})[String(ph.name).replace(/\s*\(.*$/, '')];
   $('army').innerHTML = AR ? '<div class="armyh">Ideal army <span class="dim">· + means more if your Spirit allows</span></div>' +
