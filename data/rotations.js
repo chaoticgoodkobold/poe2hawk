@@ -3,7 +3,7 @@
 // Stages switch by character level ("from"). Builds not listed here get a rotation worked out from their gem list.
 window.ROTATIONS = [
   {
-    match: /flamewall-legion|frost-legion|flame wall legion|frost legion/i,
+    match: /flamewall-legion|frost-legion|vaal-guard-legion|flame wall legion|frost legion|vaal guard legion/i,
     stages: [
       { from: 1, basic: 'Flame Wall while walking · Pain Offering on bosses', full: [
         'Walk toward the pack and cast Flame Wall between your minions and the enemies: every cast summons Raging Spirits.',

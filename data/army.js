@@ -21,6 +21,8 @@
   window.ARMY = {
     'flamewall-legion': Object.assign({}, base, later('2', '1')),
     'frost-legion': Object.assign({}, base, later('1', '2')),
-    'storm-legion': Object.assign({}, base, storm)
+    'storm-legion': Object.assign({}, base, storm),
+    // Vaal Guard spectres take the skeleton mages' Spirit from Act 3
+    'vaal-guard-legion': Object.assign({}, base, Object.fromEntries(['Act 3', 'Act 4', 'Act 5', 'Act 6', 'Early maps', 'Endgame'].map((k, n) => [k, { 'Spectre: Vaal Guard': (n < 1 ? '2' : n < 3 ? '3' : '4') + '+ (as Spirit allows)', 'Raging Spirits': RS(n < 1 ? 10 : n < 3 ? 12 : 14), 'Skeletal Warrior': '2 (sceptre)', 'Summon Infernal Hound': '1', 'Demon Magus': '1' }])))
   };
 })();

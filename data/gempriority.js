@@ -27,6 +27,7 @@
       ['Combat Frenzy', 'buff: level barely matters'],
       ['Wind Dancer', 'buff: level barely matters'],
     ] },
+    { match: /vaal-guard-legion|Vaal Guard Legion/i, order: [['Spectre: Vaal Guard', 'your main damage: spectre level raises the Guards\' damage and life'], ['Raging Spirits', 'second damage source: each level makes every spirit hit harder'], ['Demon Magus', 'its spells and curse scale with its level'], ['Ravenous Swarm', 'level adds swarm damage'], ['Flame Wall', 'more burning and more fire added to projectiles passing through, Guard grenades included'], ['Skeletal Warrior', 'tanks: levels add life'], ['Pain Offering', 'boss buff, low priority'], ['Summon Infernal Hound', 'low priority']] },
     { match: /frost-legion|Frost Legion/i, order: minion(['Skeletal Frost Mage', 'its Cold Exposure raises your partner\'s Ice Shot damage too']) },
     { match: /storm-legion|Storm Legion/i, order: [['Orb of Storms', 'your button in this build: level adds lightning damage']].concat(minion(['Skeletal Storm Mage', 'shock makes every hit from both players deal more damage'])) },
     { match: /flamewall-legion|Flame Wall Legion/i, order: minion(['Skeletal Storm Mage', 'shock makes every hit from both players deal more damage']) },

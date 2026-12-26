@@ -184,15 +184,15 @@ function renderSpirit(b, ph, gemRows, lv, maxGl, GL, GP) {
   const rows = [];
   for (const [g, sups] of gemRows) {
     const u = gi(g) || {};
-    if (!(u.spirit || (u.tags || []).includes('persistent')) || (u.tags || []).includes('companion') || (u.level || 1) > lv) continue;
+    if (!(u.spirit || (u.tags || []).includes('persistent') || (!gi(g) && SPIRIT_COST[g] != null)) || (u.tags || []).includes('companion') || (u.level || 1) > lv) continue;
     const c = SPIRIT_COST[g] || SPIRIT_COST[g.replace(/^Summon /, '')];
     const glv = GL[g] != null ? GL[g] : maxGl;
     if (c == null) { rows.push({ g, cost: null }); continue; }
     if (c.perCurse) { const n = Math.max(1, (sups || []).filter((s) => (gi(s) ? gi(s).support === false : true) && /weakness|vulnerab|chains|despair|enfeeble|conductiv|flammab|frostbite|exposure|curse/i.test(s) && !/^Ritualistic|Curse$/i.test(s)).length); rows.push({ g, cost: c.perCurse * n, note: n + ' curse' + (n > 1 ? 's' : '') }); continue; }
     const each = Array.isArray(c) ? c[Math.min(c.length, Math.max(1, glv)) - 1] : c;
     if (/sceptre/i.test(String(AR[g] || ''))) { rows.push({ g, cost: 0, note: 'granted by your sceptre, no Spirit' }); continue; }
-    const cnt = Array.isArray(c) ? (parseInt(String(AR[g] || '1'), 10) || 1) : 1;
-    rows.push({ g, cost: each * cnt, note: (cnt > 1 ? cnt + ' x ' + each : '') + (Array.isArray(c) ? (cnt > 1 ? ', ' : '') + 'gem Lv ' + glv + (GL[g] == null ? ' (max for your level)' : '') : '') });
+    const cnt = Array.isArray(c) || /^Spectre:/.test(g) ? (parseInt(String(AR[g] || '1'), 10) || 1) : 1; // each skeleton or spectre reserves its own Spirit
+    rows.push({ g, cost: each * cnt, note: (cnt > 1 ? cnt + ' x ' + each : '') + (/^Spectre:/.test(g) ? (cnt > 1 ? ', ' : '') + 'some guides say 32 each, check in game' : '') + (Array.isArray(c) ? (cnt > 1 ? ', ' : '') + 'gem Lv ' + glv + (GL[g] == null ? ' (max for your level)' : '') : '') });
   }
   if (!rows.length) return;
   const need = rows.reduce((a, r) => a + (r.cost || 0), 0);
@@ -999,7 +999,7 @@ function renderGemShop(b, idx, lv, rows) {
     for (const g of [skill].concat(sups)) {
       if (seen.has(g)) continue; seen.add(g);
       const u = gi(g);
-      const kind = !u ? 'skill' : u.special ? 'special' : u.support ? 'support' : u.spirit ? 'spirit' : 'skill';
+      const kind = /^Spectre:/.test(g) ? 'special' : !u ? 'skill' : u.special ? 'special' : u.support ? 'support' : u.spirit ? 'spirit' : 'skill'; // spectres are bound from a corpse, not cut
       groups[kind].push({ g, u, isNew: prev && !prevSet.has(g), locked: u && u.level > lv && !u.approx, soon: u && u.approx && u.level > lv });
     }
   }
