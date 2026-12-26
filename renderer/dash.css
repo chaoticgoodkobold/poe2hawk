@@ -152,3 +152,5 @@ body.dash.tabbed .attrnote { font-size: 11.5px; }
 .gpick .ucb.ucskill::before { content: "uncut "; }
 
 .spb.short { color: var(--text); } .spb .warn { color: #e8846a; }
+
+.pblist { list-style: none; padding-left: 0; margin: 4px 0; } .pblist li { font-size: 12px; margin: 1px 0; } .pbl { display: inline-block; min-width: 44px; color: var(--gold); font-size: 11px; }

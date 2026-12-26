@@ -649,6 +649,26 @@ function treeDrift() {
   return { max, taken, unspent, diff, fresh, scanAt: tp && tp.at };
 }
 
+// Passives by level: walk the stage's guide points from what you have, one at a time, always toward the nearest
+// notable not taken yet (the same rule as "Take next"). Guides give one tree per stage, so this order is the overlay's.
+let PBL_OPEN = false;
+function passiveOrder(guide, taken, start, attr, cls, limit) {
+  const have = new Set(taken); if (start != null) have.add(start);
+  const bfs = (src) => { const d = new Map(); const q = []; for (const x of src) { d.set(x, 0); q.push(x); } while (q.length) { const x = q.shift(); for (const y of ADJ.get(x) || []) { if (d.has(y) || !guide.has(y)) continue; d.set(y, d.get(x) + 1); q.push(y); } } return d; };
+  const out = [];
+  while (out.length < limit) {
+    const cand = [...guide].filter((n) => !have.has(n) && (ADJ.get(n) || []).some((y) => have.has(y)));
+    if (!cand.length) break;
+    const d = bfs(have);
+    const tgt = [...guide].filter((n) => !have.has(n) && TREE.nodes[n][2] === 1 && d.has(n)).sort((a, c) => d.get(a) - d.get(c))[0];
+    const dt = tgt != null ? bfs([tgt]) : new Map();
+    cand.sort((a, c) => (dt.get(a) ?? 99) - (dt.get(c) ?? 99));
+    const n = cand[0]; have.add(n);
+    const x = TREE.nodes[n];
+    out.push({ n, big: x[2] === 1 || x[2] === 2, label: x[2] === 6 && attr[n] ? '+' + ATTR_NAME[attr[n]] : nodeName(n, cls) });
+  }
+  return out;
+}
 function renderPassives(b, idx) {
   const ph = b.phases[idx];
   const live = idx === S.phaseIdx;
@@ -703,8 +723,29 @@ function renderPassives(b, idx) {
   if (tv.off.size) rows.push('<div class="poff">Off guide: ' + [...tv.off].map((n) => esc(nodeName(n, tv.cls))).join(', ') + '</div>');
   if (tv.extend) rows.unshift('<div class="pext"><b>Guide tree done.</b> You have ' + tv.extend.spare + ' spare point' + (tv.extend.spare > 1 ? 's' : '') + (tv.extend.picks.length ? '. Good picks near your tree for this build (marked on the tree):' : ', and nothing close by fits this build well: save them for when the guide updates.') + '</div>' +
     tv.extend.picks.map((p) => '<div class="prow" title="' + esc(nodeStats(p.n, tv.cls).join(' \u00b7 ')) + '"><span class="pn">' + esc(nodeName(p.n, tv.cls)) + ' <span class="dim">' + esc(nodeStats(p.n, tv.cls).join(' \u00b7 ').slice(0, 70)) + '</span></span><span class="pd">' + p.cost + ' pt' + (p.cost === 1 ? '' : 's') + '</span></div>').join(''));
+  // level-by-level list for the rest of this stage
+  {
+    const TDp = treeDrift();
+    const spare = Math.max(0, TDp.unspent != null ? TDp.unspent : TDp.max - TDp.taken);
+    const order = passiveOrder(tv.guide, tv.taken, tv.start, tv.attr, tv.cls, 60);
+    if (order.length) {
+      const lv0 = S.player.level || 1; const live2 = idx === S.phaseIdx;
+      const lines = []; let k = 0;
+      // group runs of points that land on one label ("now" or a level) into one line
+      const at = (i) => (live2 && i < spare ? 'Now' : 'Lv ' + (live2 ? lv0 + 1 + (i - spare) : Math.max(ph.min || 1, 2) + i));
+      while (k < order.length) {
+        const lab = at(k); const grp = [];
+        while (k < order.length && at(k) === lab) grp.push(order[k++]);
+        const names = {}; for (const g of grp) { const t = g.big ? '<b>' + esc(g.label) + '</b>' : esc(g.label); names[t] = (names[t] || 0) + 1; }
+        lines.push('<li><span class="pbl">' + lab + '</span> ' + Object.entries(names).map(([t, c]) => t + (c > 1 ? ' x' + c : '')).join(', ') + '</li>');
+      }
+      rows.push('<details class="rotfull pbylvl"' + (PBL_OPEN ? ' open' : '') + '><summary>Passives by level (' + order.length + ' points)</summary><ol class="pblist">' + lines.join('') + '</ol>' +
+        '<div class="dim">The guide gives one tree for this stage, so this order is the overlay\u2019s: each point heads for the nearest notable. Weapon set points from the book quests take the next lines early.</div></details>');
+    }
+  }
   if (!big.length && !nextSmall.length && !tv.extend) rows.push('<span class="dim">' + (tv.ahead ? 'Nothing linked yet from the next stage.' : 'Every guide point in this build is taken.') + '</span>');
   el.innerHTML = rows.join('');
+  { const pd = el.querySelector('.pbylvl'); if (pd) pd.addEventListener('toggle', () => { PBL_OPEN = pd.open; }); }
 }
 
 function renderTree(b, idx) {
