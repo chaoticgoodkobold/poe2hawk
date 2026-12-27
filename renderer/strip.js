@@ -395,6 +395,7 @@ function render() {
   if (!DASH && $('pinRot')) $('pinRot').innerHTML = ROT ? '<span class="rk">Rotation</span> ' + esc(ROT.basic) : '';
   renderNext(b, idx, lv);
   renderQuests();
+  renderBosses();
   renderGemShop(b, idx, lv, gemRows);
   renderStats();
   applyUi();
@@ -1109,6 +1110,7 @@ function renderNow() {
   const add = (rank, label, html, cls, sec) => { if (html) items.push({ rank, label, html, cls, sec }); };
   add(100, 'Gear', NOW.upgrade, 'hot', 'gear');
   add(NOW.zoneRank || 0, 'Zone', NOW.zone, NOW.zoneCls, 'quests');
+  add(98, 'Boss', NOW.boss, 'warn', 'bosses');
   add(90, 'Respec', NOW.refund, 'warn', 'passives');
   add(88, 'Build end', NOW.buildEnd, 'hot', 'passives');
   const RF = S.player.resFix;
@@ -1540,6 +1542,26 @@ function chime(force) {
 
 // ---------- settings: theme and text size ----------
 const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
+// ---------- boss cards ----------
+// The boss for the area you're in opens on its own (and goes to the top of Next steps); otherwise the next boss for your level.
+function renderBosses() {
+  const el = $('bosses'); const B = window.BOSSES || []; if (!el || !B.length) return;
+  const z = String(S.zone || ''); const lv = S.player.level || 1;
+  const here = B.find((x) => x.zone.test(z));
+  const nextB = here || B.find((x) => x.lvl >= lv - 1) || B[B.length - 1];
+  NOW.boss = here ? '<b>' + esc(here.name) + '</b>: ' + esc(here.moves[0][0]) + ' <span class="dim">\u2192 ' + esc(here.moves[0][2]) + '</span> <span class="dim">· ' + esc(here.res.split('.')[0]) + '</span>' : null;
+  $('bossCount').textContent = '· ' + (here ? 'fighting ' : 'next: ') + nextB.name;
+  el.innerHTML = B.map((x) => {
+    const key = 'boss:' + pid + ':' + x.name; const saved = localStorageSafe(key);
+    const open = x === here || (saved ? saved === 'open' : x === nextB);
+    return '<details class="bossd' + (x === here ? ' here' : '') + '" data-key="' + esc(key) + '"' + (open ? ' open' : '') + '><summary><b>' + esc(x.name) + '</b> <span class="dim">· ' + esc(x.act) + ', area ' + x.lvl + '</span></summary>' +
+      '<div class="bres"><span class="k">Resist</span> ' + esc(x.res) + '</div>' +
+      x.moves.map((m) => '<div class="bmove"><b>' + esc(m[0]) + '</b> <span class="dim">(' + esc(m[1]) + ')</span><br><span class="bdodge">\u2192 ' + esc(m[2]) + '</span></div>').join('') +
+      (x.note ? '<div class="dim bnote">' + esc(x.note) + '</div>' : '') + '</details>';
+  }).join('') + '<div class="dim bnote">From 1.0 boss guides, checked against two where they existed. Guides didn\u2019t cover every attack, so a missing move isn\u2019t a safe one.</div>';
+  el.querySelectorAll('details.bossd').forEach((d) => d.addEventListener('toggle', () => localStorageSafe(d.dataset.key, d.open ? 'open' : 'closed')));
+}
+
 // ---------- zone guide ----------
 function renderZone() {
   const z = S.zoneInfo;
@@ -1984,7 +2006,7 @@ function toast(text) {
 // ---------- dashboard layout: action rail on the left, tabs on the right ----------
 const TABS = [
   ['tree', 'Tree & Gear', ['tree', 'passives', 'attrs', 'asc', 'res', 'gear', 'flasks']],
-  ['quests', 'Quests & Notes', ['quests', 'tips']],
+  ['quests', 'Quests & Notes', ['bosses', 'quests', 'tips']],
 ];
 const RAIL_SECS = ['skills', 'gems', 'vendor', 'next'];
 const RAIL_OPEN = ['skills']; // the others fold to one-line headers; click to open (remembered)
