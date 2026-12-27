@@ -107,7 +107,7 @@ module.exports = {
   "tips": [
     "The one button is Flame Wall, cast while walking. Every cast summons Raging Spirits. Bosses: drop Pain Offering and keep walking. The Demon Magus curses for you.",
     "Vaal Guards: bind the grenade-throwing Vaal Guard in Utzaal, Act 3 (not the spear one). They stand back and lob grenades that hit whole packs. Grenades take about 1.5 seconds to land, so fast enemies can escape; your partner's freezes help.",
-    "Spirit: each Vaal Guard costs 50 in Path of Building 1.0 data (some guides say 32, check in game). Expect 3 to 4 Guards plus Raging Spirits and Ravenous Swarm. Sceptre Warriors are free.",
+    "Spirit: each Vaal Guard costs 32 in game. Expect 4 to 5 Guards plus Raging Spirits and Ravenous Swarm. Sceptre Warriors are free.",
     "Gear priority: + levels to all Minion Skills on sceptre, helmet and amulet first, then Spirit, then resistances and life. Your current gear has no minion levels, so those three slots are the big upgrade.",
     "No passive refunds needed: the minion tree from Frost Legion carries over."
   ],
@@ -439,7 +439,7 @@ module.exports = {
         "dex": 0,
         "int": 80
       },
-      "note": "Bind the grenade-throwing Vaal Guard in Utzaal (Act 3), not the spear one, and make it your main minion. Drop the Arsonists and mages: Spirit goes to Vaal Guards (50 each, PoB data), Raging Spirits and Ravenous Swarm. Flame Wall stays your one button. Muster goes on everything now (7% more per Undead type). Keep 2 Add a Frost Mage now (it unlocks at 14) and a Storm Mage at 41: 2 Frost chills and freezes, Storm shocks. Wildfire on Flame Wall spreads ignites through packs.",
+      "note": "Bind the grenade-throwing Vaal Guard in Utzaal (Act 3), not the spear one, and make it your main minion. Drop the Arsonists and mages: Spirit goes to Vaal Guards (32 each in game), Raging Spirits and Ravenous Swarm. Flame Wall stays your one button. Muster goes on everything now (7% more per Undead type). Keep 2 Add a Frost Mage now (it unlocks at 14) and a Storm Mage at 41: 2 Frost chills and freezes, Storm shocks. Wildfire on Flame Wall spreads ignites through packs.",
       "gems": [
         [
           "Flame Wall",

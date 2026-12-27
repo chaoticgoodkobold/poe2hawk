@@ -192,7 +192,7 @@ function renderSpirit(b, ph, gemRows, lv, maxGl, GL, GP) {
     const each = Array.isArray(c) ? c[Math.min(c.length, Math.max(1, glv)) - 1] : c;
     if (/sceptre/i.test(String(AR[g] || ''))) { rows.push({ g, cost: 0, note: 'granted by your sceptre, no Spirit' }); continue; }
     const cnt = Array.isArray(c) || /^Spectre:/.test(g) ? (parseInt(String(AR[g] || '1'), 10) || 1) : 1; // each skeleton or spectre reserves its own Spirit
-    rows.push({ g, cost: each * cnt, note: (cnt > 1 ? cnt + ' x ' + each : '') + (/^Spectre:/.test(g) ? (cnt > 1 ? ', ' : '') + 'some guides say 32 each, check in game' : '') + (Array.isArray(c) ? (cnt > 1 ? ', ' : '') + 'gem Lv ' + glv + (GL[g] == null ? ' (max for your level)' : '') : '') });
+    rows.push({ g, cost: each * cnt, note: (cnt > 1 ? cnt + ' x ' + each : '') + (/^Spectre:/.test(g) ? (cnt > 1 ? ', ' : '') + 'as seen in game' : '') + (Array.isArray(c) ? (cnt > 1 ? ', ' : '') + 'gem Lv ' + glv + (GL[g] == null ? ' (max for your level)' : '') : '') });
   }
   if (!rows.length) return;
   const need = rows.reduce((a, r) => a + (r.cost || 0), 0);
