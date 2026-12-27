@@ -120,6 +120,40 @@ function duoLayer(players) {
   return out.join('\n\n');
 }
 
+// High value drops: items worth a Divine or more, from the weekly market scan (data/highvalue.json).
+// Its colors are used by no NeverSink rule and no player. "maybe" uniques share their base with cheap ones,
+// and an unidentified unique only shows its base, so they get a smaller label and another sound.
+const HV_THEMES = {
+  lime: { bg: '190 255 0 255', text: '0 0 0 255', edge: '255 0 150 255', beam: 'Green', icon: 'Green' },
+  blackout: { bg: '0 0 0 255', text: '190 255 0 255', edge: '255 0 150 255', beam: 'Green', icon: 'Green' },
+  gold: { bg: '10 30 160 255', text: '255 215 0 255', edge: '255 215 0 255', beam: 'Yellow', icon: 'Yellow' }
+};
+// The game rejects a whole filter over one unknown item name, so only names the base filter already uses get in.
+function knownNames(baseText) {
+  const set = new Set();
+  for (const l of baseText.split('\n')) if (/^\s*#?\s*BaseType\b/.test(l) && !/^\s*#/.test(l)) for (const m of l.matchAll(/"([^"]+)"/g)) set.add(m[1]);
+  return set;
+}
+function highValueLayer(hv, baseText, themeName) {
+  if (!hv) return '';
+  const t = HV_THEMES[themeName] || HV_THEMES.lime;
+  const known = knownNames(baseText);
+  const names = (list) => [...new Set((list || []).filter((n) => typeof n === 'string' && known.has(n)))].sort();
+  const look = (sure) => ['\tSetFontSize ' + (sure ? 45 : 38), '\tSetTextColor ' + t.text, '\tSetBorderColor ' + t.edge, '\tSetBackgroundColor ' + t.bg,
+    '\tPlayAlertSound ' + (sure ? 8 : 5) + ' 300', '\tPlayEffect ' + t.beam, '\tMinimapIcon ' + (sure ? 0 : 1) + ' ' + t.icon + ' Moon'];
+  const q = (a) => a.map((n) => '"' + n + '"').join(' ');
+  const sure = names(hv.uniques), items = names(hv.items), maybe = names(hv.maybeUniques).filter((n) => !sure.includes(n));
+  const out = [];
+  if (items.length) out.push(block('high value: currency, gems and other named items', ['BaseType == ' + q(items)], look(true)));
+  for (const g of hv.uncutGems || []) {
+    if (!known.has(g.name) || !(g.level >= 1 && g.level <= 20)) continue;
+    out.push(block('high value: ' + g.name + ' level ' + g.level, ['GemLevel ' + (g.level === 20 ? '>= 20' : g.level), 'BaseType "' + g.name + '"'], look(true)));
+  }
+  if (sure.length) out.push(block('high value: uniques', ['Rarity Unique', 'BaseType == ' + q(sure)], look(true)));
+  if (maybe.length) out.push(block('high value: uniques that may be the valuable one on this base', ['Rarity Unique', 'BaseType == ' + q(maybe)], look(false)));
+  return out.join('\n\n');
+}
+
 function header(players, baseVersion) {
   const who = players.map((p, i) => '#   ' + (p.label || 'P' + (i + 1)) + ': ' + (p.className || '') + (p.ascendancy ? ' (' + p.ascendancy + ')' : '') + ' - ' + (p.title || '')).join('\n');
   return [
@@ -137,7 +171,7 @@ function header(players, baseVersion) {
 
 // Insert the duo layer after NeverSink's "Exceptional Items" section, so exotic and exceptional
 // bases keep NeverSink's styling and everything below is ours first.
-function generate(baseText, players) {
+function generate(baseText, players, hv, hvTheme) {
   const lines = baseText.replace(/\r/g, '').split('\n');
   const verLine = lines.find((l) => /^# VERSION:/.test(l)) || '';
   const baseVersion = verLine.replace(/^# VERSION:\s*/, '').trim() || 'unknown';
@@ -145,6 +179,11 @@ function generate(baseText, players) {
   let at = marks.length > 1 ? marks[1] - 1 : -1; // the second one is the real section (the first is the table of contents)
   while (at > 0 && !/^#====/.test(lines[at])) at--;
   if (at <= 0) at = lines.findIndex((l) => /^(Show|Hide)\b/.test(l));
+  const hvText = highValueLayer(hv, baseText.replace(/\r/g, ''), hvTheme);
+  let top = lines.findIndex((l) => /^(Show|Hide)\b/.test(l)); // above every other rule: the first match wins
+  if (top < 0 || top > at) top = at;
+  const bar = '#===============================================================================================================';
+  const hvLayer = hvText ? [bar, '# [[VALUE]] PoE2 Build Overlay - high value drops, market scan of ' + String(hv.updated || '').slice(0, 10), bar, hvText, ''].join('\n') + '\n' : '';
   const layer = [
     '#===============================================================================================================',
     '# [[DUO]] PoE2 Build Overlay - gear by player',
@@ -152,7 +191,7 @@ function generate(baseText, players) {
     duoLayer(players),
     ''
   ].join('\n');
-  return header(players, baseVersion) + '\n\n' + lines.slice(0, at).join('\n') + '\n' + layer + '\n' + lines.slice(at).join('\n') + '\n';
+  return header(players, baseVersion) + '\n\n' + lines.slice(0, top).join('\n') + '\n' + hvLayer + lines.slice(top, at).join('\n') + '\n' + layer + '\n' + lines.slice(at).join('\n') + '\n';
 }
 
-module.exports = { generate, duoLayer, colorName };
+module.exports = { generate, duoLayer, highValueLayer, colorName };

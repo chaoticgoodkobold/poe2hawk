@@ -1551,15 +1551,41 @@ async function fetchNeverSink() {
   } catch (_) { return false; }
 }
 
+// High value drops: a weekly market scan publishes this list to the repo's "market" branch.
+// Offline, the last downloaded copy is used, then the one that came with the overlay.
+const HV_URL = 'https://raw.githubusercontent.com/chaoticgoodkobold/poe2hawk/market/highvalue.json';
+function hvCachePath() { return path.join(app.getPath('userData'), 'highvalue.json'); }
+function hvValid(d) { return !!d && !isNaN(Date.parse(d.updated)) && ['items', 'uniques', 'maybeUniques'].every((k) => Array.isArray(d[k])) && d.items.length > 0; }
+function hvRead(file) { try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return hvValid(d) ? d : null; } catch (_) { return null; } }
+function highValue() {
+  const a = hvRead(hvCachePath()), b = hvRead(path.join(__dirname, 'data', 'highvalue.json'));
+  return a && b ? (Date.parse(a.updated) >= Date.parse(b.updated) ? a : b) : a || b;
+}
+let hvChecked = 0;
+async function fetchHighValue() {
+  if (Date.now() - hvChecked < 6 * 3600 * 1000) return false;
+  hvChecked = Date.now();
+  try {
+    const r = await net.fetch(HV_URL, { cache: 'no-store' });
+    if (!r.ok) return false;
+    const d = await r.json();
+    const cur = highValue();
+    if (!hvValid(d) || (cur && Date.parse(d.updated) <= Date.parse(cur.updated))) return false;
+    fs.writeFileSync(hvCachePath(), JSON.stringify(d));
+    return true;
+  } catch (_) { return false; }
+}
+
 function writeFilter(manual) {
-  if (manual) nsChecked = 0;
+  if (manual) { nsChecked = 0; hvChecked = 0; }
+  fetchHighValue().then((got) => { if (got) writeFilter(false); });
   fetchNeverSink().then((got) => { if (got) writeFilter(false); });
   try {
     if (!BUILDS.length) return;
     const dir = path.dirname(filterPath());
     if (!fs.existsSync(dir)) { filterStatus.error = 'PoE2 filter folder not found'; pushAll(); return; }
     const players = BUILDS.map((b) => ({ label: b.label, className: b.className, ascendancy: b.ascendancy, title: b.title, accent: b.accent, defence: guessDefence(b), weaponClasses: b.weaponClasses }));
-    const text = filterGen.generate(nsBaseText(), players);
+    const text = filterGen.generate(nsBaseText(), players, highValue());
     const strip = (t) => t.replace(/^# Generated:.*$/m, '');
     let old = '';
     try { old = fs.readFileSync(filterPath(), 'utf8'); } catch (_) {}
