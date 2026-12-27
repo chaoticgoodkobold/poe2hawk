@@ -1,0 +1,25 @@
+// Atlas passive tree opening order for maps (endgame). From OnlyFarms' 1.0 Atlas tree guide (Dec 16 2026),
+// checked against Raiddex (1.0.1, Dec 26 2026): both take the three Eons nodes and Adaptive Biology first.
+window.ATLAS = {
+  steps: [
+    ['Scattered Relics', 'shrines far more likely'],
+    ['Seasonal Blessing', 'shrine buffs last longer and are stronger'],
+    ['Eons of Contamination', '+10% Waystones from map bosses'],
+    ['Fellow Outcasts', 'rogue exiles, a little more Waystone chance'],
+    ['Dressed in Fineries', 'path node'],
+    ['Eons of Domination', '+10% Waystones, better boss loot'],
+    ["Edict's Aftermath", 'essences'],
+    ['Multi-Dimensional Lattice', 'path node'],
+    ['Eons of Escalation', 'far more rare monsters'],
+    ['Water Adept', 'works only in its own biome'],
+    ['Forest Adept', 'works only in its own biome'],
+    ['Adaptive Biology', '+10% Waystones and tablets; needs a Gateway'],
+    ['Mutating Monsters', '+10% Waystones and tablets; needs a Gateway'],
+    ['The Journey Ahead', 'pick Pack Size'],
+    ['Evolving Throngs', 'pick Pack Size'],
+    ['Nemesis Rising', 'pick the extra rare monster'],
+  ],
+  after: 'Next: Environment of the Exceptional (+15% Waystones). Clear a Gateway at tier 5 Waystones to open more nodes, then push to the Burning Monolith. League trees (Breach, Ritual, Delirium and others) use their own points: fill one at a time.',
+  how: 'Open the Atlas (the map you pick Waystones from), then its passive tree. Points come from map bonus objectives, quest steps and endgame bosses.',
+  conflict: 'Raiddex takes Adaptive Biology earlier, as the 3rd notable, and Environment of the Exceptional 5th.',
+};

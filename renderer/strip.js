@@ -396,6 +396,7 @@ function render() {
   renderNext(b, idx, lv);
   renderQuests();
   renderBosses();
+  renderAtlas();
   renderGemShop(b, idx, lv, gemRows);
   renderStats();
   applyUi();
@@ -1111,6 +1112,7 @@ function renderNow() {
   add(100, 'Gear', NOW.upgrade, 'hot', 'gear');
   add(NOW.zoneRank || 0, 'Zone', NOW.zone, NOW.zoneCls, 'quests');
   add(98, 'Boss', NOW.boss, 'warn', 'bosses');
+  add(45, 'Atlas', NOW.atlas, '', 'atlas');
   add(90, 'Respec', NOW.refund, 'warn', 'passives');
   add(88, 'Build end', NOW.buildEnd, 'hot', 'passives');
   const RF = S.player.resFix;
@@ -1542,6 +1544,25 @@ function chime(force) {
 
 // ---------- settings: theme and text size ----------
 const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
+// ---------- Atlas tree (maps) ----------
+// Opening order for the Atlas passive tree, ticked off by hand (the game doesn't log Atlas points). Shows from level 60.
+function renderAtlas() {
+  const el = $('atlas'), A = window.ATLAS; const sec = el && el.closest('section');
+  NOW.atlas = null;
+  if (!el || !A) return;
+  const lv = S.player.level || 1;
+  if (sec) sec.classList.toggle('hidden', lv < 60);
+  if (lv < 60) return;
+  const key = 'atlas:' + pid; const done = new Set(JSON.parse(localStorageSafe(key) || '[]'));
+  const n = A.steps.filter(([s]) => done.has(s)).length;
+  $('atlasCount').textContent = '\u00b7 ' + n + '/' + A.steps.length + ' taken';
+  const nxt = A.steps.find(([s]) => !done.has(s));
+  if (nxt) NOW.atlas = 'Atlas tree: take <b>' + esc(nxt[0]) + '</b> <span class="dim">(' + esc(nxt[1]) + ')</span>';
+  el.innerHTML = '<div class="dim">' + esc(A.how) + '</div><ol class="atl">' + A.steps.map(([s, why], k) => '<li class="' + (done.has(s) ? 'done' : '') + (nxt && s === nxt[0] ? ' nx' : '') + '"><label><input type="checkbox" data-atl="' + esc(s) + '"' + (done.has(s) ? ' checked' : '') + '> <b>' + esc(s) + '</b> <span class="dim">' + esc(why) + '</span></label></li>').join('') + '</ol>' +
+    '<div class="dim">' + esc(A.after) + '</div><div class="dim bnote">Order from OnlyFarms (1.0), checked against Raiddex (1.0.1). ' + esc(A.conflict) + ' Tick each one as you take it.</div>';
+  el.querySelectorAll('input[data-atl]').forEach((cb) => cb.addEventListener('change', () => { const L2 = new Set(JSON.parse(localStorageSafe(key) || '[]')); if (cb.checked) L2.add(cb.dataset.atl); else L2.delete(cb.dataset.atl); localStorageSafe(key, JSON.stringify([...L2])); renderAtlas(); renderNow(); }));
+}
+
 // ---------- boss cards ----------
 // The boss for the area you're in opens on its own (and goes to the top of Next steps); otherwise the next boss for your level.
 function renderBosses() {
@@ -2006,7 +2027,7 @@ function toast(text) {
 // ---------- dashboard layout: action rail on the left, tabs on the right ----------
 const TABS = [
   ['tree', 'Tree & Gear', ['tree', 'passives', 'attrs', 'asc', 'res', 'gear', 'flasks']],
-  ['quests', 'Quests & Notes', ['bosses', 'quests', 'tips']],
+  ['quests', 'Quests & Notes', ['atlas', 'bosses', 'quests', 'tips']],
 ];
 const RAIL_SECS = ['skills', 'gems', 'vendor', 'next'];
 const RAIL_OPEN = ['skills']; // the others fold to one-line headers; click to open (remembered)
