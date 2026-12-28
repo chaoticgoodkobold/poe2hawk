@@ -191,3 +191,13 @@ html body[data-look="comic"] .strip .bk-an .nb, html body[data-look="comic"] .st
 body[data-look="vellum"] .bk-risk, body[data-look="comic"] .bk-risk { --bkdg: #941f0d; }
 html body[data-look] .strip .bk-tile, html body[data-look] .strip .bk-tile * { color: #111 !important; text-shadow: none !important; font-weight: 700 !important; }
 html body[data-look] .strip .bk-tile { font-family: inherit; }
+
+/* close-up tree: inset and footer */
+.treeinset { position: absolute; width: 126px; height: 104px; border: 1px solid rgba(var(--gold-rgb), 0.6); cursor: pointer; right: 8px; bottom: 8px; }
+.treeinset[data-corner="bl"] { right: auto; left: 8px; } .treeinset[data-corner="tl"] { right: auto; left: 8px; bottom: auto; top: 8px; }
+body:not(.dash) .treeinset, body:not(.dash) .treefoot { display: none; }
+.treefoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 4px 2px; }
+.treefoot .tf-n { display: flex; flex-direction: column; align-items: center; min-width: 44px; line-height: 1; }
+.treefoot .tf-n b { font-size: 30px; color: var(--gold); } .treefoot .tf-n span { font-size: 11px; color: var(--dim); }
+.treefoot .tf-t { flex: 1; min-width: 160px; font-size: 13px; } .treefoot .tf-t b { font-size: 15px; }
+.treefoot .tf-r { width: 100%; color: #ff8067; font-size: 12px; } .treefoot .tf-note { width: 100%; font-size: 11px; }

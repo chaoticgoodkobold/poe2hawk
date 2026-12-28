@@ -768,9 +768,10 @@ function renderTree(b, idx) {
   if (tv.key !== key) { tv.key = key; tv.user = false; fitTree(); tv.nextKey = null; }
   if (tv.takenN != null && tv.taken.size !== tv.takenN) { tv.user = false; tv.nextKey = null; }
   tv.takenN = tv.taken.size;
+  tv.routeNow = ph.tree ? treeRoute() : { list: [], edges: [] };
   drawTree();
   // Auto-center on the next passive to take whenever it changes (unless you have moved the view yourself).
-  const nk = nextNodes().join(',');
+  const nk = tv.routeNow.list.map((o) => o.n).join(',') || nextNodes().join(',');
   if (nk && nk !== tv.nextKey && !tv.user) { tv.nextKey = nk; setTimeout(() => focusNext(true), 500); }
 }
 
@@ -804,14 +805,38 @@ function nextNodes() {
   return rest.slice(0, 1);
 }
 let focusAnim = 0;
+// ---------- close-up route (Al's "Close-up" tree view) ----------
+// The next points to take, in the overlay's order (passiveOrder), up to and including the next notable.
+function treeRoute() {
+  if (!tv.guide || !tv.guide.size) return { list: [], edges: [] };
+  const all = passiveOrder(tv.guide, tv.taken, tv.start, tv.attr || {}, tv.cls, 40);
+  const k = all.findIndex((o) => o.big);
+  const list = (k >= 0 ? all.slice(0, k + 1) : all.slice(0, 12)).map((o, i) => Object.assign({ i: i + 1 }, o));
+  const have = new Set([...tv.taken]); if (tv.start != null) have.add(tv.start);
+  const edges = [];
+  for (const o of list) { const p = (ADJ.get(o.n) || []).filter((y) => have.has(y)).pop(); if (p != null) edges.push([p, o.n]); have.add(o.n); }
+  return { list, edges };
+}
+function routeView(w, h) {
+  const R = tv.routeNow || treeRoute();
+  if (!R.list.length) return null;
+  let ids = R.list.map((o) => o.n); if (R.edges[0]) ids.unshift(R.edges[0][0]);
+  const fit = (ids) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const i of ids) { const p = TREE.nodes[i]; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } const pad = 330; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad; return { scale: Math.min(ids.length <= 2 ? 0.25 : 0.6, w / (x1 - x0), h / (y1 - y0)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }; }; // one point: no closer than 0.25
+  let v = fit(ids);
+  // a long route: if points crowd closer than ~22px, show the first few and let the inset show the rest
+  const minGap = () => { let m = 1e9; for (let i = 1; i < ids.length; i++) { const a = TREE.nodes[ids[i - 1]], b = TREE.nodes[ids[i]]; m = Math.min(m, Math.hypot(a[0] - b[0], a[1] - b[1]) * v.scale); } return m; };
+  while (ids.length > 3 && minGap() < 22) { ids = ids.slice(0, Math.max(3, Math.ceil(ids.length / 2))); v = fit(ids); }
+  return v;
+}
 function focusNext(auto) {
   const ids = nextNodes();
   const { w, h } = treeCanvas();
   if (!ids.length || !w) { if (!auto) toast('Nothing left to take on this stage'); return; }
   const pts = ids.map((n) => TREE.nodes[n]).filter(Boolean);
   if (tv.start != null && TREE.nodes[tv.start]) { /* keep the start out: center on what to take */ }
-  const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-  const target = Math.max(tv.scale, Math.min(w, h) / 3200);
+  let cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  let target = Math.max(tv.scale, Math.min(w, h) / 3200);
+  const RV = routeView(w, h); if (RV) { cx = RV.cx; cy = RV.cy; target = RV.scale; } // close-up: frame the numbered route
   const from = { cx: tv.cx, cy: tv.cy, scale: tv.scale };
   const t0 = performance.now(), dur = 600, my = ++focusAnim;
   const ease = (t) => 1 - Math.pow(1 - t, 3);
@@ -825,6 +850,92 @@ function focusNext(auto) {
   requestAnimationFrame(step);
 }
 
+// The numbered route on top of the tree: soft glow, a bright line, numbered points (last to first so low numbers
+// stay on top), the notable as an octagon with a ring, names next to each point. Light looks use the want color.
+function drawRoute(ctx, w, h, P, R) {
+  const look = document.body.dataset.look || 'classic';
+  const light = look === 'vellum' || look === 'comic';
+  const line = light ? P.want : '#fffbe9', numC = light ? P.gfill : '#1b1405';
+  const hexa = (c, a) => { const m = /^#(..)(..)(..)$/.exec(c); return m ? 'rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',' + a + ')' : c; };
+  const glow = P.taken && P.taken[0] === '#' ? P.taken : '#e3a54a';
+  if (R.edges.length) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [lw, a] of [[26, 0.1], [18, 0.14], [12, 0.22]]) { ctx.lineWidth = lw; ctx.strokeStyle = hexa(glow, light ? a * 1.3 : a); ctx.beginPath(); for (const [a0, b0] of R.edges) edgePath(ctx, a0, b0, w, h); ctx.stroke(); }
+    ctx.lineWidth = 5; ctx.strokeStyle = line; ctx.beginPath(); for (const [a0, b0] of R.edges) edgePath(ctx, a0, b0, w, h); ctx.stroke();
+  }
+  const pt = (n) => toScreen(TREE.nodes[n][0], TREE.nodes[n][1], w, h);
+  const oct = (x, y, r) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); };
+  const few = R.list.length > 6;
+  [...R.list].reverse().forEach((o) => {
+    const [x, y] = pt(o.n); if (x < -30 || y < -30 || x > w + 30 || y > h + 30) return;
+    const last = o.big;
+    const r = last ? (few ? 14 : 18) : (few ? 9.5 : 12);
+    if (last) { for (const [k, a] of [[1.9, 0.12], [1.55, 0.2], [1.25, 0.3]]) { ctx.beginPath(); ctx.arc(x, y, r * k, 0, 7); ctx.fillStyle = hexa(glow, a); ctx.fill(); } oct(x, y, r); ctx.fillStyle = line; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = glow; ctx.stroke(); }
+    else { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = line; ctx.fill(); }
+    ctx.fillStyle = numC; ctx.font = '700 ' + ((last ? 18 : 14) - (few ? 4 : 0)) + 'px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(o.i), x, y + 1);
+  });
+  // names: route points small, the notable big and bold; each label takes the free side (right, left, below, above)
+  ctx.textAlign = 'left';
+  const boxes = R.list.map((o) => { const [x, y] = pt(o.n); const r = o.big ? 20 : 13; return [x - r, y - r, x + r, y + r]; });
+  { const ic = insetCorner(R, w, h); const iw = 126, ih = 104; const ix = ic === 'br' ? w - iw - 8 : 8, iy = ic === 'tl' ? 8 : h - ih - 8; boxes.push([ix, iy, ix + iw, iy + ih], [ix, iy, ix + iw, iy + ih]); } // keep labels off the inset
+  const hit = (b) => boxes.reduce((s2, q) => { const ox = Math.min(b[2], q[2]) - Math.max(b[0], q[0]), oy = Math.min(b[3], q[3]) - Math.max(b[1], q[1]); return s2 + (ox > 0 && oy > 0 ? ox * oy : 0); }, 0);
+  [...R.list].sort((a2, b2) => (b2.big ? 1 : 0) - (a2.big ? 1 : 0)).forEach((o) => {
+    const [x, y] = pt(o.n); if (x < 0 || y < 0 || x > w || y > h) return;
+    const big = o.big; const fs = big ? 17 : 13;
+    ctx.font = (big ? '700 ' : '400 ') + fs + 'px Segoe UI, sans-serif';
+    const tw = ctx.measureText(o.label).width + 8, th = fs + 6, r = big ? 24 : 15;
+    const cands = [[x + r, y - th / 2], [x - r - tw, y - th / 2], [x - tw / 2, y + r], [x - tw / 2, y - r - th], [x + r, y + r * 0.4], [x - r - tw, y + r * 0.4], [x + r, y - r - th * 0.6], [x - r - tw, y - r - th * 0.6]]
+      .filter(([bx, by]) => bx >= 2 && by >= 2 && bx + tw <= w - 2 && by + th <= h - 2);
+    if (!cands.length) return;
+    let best = cands[0], bs = 1e12; for (const c2 of cands) { const sc = hit([c2[0], c2[1], c2[0] + tw, c2[1] + th]); if (sc < bs) { bs = sc; best = c2; } }
+    if (!big && bs > 120) return; // a small label that would cover a number is left out (hover still names it)
+    const [bx, by] = best; boxes.push([bx, by, bx + tw, by + th]);
+    ctx.fillStyle = P.lbg; ctx.fillRect(bx, by, tw, th);
+    ctx.fillStyle = big ? (light ? P.ltext : '#fffbe9') : P.ltext; ctx.textBaseline = 'middle'; ctx.fillText(o.label, bx + 4, by + th / 2);
+  });
+  drawInset(P, R);
+  treeFooter(R, w, h);
+}
+function insetCorner(R, W, H) {
+  const iw = 126, ih = 104;
+  const route = R.list.map((o) => toScreen(TREE.nodes[o.n][0], TREE.nodes[o.n][1], W, H));
+  const under = (left, top) => route.some(([x, y]) => x > left - 30 && x < left + iw + 30 && y > top - 30 && y < top + ih + 30);
+  if (!under(W - iw - 8, H - ih - 8)) return 'br';
+  return !under(8, H - ih - 8) ? 'bl' : !under(8, 8) ? 'tl' : 'br';
+}
+// Inset: the whole guide tree small, with the current view outlined; moves to a free corner if the route runs under it.
+function drawInset(P, R) {
+  const c = $('treeInset'); if (!c) return;
+  const main = $('tree'); const W = main.clientWidth, H = main.clientHeight;
+  const iw = 126, ih = 104;
+  c.dataset.corner = insetCorner(R, W, H);
+  const dpr = window.devicePixelRatio || 1; c.width = iw * dpr; c.height = ih * dpr;
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, iw, ih);
+  ctx.fillStyle = P.gfill; ctx.fillRect(0, 0, iw, ih);
+  const ids = [...tv.guide, ...tv.taken]; if (tv.start != null) ids.push(tv.start);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const i of ids) { const p = TREE.nodes[i]; if (!p) continue; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  const pad = 600; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+  const s = Math.min(iw / (x1 - x0), ih / (y1 - y0)), ox = (iw - (x1 - x0) * s) / 2, oy = (ih - (y1 - y0) * s) / 2;
+  const m = (p) => [(p[0] - x0) * s + ox, (p[1] - y0) * s + oy];
+  tv.insetMap = { x0, y0, s, ox, oy };
+  for (const i of ids) { const p = TREE.nodes[i]; if (!p) continue; const [x, y] = m(p); const t = tv.taken.has(i);
+    ctx.beginPath(); ctx.arc(x, y, t ? 1.8 : 1.4, 0, 7); ctx.fillStyle = tv.refund.has(i) || tv.off.has(i) ? RED : t ? P.taken : P.want; ctx.globalAlpha = t ? 1 : 0.6; ctx.fill(); ctx.globalAlpha = 1; }
+  for (const o of R.list) { const [x, y] = m(TREE.nodes[o.n]); ctx.beginPath(); ctx.arc(x, y, o.big ? 3.2 : 2, 0, 7); ctx.fillStyle = '#fffbe9'; ctx.fill(); }
+  const a = m([tv.cx - W / 2 / tv.scale, tv.cy - H / 2 / tv.scale]), b = m([tv.cx + W / 2 / tv.scale, tv.cy + H / 2 / tv.scale]);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4; ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+}
+// Footer under the tree: points to the next notable, its name and stats; refunds outside the view.
+function treeFooter(R, w, h) {
+  const el = $('treeFoot'); if (!el) return;
+  const last = R.list.find((o) => o.big);
+  const out = [...tv.refund].filter((n) => { const p = TREE.nodes[n]; if (!p) return false; const [x, y] = toScreen(p[0], p[1], w, h); return x < 0 || y < 0 || x > w || y > h; }).length;
+  const stats = last ? nodeStats(last.n, tv.cls).map((t) => String(t).replace(/\[([^\]|]*\|)?([^\]]*)\]/g, '$2').replace(/\n/g, '. ')).join(' \u00b7 ') : '';
+  el.innerHTML = (last ? '<div class="tf-n"><b>' + last.i + '</b><span>point' + (last.i > 1 ? 's' : '') + '</span></div><div class="tf-t"><b>' + esc(last.label) + '</b><div class="dim">' + esc(stats) + '</div></div>'
+    : R.list.length ? '<div class="tf-t"><b>' + R.list.length + ' more point' + (R.list.length > 1 ? 's' : '') + '</b> <span class="dim">no notable left on this route</span></div>' : '<div class="tf-t dim">Every point on this stage is taken.</div>') +
+    (out ? '<div class="tf-r">' + out + ' to refund outside this view (red in the inset)</div>' : '') +
+    '<div class="tf-note dim">Numbers are the overlay\u2019s order: the guide gives one tree per stage.</div>';
+}
 function treeCanvas(id) {
   const c = $(id || 'tree');
   const dpr = window.devicePixelRatio || 1;
@@ -932,9 +1043,12 @@ function drawTree(id) {
     else { ctx.fillStyle = k === 1 || k === 2 ? P.big : k === 3 ? P.jewel : P.node; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = P.ring; ctx.stroke(); }
   }
   if (mini) return;
+  const R = tv.routeNow || { list: [], edges: [] };
+  const rid = new Set(R.list.map((o) => o.n));
+  drawRoute(ctx, w, h, P, R);
   // 5. labels for guide and taken notables
   ctx.font = '12px Segoe UI, sans-serif'; ctx.textBaseline = 'middle';
-  const labelled = new Set([...tv.guide, ...tv.off, ...tv.refund]);
+  const labelled = new Set([...tv.guide, ...tv.off, ...tv.refund].filter((n) => !rid.has(n)));
   for (const id of labelled) {
     const n = N[id];
     // notables always; small nodes only when they are to be refunded (so every respec target is named)
@@ -1010,6 +1124,7 @@ function drawTree(id) {
     toast((tv.taken.has(tv.hover) ? 'Marked not taken: ' : 'Marked taken: ') + nodeName(tv.hover, tv.cls));
   });
   $('treeFit').addEventListener('click', () => { focusAnim++; tv.user = false; fitTree(); drawTree(); });
+  { const ins = $('treeInset'); if (ins) ins.addEventListener('click', (e) => { const M = tv.insetMap; if (!M) return; const rc = ins.getBoundingClientRect(); tv.cx = (e.clientX - rc.left - M.ox) / M.s + M.x0; tv.cy = (e.clientY - rc.top - M.oy) / M.s + M.y0; tv.user = true; drawTree(); }); }
   $('treeNext').addEventListener('click', () => { focusAnim++; focusNext(false); });
   new ResizeObserver(() => { if (!tv.user) fitTree(); drawTree(); }).observe(c);
 })();
