@@ -637,6 +637,7 @@ function push(i) {
     pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus, compact: compactNow(),
     interact: isDash() ? true : interact, mode: state.mode,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
+    partner: partnerView(i),
     hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus), ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
     loot: lootView(), zoneInfo: zoneView(i), lastRecap: state.lastRecap && !state.lastRecap.seen ? state.lastRecap : null, recapNow: recapView()
   });
@@ -785,6 +786,18 @@ function compactNow() {
   if (state.ui && state.ui.compact === false) return false;
   if (compactForce) return compactForce === 'compact';
   return !!zone && !SAFE_ZONE.test(zone);
+}
+// Duo synergy: what the other player's current stage uses (gems and supports, taken passives), so each panel can
+// show only effects both halves of are really in the builds.
+function partnerView(i) {
+  if (BUILDS.length < 2 || (typeof visibleCount === 'function' && visibleCount() < 2)) return null;
+  const j = i === 0 ? 1 : 0; const b = BUILDS[j], p = state.players[j];
+  if (!b || !p) return null;
+  try {
+    const ph = b.phases[engine.phaseFor(b, p.level)] || b.phases[0];
+    const gems = new Set(); for (const [g, sups] of ph.gems || []) { gems.add(g); (sups || []).forEach((x) => gems.add(x)); }
+    return { pid: j, name: p.charName || 'P' + (j + 1), accent: b.accent, gems: [...gems], taken: [...((tracker.taken && tracker.taken[j]) || [])] };
+  } catch (_) { return null; }
 }
 function registerHotkeys() {
   globalShortcut.unregisterAll();

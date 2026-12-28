@@ -402,6 +402,7 @@ function render() {
   renderQuests();
   renderBosses();
   renderAtlas();
+  renderSynergy(b, idx);
   renderGemShop(b, idx, lv, gemRows);
   renderStats();
   applyUi();
@@ -1705,6 +1706,35 @@ function chime(force) {
 // ---------- settings: theme and text size ----------
 const LOOK_NAMES = { classic: 'Classic', stone: 'Stone and orbs', vellum: "Mapmaker's vellum", glass: 'Quiet glass', frost: 'Frostbound', ember: 'Emberforge', vaal: 'Vaal temple', pixel: '16-bit RPG', glassw: 'Stained glass', comic: 'Comic book', moon: 'Moonlit', term: 'Phosphor terminal' };
 const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
+// ---------- duo synergy: what your partner gives you, then what you give back ----------
+// The tile and heading take the GIVER's color. Rows only when both halves are in the current builds.
+function renderSynergy(b, idx) {
+  const el = $('synergy'), Y = window.SYNERGY; const sec = el && el.closest('section');
+  if (!el || !Y) return;
+  const P = S.partner;
+  if (sec) sec.classList.toggle('hidden', !P);
+  if (!P) return;
+  const ph = b.phases[idx] || b.phases[0];
+  const myGems = new Set(); for (const [g, sups] of ph.gems || []) { myGems.add(g); (sups || []).forEach((x) => myGems.add(x)); }
+  const me = { gems: myGems, taken: new Set(S.player.taken || []) };
+  const pa = { gems: new Set(P.gems || []), taken: new Set(P.taken || []) };
+  const myName = S.player.charName || 'P' + (pid + 1), pName = P.name;
+  const myC = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e3a54a', pC = P.accent || '#62c6ff';
+  const icon = (k) => '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">' + (Y.icons[k] || '') + '</svg>';
+  const row = (r, txt, c) => '<div class="syn-row"><span class="syn-ic" data-c="' + c + '">' + icon(r.icon) + '</span><div><b>' + esc(r.name) + '</b><div>' + esc(txt) + '</div></div></div>';
+  const gets = Y.rules.filter((r) => r.giver(pa) && r.receiver(me));
+  const gives = Y.rules.filter((r) => r.giver(me) && r.receiver(pa));
+  const foot = Y.footers.filter((f) => f.when(me, pa)).map((f) => f.text());
+  $('synBadge').textContent = 'P' + (pid + 1) + ' ' + myName;
+  if (!gets.length && !gives.length) { el.innerHTML = '<div class="dim">No confirmed synergies for these builds yet.</div>'; return; }
+  el.innerHTML = (gets.length ? '<div class="syn-h" data-c="p">' + esc(pName) + ' gives you</div>' + gets.map((r) => row(r, r.get(pName), 'p')).join('') : '') +
+    (gives.length ? '<div class="syn-h" data-c="m">You give ' + esc(pName) + '</div>' + gives.map((r) => row(r, r.give(pName), 'm')).join('') : '') +
+    (foot.length ? '<div class="syn-foot dim">' + foot.map(esc).join(' ') + '</div>' : '') +
+    '<div class="syn-foot dim">Static advice from skill text: it doesn\u2019t see whether an enemy is cursed, ignited or frozen right now.</div>';
+  el.querySelectorAll('[data-c="p"]').forEach((x) => x.style.setProperty('--sc', pC));
+  el.querySelectorAll('[data-c="m"]').forEach((x) => x.style.setProperty('--sc', myC));
+}
+
 // ---------- Atlas tree (maps) ----------
 // Opening order for the Atlas passive tree, ticked off by hand (the game doesn't log Atlas points). Shows from level 60.
 function renderAtlas() {
@@ -2239,7 +2269,7 @@ function toast(text) {
 // ---------- dashboard layout: action rail on the left, tabs on the right ----------
 const TABS = [
   ['tree', 'Tree & Gear', ['tree', 'passives', 'attrs', 'asc', 'res', 'gear', 'flasks']],
-  ['quests', 'Quests & Notes', ['atlas', 'bosses', 'quests', 'tips']],
+  ['quests', 'Quests & Notes', ['synergy', 'atlas', 'bosses', 'quests', 'tips']],
 ];
 const RAIL_SECS = ['skills', 'gems', 'vendor', 'next'];
 const RAIL_OPEN = ['skills']; // the others fold to one-line headers; click to open (remembered)

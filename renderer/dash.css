@@ -201,3 +201,13 @@ body:not(.dash) .treeinset, body:not(.dash) .treefoot { display: none; }
 .treefoot .tf-n b { font-size: 30px; color: var(--gold); } .treefoot .tf-n span { font-size: 11px; color: var(--dim); }
 .treefoot .tf-t { flex: 1; min-width: 160px; font-size: 13px; } .treefoot .tf-t b { font-size: 15px; }
 .treefoot .tf-r { width: 100%; color: #ff8067; font-size: 12px; } .treefoot .tf-note { width: 100%; font-size: 11px; }
+
+/* duo synergy */
+.synbadge { float: right; font-size: 12px; padding: 1px 8px; background: var(--accent); color: #111; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.syn-h { color: var(--sc); font-weight: 700; margin: 8px 0 4px; padding-bottom: 4px; border-bottom: 1px solid rgba(var(--gold-rgb), 0.25); }
+.syn-row { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; border-bottom: 1px solid rgba(var(--gold-rgb), 0.12); font-size: 13px; }
+.syn-ic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; background: var(--sc); color: #111; }
+.syn-ic svg { width: 24px; height: 24px; }
+html body[data-look] .strip .syn-ic, html body[data-look] .strip .syn-ic * { color: #111 !important; text-shadow: none !important; }
+html body[data-look] .strip .syn-h { color: var(--sc) !important; }
+.syn-foot { margin-top: 6px; font-size: 12px; }
