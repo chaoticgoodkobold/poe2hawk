@@ -58,6 +58,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'refreshGuides') act({ type: 'refreshGuides' });
   else if (a === 'quest') act({ type: 'quest', key: b.dataset.key });
   else if (a === 'gem') act({ type: 'gemOwned', name: b.dataset.name });
+  else if (a === 'gemSlot') act({ type: 'gemSlot', key: b.dataset.key });
   else if (a === 'gempick') act({ type: 'gemPick', who: b.dataset.who });
   else if (a === 'readClip') act({ type: 'readClip' });
   else if (a === 'filter') act({ type: 'filter' });
@@ -171,6 +172,16 @@ function haveAttrs(b, ph) {
 // ---------- skill rotation (top of Skills, one line on the strip) ----------
 let GP_OPEN = false;
 let ROT_OPEN = false;
+// Gem picture: the real game icon once it has been fetched (poe2db, cached by the app), otherwise a drawn gem in the
+// gem's colour (red Str, green Dex, blue Int).
+function gemPic(name, sup) {
+  const src = (S.player.gemIcons || {})[name];
+  if (src) return '<img class="gico" src="' + esc(src) + '" alt="">';
+  const ga = (window.GEM_ATTRS || {})[name]; const k = ga && Math.max(...ga) > 0 ? ['s', 'd', 'i'][ga.indexOf(Math.max(...ga))] : 'w';
+  const C = { s: '#e2584d', d: '#6fd77c', i: '#69a8ff', w: '#cfc9bb' }[k];
+  return sup ? '<svg class="gico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="' + C + '" stroke="#111" stroke-width="1.4"/><circle cx="10" cy="10" r="3" fill="#fff" opacity=".45"/></svg>'
+    : '<svg class="gico" viewBox="0 0 24 24"><path d="M12 2L21 9L17 22H7L3 9Z" fill="' + C + '" stroke="#111" stroke-width="1.4"/><path d="M3 9H21M12 2L8 9L12 22L16 9Z" fill="none" stroke="#fff" stroke-opacity=".45"/></svg>';
+}
 // ---------- Spirit budget: what reserves Spirit this stage, the total, and what to drop first if you're short ----------
 let SP_OPEN = false;
 function spiritHave() {
@@ -334,11 +345,13 @@ function render() {
       const badge = su && su.level > lv ? '<i class="tierb">' + (ROMAN[su.tier] || su.tier) + ' · Lv ' + (su.level || 1) + '</i>' : '';
       // which uncut support gem level cuts it (its tier), always shown so it's easy to track
       const ucut = su && !badge ? '<i class="ucb' + (su.support === false ? ' ucskill' : '') + '" title="Cut from an Uncut ' + (su.support === false ? 'Skill' : 'Support') + ' Gem of level ' + Math.max(su.tier, 1) + ' or higher">' + Math.max(su.tier, 1) + '</i>' : '';
-      return '<span class="gpick ' + (own ? 'own' : 'need') + (su && su.level > lv ? ' lk' : '') + '" data-act="gem" data-name="' + esc(s) + '" title="' + tip + 'Click to mark ' + (own ? 'not owned' : 'owned') + '">' + (own ? '\u2713 ' : '') + txt + (badge ? ' ' + badge : '') + (ucut ? ' ' + ucut : '') + '</span>';
-    }).join(' · ');
+      // socket: the support's picture in a ring, its name, and a box under it that belongs to this one socket
+      const slot = skill + '|' + s; const sown = !!(S.player.gemSlots || {})[slot];
+      return '<span class="sock' + (sown ? ' on' : '') + (su && su.level > lv ? ' lk' : '') + '" data-act="gemSlot" data-key="' + esc(slot) + '" title="' + tip + 'Click to mark this socket ' + (sown ? 'not filled' : 'filled') + '"><span class="ring">' + gemPic(s, true) + '</span><span class="sn">' + txt + (badge ? ' ' + badge : '') + (ucut ? ' ' + ucut : '') + '</span><span class="scb">' + (sown ? '\u2713' : '') + '</span></span>';
+    }).join('');
     const ownSkill = OWN.has(skill.toLowerCase());
     const ga = (window.GEM_ATTRS || {})[skill]; const gat = ga ? ['s', 'd', 'i'][ga.indexOf(Math.max(...ga))] : '';
-    return '<div class="gem' + (locked ? ' locked' : '') + '"' + (gat && Math.max(...ga) > 0 ? ' data-attr="' + gat + '"' : '') + '><span class="s gpick ' + (ownSkill ? 'own' : 'need') + '" data-act="gem" data-name="' + esc(skill) + '" title="Click to mark ' + (ownSkill ? 'not owned' : 'owned') + '">' + (ownSkill ? '\u2713 ' : '') + esc(skill) + '</span>' +
+    return '<div class="gem' + (locked ? ' locked' : '') + '"' + (gat && Math.max(...ga) > 0 ? ' data-attr="' + gat + '"' : '') + '><span class="gs-ico">' + gemPic(skill, false) + '</span><span class="s gpick ' + (ownSkill ? 'own' : 'need') + '" data-act="gem" data-name="' + esc(skill) + '" title="Click to mark ' + (ownSkill ? 'not owned' : 'owned') + '">' + (ownSkill ? '\u2713 ' : '') + esc(skill) + '</span>' +
       (u ? '<i class="ucb" title="Cut from an Uncut ' + ((u.tags || []).includes('persistent') || (u.tags || []).includes('meta') ? 'Spirit' : 'Skill') + ' Gem of level ' + Math.max(u.tier, 1) + ' or higher">' + Math.max(u.tier, 1) + '</i>' : '') +
       (ws ? '<span class="ws">' + esc(ws.replace('set', 'set ')) + '</span>' : '') +
       (isNew && !tag ? '<span class="new">NEW</span>' : '') +
@@ -360,7 +373,7 @@ function render() {
         const part = (k, l) => r[k] && HA.v[k] < r[k] ? '<span class="short">' + l + ' ' + r[k] + '</span>' : '';
         return '<span class="reqb" title="Attributes a level ' + r.gemLv + ' gem needs (the highest level you can use now). Yours: Str ' + HA.v.str + ', Dex ' + HA.v.dex + ', Int ' + HA.v.int + (HA.real ? ' (character panel)' : ' (tree and saved gear)') + '.">' + [part('str', 'Str'), part('dex', 'Dex'), part('int', 'Int')].filter(Boolean).join(' ') + '</span>';
       })() +
-      (sups.length ? '<div class="sup">' + supHtml + '</div>' : '') + '</div>';
+      (sups.length ? '<div class="sup socks">' + supHtml + '</div>' : '') + '</div>';
   }).join('') + optNotes.map((n) => '<div class="optnote">' + esc(n) + '</div>').join('');
 
   if (!DASH) $('pinGems').innerHTML = gemRows.map(([skill, sups]) => {

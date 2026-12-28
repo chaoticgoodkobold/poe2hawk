@@ -211,3 +211,19 @@ body:not(.dash) .treeinset, body:not(.dash) .treefoot { display: none; }
 html body[data-look] .strip .syn-ic, html body[data-look] .strip .syn-ic * { color: #111 !important; text-shadow: none !important; }
 html body[data-look] .strip .syn-h { color: var(--sc) !important; }
 .syn-foot { margin-top: 6px; font-size: 12px; }
+
+/* gem sockets (Al's pick): skill gem picture + name, supports as sockets with a box under each one */
+.gs-ico { display: inline-block; width: 26px; height: 26px; vertical-align: middle; margin-right: 4px; }
+.gs-ico .gico { width: 26px; height: 26px; display: block; }
+.sup.socks { display: flex; flex-wrap: wrap; gap: 6px 4px; margin: 5px 0 4px 30px; }
+.sock { width: 66px; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 10.5px; line-height: 1.15; cursor: pointer; }
+.sock .ring { width: 32px; height: 32px; border-radius: 50%; border: 2px dashed rgba(var(--gold-rgb), 0.45); display: grid; place-items: center; background: rgba(0,0,0,0.25); }
+.sock .ring .gico { width: 24px; height: 24px; opacity: 0.45; }
+.sock.on .ring { border: 2px solid #7bd88f; background: rgba(60, 140, 70, 0.18); }
+.sock.on .ring .gico { opacity: 1; }
+.sock .sn { margin-top: 2px; word-break: break-word; }
+.sock.on .sn { color: var(--dim); }
+.sock .scb { margin-top: 3px; width: 14px; height: 14px; border: 1.5px solid rgba(var(--gold-rgb), 0.7); border-radius: 3px; display: grid; place-items: center; font-size: 11px; line-height: 1; color: #111; }
+.sock.on .scb { background: #7bd88f; border-color: #7bd88f; }
+.sock.lk { opacity: 0.6; }
+.sock .ucb, .sock .tierb { font-size: 9px; }

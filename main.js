@@ -530,7 +530,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq, gearSpirit: gearSpirit(p),
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemSlots: p.gemSlots || {}, gemIcons: gemIconsFor(i), pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
 
@@ -798,6 +798,46 @@ function partnerView(i) {
     const gems = new Set(); for (const [g, sups] of ph.gems || []) { gems.add(g); (sups || []).forEach((x) => gems.add(x)); }
     return { pid: j, name: p.charName || 'P' + (j + 1), accent: b.accent, gems: [...gems], taken: [...((tracker.taken && tracker.taken[j]) || [])] };
   } catch (_) { return null; }
+}
+// ---------- gem icons (Al picked the real game art): fetched once from poe2db, kept in the app's data folder ----------
+const GEM_ICON_DIR = path.join(app.getPath('userData'), 'gemicons');
+const gemIconSlug = (n) => String(n).replace(/[^A-Za-z0-9]+/g, '_');
+const gemIconTried = new Set(); let gemIconBusy = false; const gemIconQueue = [];
+function gemIconFile(n) { const f = path.join(GEM_ICON_DIR, gemIconSlug(n) + '.webp'); return fs.existsSync(f) ? f : null; }
+async function gemIconPump() {
+  if (gemIconBusy) return; gemIconBusy = true;
+  try {
+    fs.mkdirSync(GEM_ICON_DIR, { recursive: true });
+    let got = 0;
+    while (gemIconQueue.length) {
+      const n = gemIconQueue.shift();
+      try {
+        const r = await net.fetch('https://poe2db.tw/us/' + encodeURIComponent(n.replace(/ /g, '_')), { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) PoE2BuildOverlay/1.0' } });
+        if (!r.ok) continue;
+        const t = await r.text();
+        const m = t.match(/og:image" content="(https:\/\/cdn\.poe2db\.tw\/image\/Art\/2DItems\/Gems\/[^"]+\.webp)"/);
+        if (!m) continue;
+        const img = await net.fetch(m[1]); if (!img.ok) continue;
+        const buf = Buffer.from(await img.arrayBuffer()); if (buf.length < 200 || buf.length > 600000) continue;
+        fs.writeFileSync(path.join(GEM_ICON_DIR, gemIconSlug(n) + '.webp'), buf); got++;
+      } catch (_) { /* offline or blocked: the drawn gem stays */ }
+    }
+    if (got) pushAll();
+  } finally { gemIconBusy = false; }
+}
+function gemIconsFor(i) {
+  const out = {}; const b = BUILDS[i]; const p = state.players[i]; if (!b || !p) return out;
+  try {
+    const ph = b.phases[engine.phaseFor(b, p.level)] || b.phases[0];
+    const names = new Set(); for (const [g, sups] of ph.gems || []) { names.add(g); (sups || []).forEach((x) => names.add(x)); }
+    for (const n of names) {
+      const f = gemIconFile(n);
+      if (f) out[n] = require('url').pathToFileURL(f).href;
+      else if (!gemIconTried.has(n) && !/^Spectre:/.test(n)) { gemIconTried.add(n); gemIconQueue.push(n); }
+    }
+    if (gemIconQueue.length) setTimeout(gemIconPump, 200);
+  } catch (_) {}
+  return out;
 }
 function registerHotkeys() {
   globalShortcut.unregisterAll();
@@ -1358,6 +1398,15 @@ ipcMain.on('action', (e, a) => {
     case 'gemOwned': {
       p.gemsOwned = p.gemsOwned || {};
       if (p.gemsOwned[a.name]) delete p.gemsOwned[a.name]; else p.gemsOwned[a.name] = true;
+      break;
+    }
+    case 'gemSlot': {
+      // a tick belongs to one socket ("Skill|Support"), so the same support under another skill is not affected
+      const key = String(a.key || ''); const name = key.split('|').pop(); if (!key || !name) break;
+      p.gemSlots = p.gemSlots || {}; p.gemsOwned = p.gemsOwned || {};
+      if (p.gemSlots[key]) delete p.gemSlots[key]; else p.gemSlots[key] = true;
+      if (p.gemSlots[key]) p.gemsOwned[name] = true; // the shopping list knows you have at least one
+      else if (!Object.keys(p.gemSlots).some((k) => k.split('|').pop() === name)) delete p.gemsOwned[name];
       break;
     }
     case 'variant': p.variants = p.variants || {}; p.variants[a.key] = !p.variants[a.key]; break;
