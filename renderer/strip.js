@@ -877,6 +877,11 @@ function treePal(accent) {
   if (look === 'frost') return { edge: '#24495a', node: '#6d9fb3', big: '#8bbccd', jewel: '#b9a8ff', ring: 'rgba(0,0,0,0.4)', taken: P1 ? '#ffc65c' : '#b9a8ff', want: '#e4f9ff', gfill: '#03131a', lbg: 'rgba(3,19,26,0.85)', ltext: '#eefaff', lwant: '#e4f9ff' };
   if (look === 'ember') return { edge: '#3d2c23', node: '#7a6355', big: '#957a68', jewel: '#62cdff', ring: 'rgba(0,0,0,0.5)', taken: P1 ? '#ff9a1f' : '#62cdff', want: '#ffe2a6', gfill: '#0a0705', lbg: 'rgba(10,7,5,0.85)', ltext: '#f3e3d3', lwant: '#ffe2a6' };
   if (look === 'vaal') return { edge: '#24493e', node: '#6d9181', big: '#86ab99', jewel: '#f6dd92', ring: 'rgba(0,0,0,0.4)', taken: P1 ? '#e8b83a' : '#45dcc4', want: P1 ? '#45dcc4' : '#e8b83a', gfill: '#071a15', lbg: 'rgba(7,26,21,0.88)', ltext: '#f2ecd6', lwant: '#f2ecd6' };
+  if (look === 'glassw') return { edge: '#43365c', node: '#8d7bb0', big: '#a493c6', jewel: '#8cc4ff', ring: 'rgba(0,0,0,0.5)', taken: P1 ? '#ffc13d' : '#8cc4ff', want: '#ff8a6b', gfill: '#0d0915', lbg: 'rgba(13,9,21,0.88)', ltext: '#ffffff', lwant: '#ff8a6b' };
+  if (look === 'comic') return { edge: '#a9cbdd', node: '#7fa9c2', big: '#5f8aa3', jewel: '#1f74e8', ring: 'rgba(0,0,0,0.35)', taken: P1 ? '#ff7a00' : '#1f74e8', want: '#111111', gfill: '#e2f4ff', lbg: 'rgba(255,255,255,0.92)', ltext: '#111111', lwant: '#111111' };
+  if (look === 'moon') return { edge: '#40316f', node: '#c9bdf5', big: '#e0d8ff', jewel: '#7be8dc', ring: 'rgba(0,0,0,0.4)', taken: P1 ? '#ffcf8a' : '#7be8dc', want: '#ffffff', gfill: '#0a0618', lbg: 'rgba(10,6,24,0.88)', ltext: '#f1ecff', lwant: '#ffffff' };
+  if (look === 'term') return P1 ? { edge: '#1d5532', node: '#3f9f62', big: '#5cc283', jewel: '#6dff9c', ring: 'rgba(0,0,0,0.4)', taken: '#6dff9c', want: '#e9fff0', gfill: '#010603', lbg: 'rgba(1,6,3,0.9)', ltext: '#e9fff0', lwant: '#e9fff0' }
+    : { edge: '#55431d', node: '#9f7f3f', big: '#c29d5c', jewel: '#ffc14d', ring: 'rgba(0,0,0,0.4)', taken: '#ffc14d', want: '#fff3d6', gfill: '#060401', lbg: 'rgba(6,4,1,0.9)', ltext: '#fff3d6', lwant: '#fff3d6' };
   if (look === 'pixel') return { edge: '#333f9a', node: '#7f8be0', big: '#a5aef0', jewel: '#ffe98a', ring: 'rgba(0,0,0,0.4)', taken: P1 ? '#ffd83d' : '#7dffb0', want: '#ffffff', gfill: '#070b33', lbg: 'rgba(7,11,51,0.9)', ltext: '#ffffff', lwant: '#ffffff' };
   return { edge: 'rgba(255,255,255,0.10)', node: '#2a2830', big: '#3a3640', jewel: '#2b3550', ring: 'rgba(255,255,255,0.22)', taken: accent, want: accent, gfill: '#15131b', lbg: 'rgba(11,10,15,0.8)', ltext: '#fff', lwant: accent };
 }
@@ -1582,7 +1587,7 @@ function chime(force) {
 }
 
 // ---------- settings: theme and text size ----------
-const LOOK_NAMES = { classic: 'Classic', stone: 'Stone and orbs', vellum: "Mapmaker's vellum", glass: 'Quiet glass', frost: 'Frostbound', ember: 'Emberforge', vaal: 'Vaal temple', pixel: '16-bit RPG' };
+const LOOK_NAMES = { classic: 'Classic', stone: 'Stone and orbs', vellum: "Mapmaker's vellum", glass: 'Quiet glass', frost: 'Frostbound', ember: 'Emberforge', vaal: 'Vaal temple', pixel: '16-bit RPG', glassw: 'Stained glass', comic: 'Comic book', moon: 'Moonlit', term: 'Phosphor terminal' };
 const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
 // ---------- Atlas tree (maps) ----------
 // Opening order for the Atlas passive tree, ticked off by hand (the game doesn't log Atlas points). Shows from level 60.
