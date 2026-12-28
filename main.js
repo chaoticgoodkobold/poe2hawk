@@ -1560,6 +1560,7 @@ const PRESETS = {
   'storm-legion': { file: './builds/presets/storm-legion', name: 'Storm Legion Infernalist (fire, lightning and cold hybrid, 1 button)' },
   'frost-legion': { file: './builds/presets/frost-legion', name: 'Frost Legion Infernalist (Flame Wall Legion tuned for a cold partner, 1 button)' },
   'sandblast-master-at-arms': { file: './builds/presets/sandblast-master-at-arms', name: 'Sandblast Master at Arms (Phylaris, Duelist endgame)' },
+  'squire-knight': { file: './builds/presets/squire-knight', name: 'Whirling Assault Squire Knight (Ruetoo, Duelist)' },
   'vaal-guard-legion': { file: './builds/presets/vaal-guard-legion', name: 'Vaal Guard Legion Infernalist (Flame Wall, Vaal Guard spectres, 1 button)' },
   'bone-cage-infernalist': { file: './builds/presets/bone-cage-infernalist', name: 'Bone Cage Infernalist (MazBro, 1 button spell)' },
   'ice-shot-deadeye': { file: './builds/presets/ice-shot-deadeye', name: 'Ice Shot Deadeye (Fubgun 1.0 leveling + endgame)' }
