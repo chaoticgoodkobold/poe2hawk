@@ -415,6 +415,7 @@ function render() {
   document.querySelectorAll('.pcount button').forEach((x) => x.classList.toggle('on', +x.dataset.n === (S.playerCount || 1)));
   renderRes(b, idx);
   resViz();
+  renderBosses(); // again, now with this pass's resists for the risk meter
   renderResFix();
   renderVendor(b);
   renderTree(b, idx);
@@ -1643,14 +1644,32 @@ function renderBosses() {
   const nextB = here || B.find((x) => x.lvl >= lv - 1) || B[B.length - 1];
   NOW.boss = here ? '<b>' + esc(here.name) + '</b>: ' + esc(here.moves[0][0]) + ' <span class="dim">\u2192 ' + esc(here.moves[0][2]) + '</span> <span class="dim">· ' + esc(here.res.split('.')[0]) + '</span>' : null;
   $('bossCount').textContent = '· ' + (here ? 'fighting ' : 'next: ') + nextB.name;
+  // visual cards (Al's "Dodge tiles"): a colored tile per attack with its dodge word, element chips with your resists,
+  // and a risk meter from your own resists only (proposed rule: any under 40 high, any under 75 medium, else low)
+  const T = window.BOSS_TILES || { moves: [], icons: {}, dodges: {} };
+  const RV = NOW.resVals || null;
+  const EL = [['fire', 'Fire'], ['cold', 'Cold'], ['lightning', 'Lightning'], ['chaos', 'Chaos']];
+  const icon = (k) => '<svg class="ic" viewBox="' + (T.viewBox || '0 0 40 40') + '" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">' + (T.icons[k] || '') + '</svg>';
   el.innerHTML = B.map((x) => {
     const key = 'boss:' + pid + ':' + x.name; const saved = localStorageSafe(key);
     const open = x === here || (saved ? saved === 'open' : x === nextB);
-    return '<details class="bossd' + (x === here ? ' here' : '') + '" data-key="' + esc(key) + '"' + (open ? ' open' : '') + '><summary><b>' + esc(x.name) + '</b> <span class="dim">· ' + esc(x.act) + ', area ' + x.lvl + '</span></summary>' +
-      '<div class="bres"><span class="k">Resist</span> ' + esc(x.res) + '</div>' +
-      x.moves.map((m) => '<div class="bmove"><b>' + esc(m[0]) + '</b> <span class="dim">(' + esc(m[1]) + ')</span><br><span class="bdodge">\u2192 ' + esc(m[2]) + '</span></div>').join('') +
+    const els = EL.filter(([k]) => new RegExp(k === 'lightning' ? 'lightning|shock' : k, 'i').test(x.res));
+    const phys = /physical|armour/i.test(x.res);
+    const vals = RV ? els.map(([k]) => RV[k]).filter((v) => v != null) : [];
+    const risk = vals.length ? (vals.some((v) => v < 40) ? 3 : vals.some((v) => v < 75) ? 2 : 1) : 0;
+    const meter = risk ? '<div class="bk-risk r' + risk + '" title="Based on your resists only (not life or armour). Proposed rule: any of these under 40 is high, any under 75 medium."><span class="pips">' + [1, 2, 3].map((n) => '<i class="' + (n <= risk ? 'o' : '') + '"></i>').join('') + '</span><b>' + ['', 'Low', 'Medium', 'High'][risk] + ' risk for you</b></div>' : '';
+    const chips = els.map(([k, l]) => { const v = RV ? RV[k] : null; return '<span class="' + (v != null && v < 75 ? 'bad' : '') + '"><b>' + l + '</b>' + (v != null ? ' ' + v + ' of 75' : '') + '</span>'; }).join('') + (phys ? '<span><b>Physical</b>: life, armour</span>' : '');
+    const tiles = T.moves.filter((t) => t.boss === x.name);
+    const rows = x.moves.map((m, k) => {
+      const t = tiles[k]; const dg = t && T.dodges[t.dodge];
+      return '<div class="bk-row">' + (dg ? '<div class="bk-tile" data-dodge="' + t.dodge + '">' + icon(t.icon) + '<span>' + esc(dg.label) + '</span></div>' : '') +
+        '<div class="bk-txt"><div class="bk-an"><b>' + esc(m[0]) + '</b>' + (t && t.noBlock ? '<span class="nb">No block</span>' : '') + '</div><div class="dim">' + esc(m[1]) + '</div><div class="bk-do">' + esc(t ? t.text : m[2]) + '</div></div></div>';
+    }).join('');
+    return '<details class="bossd bk' + (x === here ? ' here' : '') + '" data-key="' + esc(key) + '"' + (open ? ' open' : '') + '><summary><b>' + esc(x.name) + '</b> <span class="dim">· ' + esc(x.act) + ', area ' + x.lvl + '</span></summary>' +
+      '<div class="bk-head">' + meter + '</div><div class="bk-els">' + chips + '</div>' + rows +
+      (x.moves.length === 1 ? '<div class="dim bnote">Guides confirm only this one. Expect more.</div>' : '') +
       (x.note ? '<div class="dim bnote">' + esc(x.note) + '</div>' : '') + '</details>';
-  }).join('') + '<div class="dim bnote">From 1.0 boss guides, checked against two where they existed. Guides didn\u2019t cover every attack, so a missing move isn\u2019t a safe one.</div>';
+  }).join('') + '<div class="dim bnote">From 1.0 boss guides, checked against two where they existed. Guides didn\u2019t cover every attack, so a missing move isn\u2019t a safe one. Dodge tiles are a reading of the guide text.</div>';
   el.querySelectorAll('details.bossd').forEach((d) => d.addEventListener('toggle', () => localStorageSafe(d.dataset.key, d.open ? 'open' : 'closed')));
 }
 
