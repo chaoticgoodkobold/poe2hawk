@@ -361,6 +361,13 @@ module.exports = {
             "i"
           ]
         ]
+      },
+      "companion": {
+        "helmet": {
+          "name": "Leer Cast",
+          "unique": true,
+          "mods": []
+        }
       }
     },
     {
@@ -948,6 +955,41 @@ module.exports = {
             "i"
           ]
         ]
+      },
+      "companion": {
+        "weapon": {
+          "name": "Hefty Quarterstaff",
+          "unique": false,
+          "mods": [
+            "Adds 1 to 63 Lightning Damage",
+            "Adds 7 to 13 Fire Damage",
+            "Adds 17 to 26 Cold Damage"
+          ]
+        },
+        "helmet": {
+          "name": "Crown of Eyes",
+          "unique": true,
+          "mods": []
+        },
+        "body": {
+          "name": "Irongrasp",
+          "unique": true,
+          "mods": []
+        },
+        "gloves": {
+          "name": "Embroidered Gloves",
+          "unique": false,
+          "mods": [
+            "+140 to maximum Life",
+            "+17 to Strength",
+            "+2 to Level of all Melee Skills"
+          ]
+        },
+        "boots": {
+          "name": "Trampletoe",
+          "unique": true,
+          "mods": []
+        }
       }
     },
     {
@@ -1393,6 +1435,41 @@ module.exports = {
             "s"
           ]
         ]
+      },
+      "companion": {
+        "weapon": {
+          "name": "Duality",
+          "unique": true,
+          "mods": []
+        },
+        "helmet": {
+          "name": "Crown of Eyes",
+          "unique": true,
+          "mods": []
+        },
+        "body": {
+          "name": "Irongrasp",
+          "unique": true,
+          "mods": []
+        },
+        "gloves": {
+          "name": "Massive Mitts",
+          "unique": false,
+          "mods": [
+            "Adds 1 to 41 Lightning damage to Attacks",
+            "Adds 14 to 22 Cold damage to Attacks",
+            "+2 to Level of all Melee Skills"
+          ]
+        },
+        "boots": {
+          "name": "Tasalian Greaves",
+          "unique": false,
+          "mods": [
+            "+200 to maximum Life",
+            "+34 to Strength",
+            "30% increased Movement Speed"
+          ]
+        }
       }
     },
     {
@@ -1858,6 +1935,41 @@ module.exports = {
             "s"
           ]
         ]
+      },
+      "companion": {
+        "weapon": {
+          "name": "Duality",
+          "unique": true,
+          "mods": []
+        },
+        "helmet": {
+          "name": "Crown of Eyes",
+          "unique": true,
+          "mods": []
+        },
+        "body": {
+          "name": "Irongrasp",
+          "unique": true,
+          "mods": []
+        },
+        "gloves": {
+          "name": "Massive Mitts",
+          "unique": false,
+          "mods": [
+            "Adds 21 to 32 Cold damage to Attacks",
+            "+2 to Level of all Melee Skills"
+          ]
+        },
+        "boots": {
+          "name": "Tasalian Greaves",
+          "unique": false,
+          "mods": [
+            "+225 to maximum Life",
+            "+34 to Strength",
+            "35% increased Movement Speed",
+            "Cannot be Frozen"
+          ]
+        }
       }
     },
     {
@@ -2320,6 +2432,53 @@ module.exports = {
             "i"
           ]
         ]
+      },
+      "companion": {
+        "weapon": {
+          "name": "Bolting Quarterstaff",
+          "unique": false,
+          "mods": [
+            "Adds 1 to 202 Lightning Damage",
+            "+23% to Critical Damage Bonus",
+            "Adds 47 to 74 Fire Damage",
+            "Adds 72 to 110 Cold Damage",
+            "+3 to Level of all Attack Skills",
+            "57% increased Critical Hit Chance"
+          ]
+        },
+        "helmet": {
+          "name": "Crown of Eyes",
+          "unique": true,
+          "mods": []
+        },
+        "body": {
+          "name": "Irongrasp",
+          "unique": true,
+          "mods": []
+        },
+        "gloves": {
+          "name": "Titan Mitts",
+          "unique": false,
+          "mods": [
+            "+100 to maximum Life",
+            "10% increased Area of Effect for Attacks",
+            "Adds 1 to 41 Lightning damage to Attacks",
+            "Adds 14 to 22 Cold damage to Attacks",
+            "30% increased Critical Hit Chance",
+            "+2 to Level of all Melee Skills"
+          ]
+        },
+        "boots": {
+          "name": "Blacksteel Sabatons",
+          "unique": false,
+          "mods": [
+            "+120 to maximum Life",
+            "+34 to Strength",
+            "35% increased Movement Speed",
+            "Cannot be Frozen",
+            "101% increased Armour"
+          ]
+        }
       }
     },
     {
@@ -2788,6 +2947,53 @@ module.exports = {
             "i"
           ]
         ]
+      },
+      "companion": {
+        "weapon": {
+          "name": "Sinister Quarterstaff",
+          "unique": false,
+          "mods": [
+            "Adds 1 to 283 Lightning Damage",
+            "Adds 72 to 110 Cold Damage",
+            "87% increased Elemental Damage with Attacks",
+            "26% increased Attack Speed",
+            "+5 to Level of all Melee Skills",
+            "57% increased Critical Hit Chance"
+          ]
+        },
+        "helmet": {
+          "name": "Crown of Eyes",
+          "unique": true,
+          "mods": []
+        },
+        "body": {
+          "name": "Irongrasp",
+          "unique": true,
+          "mods": []
+        },
+        "gloves": {
+          "name": "Massive Mitts",
+          "unique": false,
+          "mods": [
+            "+225 to maximum Life",
+            "10% increased Area of Effect for Attacks",
+            "14% increased Attack Speed",
+            "Adds 1 to 48 Lightning damage to Attacks",
+            "Adds 16 to 25 Cold damage to Attacks",
+            "+2 to Level of all Melee Skills"
+          ]
+        },
+        "boots": {
+          "name": "Vaal Greaves",
+          "unique": false,
+          "mods": [
+            "+225 to maximum Life",
+            "+34 to Strength",
+            "35% increased Movement Speed",
+            "Cannot be Frozen",
+            "10% increased Armour"
+          ]
+        }
       }
     }
   ],

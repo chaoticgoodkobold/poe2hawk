@@ -65,6 +65,18 @@ function gearFrom(eq) {
   return out;
 }
 
+// The companion's own gear (Knight's Squire on Mobalytics: squireEquipment). Each slot: base or unique name plus its mods.
+function companionFrom(eq) {
+  if (!eq) return null;
+  const out = {};
+  const pick = (v) => v && (v.commonItem || (v.set1 && v.set1.commonItem) || (v.set2 && v.set2.commonItem));
+  for (const [slot, key] of [['weapon', 'mainHand'], ['offhand', 'offHand'], ['helmet', 'helmet'], ['body', 'body'], ['gloves', 'gloves'], ['boots', 'boots'], ['amulet', 'amulet'], ['ring', 'rightRing'], ['ring', 'leftRing'], ['belt', 'belt']]) {
+    const ci = pick(eq[key]); if (!ci || !ci.name || out[slot]) continue;
+    out[slot] = { name: ci.name, unique: !!ci.isUnique, mods: ci.isUnique ? [] : (ci.explicitDescriptions || []).map((e) => e.description).filter(Boolean) };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function parseVariant(v) {
   const sg = v.skillGems || {};
   const names = {};
@@ -83,6 +95,7 @@ function parseVariant(v) {
     passives: pri('mainTree'),
     attrs: req && (req.str || req.dex || req.int) ? { str: req.str || 0, dex: req.dex || 0, int: req.int || 0 } : null,
     gear: gearFrom(v.equipment || {}),
+    companion: companionFrom(v.squireEquipment),
     tree: {
       main: nodeIds(pt.mainTree && pt.mainTree.selectedSlugs),
       asc: nodeIds(pt.ascendancyTree && pt.ascendancyTree.selectedSlugs),
@@ -130,6 +143,7 @@ function applyGuides(builds, guides) {
       if (d.passives.length) ph.passives = d.passives;
       if (d.attrs) ph.attrs = d.attrs;
       if (Object.keys(d.gear).length) ph.gear = d.gear;
+      if (d.companion) ph.companion = d.companion;
       if (d.tree.main.length) ph.tree = d.tree;
       n++;
     }

@@ -227,3 +227,9 @@ html body[data-look] .strip .syn-h { color: var(--sc) !important; }
 .sock.on .scb { background: #7bd88f; border-color: #7bd88f; }
 .sock.lk { opacity: 0.6; }
 .sock .ucb, .sock .tierb { font-size: 9px; }
+
+/* companion (Squire) gear under the gear targets */
+.compgear { margin-top: 8px; }
+.compgear:empty { display: none; }
+.compgear .gbh { margin-top: 4px; }
+.compgear a { color: #e8a15a; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(232,161,90,0.4); }
