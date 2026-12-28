@@ -280,8 +280,11 @@ function renderGearBasic(b, ph) {
 }
 
 // Companion gear (the Knight's Squire wears its own items): shown under your gear targets in both views.
-function renderCompanionGear(ph) {
-  const c = ph && ph.companion; const el = $('compGear'); if (!el) return;
+function renderCompanionGear(ph, b, idx) {
+  const el = $('compGear'); if (!el) return;
+  let c = ph && ph.companion; let from = '';
+  // this stage lists no Squire gear (e.g. levelling): show the next stage that does, labelled
+  if (!c && b && b.phases) { const nx = b.phases.slice(idx + 1).find((x) => x.companion); if (nx) { c = nx.companion; from = nx.name + ', Lv ' + nx.min; } }
   if (!c) { el.innerHTML = ''; return; }
   const rows = Object.keys(c).sort((x, y) => SLOT_ORDER.indexOf(x) - SLOT_ORDER.indexOf(y)).map((slot) => {
     const it = c[slot];
@@ -289,7 +292,7 @@ function renderCompanionGear(ph) {
     const mods = (it.mods || []).slice(0, 4).map((m) => esc(shortMod(m))).join(', ');
     return '<div class="gbrow"><span class="slot">' + esc(SLOT_LABEL[slot] || slot) + '</span><span>' + nm + (mods ? ' · ' + mods : '') + '</span></div>';
   }).join('');
-  el.innerHTML = '<div class="gbh">Squire gear <span class="dim">· your companion wears these</span></div>' + rows;
+  el.innerHTML = '<div class="gbh">Squire gear <span class="dim">· ' + (from ? 'from ' + esc(from) + ', the guide lists none before that' : 'your companion wears these') + '</span></div>' + rows;
 }
 
 // ---------- render ----------
@@ -487,7 +490,7 @@ function render() {
   }).join('') || '<span class="dim">No gear targets for this phase.</span>';
 
   renderGearBasic(b, ph);
-  renderCompanionGear(ph);
+  renderCompanionGear(ph, b, idx);
   $('gear').insertAdjacentHTML('afterbegin', '<div class="capline">' + CAPTURE_BTN + ' <span class="dim">or anytime: Ctrl+C compares an item, Ctrl+V saves it as worn for P1, Ctrl+Shift+V for P2. Red = missing from the guide target.</span></div>');
   $('tips').innerHTML = (b.tips || []).length ? '<ul class="tips">' + b.tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '';
   document.querySelector('section[data-sec="tips"]').classList.toggle('hidden', !(b.tips || []).length);
