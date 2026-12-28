@@ -874,6 +874,10 @@ function treePal(accent) {
   if (look === 'stone') return { edge: '#3c3732', node: '#7d756b', big: '#8c8478', jewel: '#5d6a80', ring: 'rgba(0,0,0,0.5)', taken: '#f0a434', want: '#e8cf98', gfill: '#0d0c0c', lbg: 'rgba(13,12,12,0.85)', ltext: '#f3e6cb', lwant: '#e8cf98' };
   if (look === 'vellum') return { edge: '#8f7448', node: '#5d4526', big: '#5d4526', jewel: '#1d3f73', ring: 'rgba(43,29,16,0.4)', taken: P1 ? '#a02612' : '#1d3f73', want: '#2b1d10', gfill: '#cdb98f', lbg: 'rgba(205,185,143,0.9)', ltext: '#2b1d10', lwant: '#2b1d10', star: true };
   if (look === 'glass') return { edge: '#3d4443', node: '#7f8786', big: '#9aa2a1', jewel: '#6f8fb0', ring: 'rgba(255,255,255,0.18)', taken: P1 ? '#ffb84a' : '#6fcbff', want: '#ffffff', gfill: '#0b0d0f', lbg: 'rgba(11,13,15,0.82)', ltext: '#ffffff', lwant: '#ffffff' };
+  if (look === 'frost') return { edge: '#24495a', node: '#6d9fb3', big: '#8bbccd', jewel: '#b9a8ff', ring: 'rgba(0,0,0,0.4)', taken: P1 ? '#ffc65c' : '#b9a8ff', want: '#e4f9ff', gfill: '#03131a', lbg: 'rgba(3,19,26,0.85)', ltext: '#eefaff', lwant: '#e4f9ff' };
+  if (look === 'ember') return { edge: '#3d2c23', node: '#7a6355', big: '#957a68', jewel: '#62cdff', ring: 'rgba(0,0,0,0.5)', taken: P1 ? '#ff9a1f' : '#62cdff', want: '#ffe2a6', gfill: '#0a0705', lbg: 'rgba(10,7,5,0.85)', ltext: '#f3e3d3', lwant: '#ffe2a6' };
+  if (look === 'vaal') return { edge: '#24493e', node: '#6d9181', big: '#86ab99', jewel: '#f6dd92', ring: 'rgba(0,0,0,0.4)', taken: P1 ? '#e8b83a' : '#45dcc4', want: P1 ? '#45dcc4' : '#e8b83a', gfill: '#071a15', lbg: 'rgba(7,26,21,0.88)', ltext: '#f2ecd6', lwant: '#f2ecd6' };
+  if (look === 'pixel') return { edge: '#333f9a', node: '#7f8be0', big: '#a5aef0', jewel: '#ffe98a', ring: 'rgba(0,0,0,0.4)', taken: P1 ? '#ffd83d' : '#7dffb0', want: '#ffffff', gfill: '#070b33', lbg: 'rgba(7,11,51,0.9)', ltext: '#ffffff', lwant: '#ffffff' };
   return { edge: 'rgba(255,255,255,0.10)', node: '#2a2830', big: '#3a3640', jewel: '#2b3550', ring: 'rgba(255,255,255,0.22)', taken: accent, want: accent, gfill: '#15131b', lbg: 'rgba(11,10,15,0.8)', ltext: '#fff', lwant: accent };
 }
 function drawTree(id) {
@@ -1578,7 +1582,7 @@ function chime(force) {
 }
 
 // ---------- settings: theme and text size ----------
-const LOOK_NAMES = { classic: 'Classic', stone: 'Stone and orbs', vellum: "Mapmaker's vellum", glass: 'Quiet glass' };
+const LOOK_NAMES = { classic: 'Classic', stone: 'Stone and orbs', vellum: "Mapmaker's vellum", glass: 'Quiet glass', frost: 'Frostbound', ember: 'Emberforge', vaal: 'Vaal temple', pixel: '16-bit RPG' };
 const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
 // ---------- Atlas tree (maps) ----------
 // Opening order for the Atlas passive tree, ticked off by hand (the game doesn't log Atlas points). Shows from level 60.
