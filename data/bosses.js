@@ -1,6 +1,7 @@
 // Boss cards: act bosses with the resistances to have, the attacks that kill, and how to dodge them.
 // Checked against 1.0 guides on 2026-12-27: pathofexile2guide.com/bosses, metabot.gg bosses, outputlag.com and iggm.com
 // (Lumerius), MMOGAH (Sanctify). "one guide" marks a line only one source gave. Lines no guide covered are left out.
+// Endgame entries with no moves show the resists and notes only.
 // zone: matched against the area name in the game log, so the card opens when you walk into the fight.
 window.BOSSES = [
   { strip: [['Cold hits', 'Cold res up'], ['Fog wolves', 'Keep moving']], name: 'Count Geonor', act: 'Act 1', lvl: 15, zone: /ogham manor/i,
@@ -67,4 +68,48 @@ window.BOSSES = [
       ['Elemental beams', 'second form', 'keep moving, never stand still'],
       ['Leaping form', 'third form, fast leaps', 'keep moving'],
     ] },
+
+  // ----- endgame (1.0 pinnacles; RaidDex and ExileDB checked Dec 28 2026). Arbiter attacks come from one detailed guide (RaidDex). -----
+  { strip: [['Front beam', 'Side or behind'], ['Fire rings', 'Inside, then next'], ['Fire walls', 'Walk a lane, no roll']], name: 'Arbiter of Ash', act: 'Pinnacle', lvl: 74, zone: /burning monolith/i,
+    res: 'Fire capped first (his damage is fire and physical), then good movement speed.',
+    moves: [
+      ['Fire beam to the front', 'at the start; he announces most attacks by voice, keep sound on', 'move to the side or behind him, never in front'],
+      ['Two fire orbs', 'they spray small projectiles', 'keep your distance or get behind him'],
+      ['Fire rings, one after another', 'rings form on the ground', 'stand inside each ring until it explodes, then go to the next. Outside the ring kills'],
+      ['Walls of fire with narrow lanes', 'walls with gaps', 'walk into a lane and stop, then the next. Do not roll'],
+      ['Sword strike from the air (phase 2)', 'he charges, vanishes, then lands', 'keep moving and roll only on impact'],
+      ['Two coloured orbs (phase 2)', 'one stops your regeneration, one chills', 'pick them up yourself first, or they power up his sword'],
+    ],
+    note: 'Phase 2 starts back at full life, with a sword and faster. Quest fight: unlimited revives.' },
+  { strip: [['Spear and sweep', 'Roll twice'], ['Ball lightning', 'Gap or roll'], ['Clones', 'In and out']], name: 'Arbiter of Divinity', act: 'Pinnacle', lvl: 79, zone: /origin tower/i,
+    res: 'Lightning capped (his damage is lightning). Stay to his side.',
+    moves: [
+      ['Spear throw, then sweep', 'he throws the spear and lands on it', 'roll on the throw and again through the wide sweep in front'],
+      ['Ball lightning', 'four streams of projectiles', 'find a gap between the streams, or roll through'],
+      ['Stationary clones', 'they strike when you enter their circle', 'step in briefly and out again, and they disappear'],
+      ['Beam circling the spear', 'golden orbs at the edge', 'run in a circle with it or roll through; avoid the orbs, they explode at the end'],
+      ['Lightning over the whole arena (phase 2)', 'about 3 seconds', 'get away from the clones and find a gap'],
+      ['Three growing sweeps, then a beam (phase 2)', 'sweeps widen each time', 'roll into the sweeps, then to the side'],
+      ['Projectile barrage (phase 2)', 'a burst of projectiles', 'stay close and run around him'],
+      ['Clone assault (phase 2)', 'glowing lines on the ground', 'keep off the lines'],
+    ],
+    note: 'Phase 2 starts back at full life. A pedestal at the edge lights up now and then: stand on it for a few seconds of immunity; clones touching you there are destroyed.' },
+  { name: 'Xesht, We That Are One', act: 'Pinnacle (Breach)', lvl: 79, zone: /twisted domain/i,
+    res: 'All three elemental resistances capped. He resists every element: bring area damage.',
+    moves: [], note: 'Calls Esh and Tul in to help. No guide describes his attacks yet.' },
+  { name: 'Vessel of Kulemak', act: 'Pinnacle (Abyss)', lvl: 79, zone: /well of souls/i,
+    res: 'Low life but very high damage: defences matter more than damage here. Elemental resistances capped.',
+    moves: [], note: 'One guide says to stay out of the beams and the mines on the ground. No guide describes the attacks in detail yet.' },
+  { name: 'The Bodach', act: 'Pinnacle (Ritual)', lvl: 79, zone: /caer tarth/i,
+    res: 'Elemental resistances capped. The most life of any pinnacle: plan for a long fight and recovery over time.',
+    moves: [], note: 'No guide describes its attacks yet.' },
+  { name: 'The Raven Trickster', act: 'Pinnacle (Delirium)', lvl: 79, zone: /withered willow/i,
+    res: 'Fire and cold capped: it casts fire and cold.',
+    moves: [], note: 'Jumps between mirrors. No guide describes its attacks yet.' },
+  { name: 'The Aberration', act: 'Pinnacle (Expedition)', lvl: 79, zone: /ruins of kingsmarch/i,
+    res: 'Elemental resistances capped. It resists fire and cold: lightning or physical damage goes in easier.',
+    moves: [], note: 'No guide describes its attacks yet.' },
+  { name: 'Sevira, Sovereign of Silas', act: 'Pinnacle (Conquerors)', lvl: 80, zone: /sanguar sanctuary/i,
+    res: 'Elemental resistances capped. Several attacks apply Corrupted Blood: bring a way to remove bleeding.',
+    moves: [], note: 'Her frequent melee hits are softer, the other attacks hit harder. The fight cannot be paused. No guide names her attacks yet.' },
 ];

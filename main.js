@@ -779,7 +779,7 @@ function setVisible(on) {
 // ---------- compact combat mode ----------
 // The game log has no fight start or end, so the size follows the area: full in towns, hideouts and act or Atlas
 // screens, a one-line bar everywhere else (maps and campaign zones). The hotkey overrides it until the next area.
-const SAFE_ZONE = /encampment|caravan|kingsmarch|hideaway|hideout|refuge|outpost|sanctuary|\btown\b|^act \d+$|^atlas$|^\((null|unknown)\)$/i;
+const SAFE_ZONE = /encampment|caravan|^kingsmarch$|hideaway|hideout|refuge|outpost|\btown\b|^act \d+$|^atlas$|^\((null|unknown)\)$/i; // not Ruins of Kingsmarch or Sanguar Sanctuary (pinnacle arenas)
 let compactForce = null;
 function compactNow() {
   if (state.ui && state.ui.compact === false) return false;

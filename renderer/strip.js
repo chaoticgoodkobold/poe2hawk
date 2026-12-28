@@ -1642,7 +1642,7 @@ function renderBosses() {
   const z = String(S.zone || ''); const lv = S.player.level || 1;
   const here = B.find((x) => x.zone.test(z));
   const nextB = here || B.find((x) => x.lvl >= lv - 1) || B[B.length - 1];
-  NOW.boss = here ? '<b>' + esc(here.name) + '</b>: ' + esc(here.moves[0][0]) + ' <span class="dim">\u2192 ' + esc(here.moves[0][2]) + '</span> <span class="dim">· ' + esc(here.res.split('.')[0]) + '</span>' : null;
+  NOW.boss = here && here.moves.length ? '<b>' + esc(here.name) + '</b>: ' + esc(here.moves[0][0]) + ' <span class="dim">\u2192 ' + esc(here.moves[0][2]) + '</span> <span class="dim">· ' + esc(here.res.split('.')[0]) + '</span>' : null;
   $('bossCount').textContent = '· ' + (here ? 'fighting ' : 'next: ') + nextB.name;
   // visual cards (Al's "Dodge tiles"): a colored tile per attack with its dodge word, element chips with your resists,
   // and a risk meter from your own resists only (proposed rule: any under 40 high, any under 75 medium, else low)
