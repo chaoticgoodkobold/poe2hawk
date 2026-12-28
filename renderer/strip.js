@@ -89,6 +89,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'settingsOpen') { renderSettings(); $('settingsBox').classList.remove('hidden'); }
   else if (a === 'settingsClose') $('settingsBox').classList.add('hidden');
   else if (a === 'theme') act({ type: 'ui', theme: b.dataset.theme });
+  else if (a === 'look') { localStorageSafe('look:' + pid, b.dataset.look); applyUi(); renderSettings(); if (S) render(); }
   else if (a === 'pin') act({ type: 'pin', k: b.dataset.k, id: b.dataset.id, name: b.dataset.name });
   else if (a === 'unpin') act({ type: 'unpin', k: b.dataset.k, id: b.dataset.id });
   else if (a === 'openLink') act({ type: 'openLink', url: b.dataset.url });
@@ -333,7 +334,8 @@ function render() {
       return '<span class="gpick ' + (own ? 'own' : 'need') + (su && su.level > lv ? ' lk' : '') + '" data-act="gem" data-name="' + esc(s) + '" title="' + tip + 'Click to mark ' + (own ? 'not owned' : 'owned') + '">' + (own ? '\u2713 ' : '') + txt + (badge ? ' ' + badge : '') + (ucut ? ' ' + ucut : '') + '</span>';
     }).join(' · ');
     const ownSkill = OWN.has(skill.toLowerCase());
-    return '<div class="gem' + (locked ? ' locked' : '') + '"><span class="s gpick ' + (ownSkill ? 'own' : 'need') + '" data-act="gem" data-name="' + esc(skill) + '" title="Click to mark ' + (ownSkill ? 'not owned' : 'owned') + '">' + (ownSkill ? '\u2713 ' : '') + esc(skill) + '</span>' +
+    const ga = (window.GEM_ATTRS || {})[skill]; const gat = ga ? ['s', 'd', 'i'][ga.indexOf(Math.max(...ga))] : '';
+    return '<div class="gem' + (locked ? ' locked' : '') + '"' + (gat && Math.max(...ga) > 0 ? ' data-attr="' + gat + '"' : '') + '><span class="s gpick ' + (ownSkill ? 'own' : 'need') + '" data-act="gem" data-name="' + esc(skill) + '" title="Click to mark ' + (ownSkill ? 'not owned' : 'owned') + '">' + (ownSkill ? '\u2713 ' : '') + esc(skill) + '</span>' +
       (u ? '<i class="ucb" title="Cut from an Uncut ' + ((u.tags || []).includes('persistent') || (u.tags || []).includes('meta') ? 'Spirit' : 'Skill') + ' Gem of level ' + Math.max(u.tier, 1) + ' or higher">' + Math.max(u.tier, 1) + '</i>' : '') +
       (ws ? '<span class="ws">' + esc(ws.replace('set', 'set ')) + '</span>' : '') +
       (isNew && !tag ? '<span class="new">NEW</span>' : '') +
@@ -409,6 +411,7 @@ function render() {
   renderCapture();
   document.querySelectorAll('.pcount button').forEach((x) => x.classList.toggle('on', +x.dataset.n === (S.playerCount || 1)));
   renderRes(b, idx);
+  resViz();
   renderResFix();
   renderVendor(b);
   renderTree(b, idx);
@@ -860,6 +863,15 @@ function edgePath(ctx, a, b, w, h) {
   } else { ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
 }
 
+// tree colors per look (Settings > Style): the classic look keeps the player color for taken and wanted
+function treePal(accent) {
+  const look = document.body.dataset.look || 'classic';
+  const P1 = pid === 0;
+  if (look === 'stone') return { edge: '#3c3732', node: '#7d756b', big: '#8c8478', jewel: '#5d6a80', ring: 'rgba(0,0,0,0.5)', taken: '#f0a434', want: '#e8cf98', gfill: '#0d0c0c', lbg: 'rgba(13,12,12,0.85)', ltext: '#f3e6cb', lwant: '#e8cf98' };
+  if (look === 'vellum') return { edge: '#8f7448', node: '#5d4526', big: '#5d4526', jewel: '#1d3f73', ring: 'rgba(43,29,16,0.4)', taken: P1 ? '#a02612' : '#1d3f73', want: '#2b1d10', gfill: '#cdb98f', lbg: 'rgba(205,185,143,0.9)', ltext: '#2b1d10', lwant: '#2b1d10', star: true };
+  if (look === 'glass') return { edge: '#3d4443', node: '#7f8786', big: '#9aa2a1', jewel: '#6f8fb0', ring: 'rgba(255,255,255,0.18)', taken: P1 ? '#ffb84a' : '#6fcbff', want: '#ffffff', gfill: '#0b0d0f', lbg: 'rgba(11,13,15,0.82)', ltext: '#ffffff', lwant: '#ffffff' };
+  return { edge: 'rgba(255,255,255,0.10)', node: '#2a2830', big: '#3a3640', jewel: '#2b3550', ring: 'rgba(255,255,255,0.22)', taken: accent, want: accent, gfill: '#15131b', lbg: 'rgba(11,10,15,0.8)', ltext: '#fff', lwant: accent };
+}
 function drawTree(id) {
   if (!TREE || (!DASH && !id)) return;
   const mini = !!id;
@@ -867,17 +879,18 @@ function drawTree(id) {
   if (!w) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e3a54a';
+  const P = treePal(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e3a54a');
+  const accent = P.taken;
   const N = TREE.nodes;
   const takenOrStart = (n) => tv.taken.has(n) || n === tv.start;
   const guideOrStart = (n) => tv.guide.has(n) || n === tv.start;
   const allEdges = TREE.edges.concat(TREE.startEdges || []);
   // 1. every edge, faint
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.beginPath();
+  ctx.lineWidth = 1; ctx.strokeStyle = P.edge; ctx.beginPath();
   for (const [a, b] of TREE.edges) edgePath(ctx, a, b, w, h);
   ctx.stroke();
   // 2. guide path still to take
-  ctx.lineWidth = 2; ctx.strokeStyle = accent; ctx.globalAlpha = 0.45; ctx.setLineDash([5, 4]); ctx.beginPath();
+  ctx.lineWidth = 2; ctx.strokeStyle = P.want; ctx.globalAlpha = P.want === accent ? 0.45 : 0.8; ctx.setLineDash([5, 4]); ctx.beginPath();
   for (const [a, b] of allEdges) if (guideOrStart(a) && guideOrStart(b) && !(takenOrStart(a) && takenOrStart(b))) edgePath(ctx, a, b, w, h);
   ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   // 3. taken path
@@ -901,8 +914,8 @@ function drawTree(id) {
     if (taken && tv.refund.has(nid)) { ctx.fillStyle = RED; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
       ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(224,86,91,0.55)'; ctx.stroke(); continue; }
     if (taken) { ctx.fillStyle = off ? RED : accent; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; if (k === 1 || k === 2) ctx.stroke(); }
-    else if (guide) { ctx.fillStyle = '#15131b'; ctx.fill(); ctx.lineWidth = k === 1 || k === 2 ? 2.4 : 1.8; ctx.strokeStyle = accent; ctx.stroke(); }
-    else { ctx.fillStyle = k === 1 || k === 2 ? '#3a3640' : k === 3 ? '#2b3550' : '#2a2830'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.stroke(); }
+    else if (guide) { ctx.fillStyle = P.gfill; ctx.fill(); ctx.lineWidth = k === 1 || k === 2 ? 2.4 : 1.8; ctx.strokeStyle = P.want; ctx.stroke(); }
+    else { ctx.fillStyle = k === 1 || k === 2 ? P.big : k === 3 ? P.jewel : P.node; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = P.ring; ctx.stroke(); }
   }
   if (mini) return;
   // 5. labels for guide and taken notables
@@ -917,8 +930,8 @@ function drawTree(id) {
     const label = nodeName(id, tv.cls);
     const tw = ctx.measureText(label).width;
     const off = Math.max(8, WORLD_R[n[2]] * tv.scale + 4);
-    ctx.fillStyle = 'rgba(11,10,15,0.8)'; ctx.fillRect(x + off, y - 8, tw + 6, 16);
-    ctx.fillStyle = tv.off.has(id) || tv.refund.has(id) ? RED : tv.taken.has(id) ? '#fff' : accent;
+    ctx.fillStyle = P.lbg; ctx.fillRect(x + off, y - 8, tw + 6, 16);
+    ctx.fillStyle = tv.off.has(id) || tv.refund.has(id) ? RED : tv.taken.has(id) ? P.ltext : P.lwant;
     ctx.fillText(tv.refund.has(id) ? label + ' (refund)' : label, x + off + 3, y);
   }
   if (tv.hover != null) {
@@ -1257,6 +1270,23 @@ function renderRes(b, idx) {
   $('res').innerHTML = html;
 }
 
+// Resist visual for the looks: orbs (Stone), rulers (Vellum), number and bar (Glass). Read from the numbers already shown.
+function resViz() {
+  const el = $('res'); if (!el) return;
+  const old = el.querySelector('.resviz'); if (old) old.remove();
+  const row = el.querySelector('.attrs.res'); if (!row) return;
+  const keyOf = { fire: 'fire', cold: 'cold', light: 'lightning', lightning: 'lightning', chaos: 'chaos' };
+  const items = [...row.querySelectorAll(':scope > span')].map((sp) => {
+    const t = sp.textContent; const m = t.match(/^\s*([A-Za-z]+)\D*?(-?\d+)%/); if (!m) return null;
+    const k = keyOf[m[1].toLowerCase()]; if (!k) return null; return { k, label: k === 'lightning' ? 'Lightning' : k[0].toUpperCase() + k.slice(1), v: +m[2] };
+  }).filter(Boolean);
+  if (!items.length) return;
+  const d = document.createElement('div'); d.className = 'resviz';
+  d.innerHTML = items.map((x) => { const p = Math.max(0, Math.min(1, x.v / 75)); return '<div class="rv rv-' + x.k + (x.v >= 75 ? ' capped' : x.k !== 'chaos' ? ' under' : '') + '" data-p="' + p.toFixed(3) + '"><i class="o"><b>' + x.v + '</b></i><span class="l">' + x.label + '</span><i class="track"><i></i></i><span class="n">' + x.v + '%</span></div>'; }).join('');
+  row.insertAdjacentElement('afterend', d);
+  d.querySelectorAll('.rv').forEach((x) => x.style.setProperty('--p', x.dataset.p)); // the page's security policy blocks inline style attributes
+}
+
 // ---------- flasks and charms ----------
 // Best life and mana flask bases for your level, and the charms worth slotting, from the game's base data.
 function renderFlasks(b, lv) {
@@ -1543,6 +1573,7 @@ function chime(force) {
 }
 
 // ---------- settings: theme and text size ----------
+const LOOK_NAMES = { classic: 'Classic', stone: 'Stone and orbs', vellum: "Mapmaker's vellum", glass: 'Quiet glass' };
 const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
 // ---------- Atlas tree (maps) ----------
 // Opening order for the Atlas passive tree, ticked off by hand (the game doesn't log Atlas points). Shows from level 60.
@@ -1667,12 +1698,18 @@ function renderResFix() {
 function applyUi() {
   const u = S.ui || {};
   document.body.dataset.theme = u.theme || 'gold';
+  // whole-overlay style, picked per player (Settings > Style); classic is the original look
+  const look = localStorageSafe('look:' + pid) || 'classic';
+  if (look === 'classic') delete document.body.dataset.look; else document.body.dataset.look = look;
+  document.body.dataset.pid = String(pid);
   document.body.classList.toggle('tvmode', !!u.tv && DASH);
   document.documentElement.style.setProperty('--strip-alpha', String(u.alpha || 0.92));
   if ($('setTv')) $('setTv').textContent = u.tv ? 'On' : 'Off';
 }
 function renderSettings() {
   const u = S.ui || { theme: 'gold', scale: 1 };
+  const lk = localStorageSafe('look:' + pid) || 'classic';
+  $('lookRow').innerHTML = Object.entries(LOOK_NAMES).map(([k, n]) => '<button class="' + (lk === k ? 'on' : '') + '" data-act="look" data-look="' + k + '">' + n + '</button>').join('');
   $('themeRow').innerHTML = Object.entries(THEME_NAMES).map(([k, n]) => '<button class="sw sw-' + k + (u.theme === k ? ' on' : '') + '" data-act="theme" data-theme="' + k + '"><i></i>' + n + '</button>').join('');
   const pct = Math.round((u.scale || 1) * 100);
   if (document.activeElement !== $('scaleIn')) $('scaleIn').value = pct;
