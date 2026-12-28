@@ -238,3 +238,34 @@ html body[data-look="vellum"] .strip .tag, html body[data-look="vellum"] .strip 
 html body.dash[data-look="glass"] .nowrow.top .nv, html body.dash.tabbed[data-look="glass"] .nowrow.top .nv, html body[data-look="glass"] .nowrow.top .nv { font-size: 21px !important; font-weight: 600 !important; white-space: normal !important; line-height: 1.25 !important; color: #fff !important; }
 html body.dash.tabbed[data-look="glass"] .nowrow.top .nl, html body[data-look="glass"] .nowrow.top .nl { display: block !important; font-size: 13px !important; color: var(--gold) !important; text-transform: none !important; letter-spacing: 0 !important; margin-bottom: 3px; }
 html body.dash.tabbed[data-look="glass"] .nowrow.top { display: block !important; }
+
+
+/* =================== compact combat mode: one bar per player (in-game strips) =================== */
+body.compact .strip > *:not(#cbar):not(#toast):not(.modal) { display: none !important; }
+body.compact .strip { padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.cbar.hidden { display: none; }
+.cbar { display: flex; align-items: center; gap: 12px; min-height: 34px; padding: 4px 12px 4px 0; background: #14120f; border: 1px solid #3a3226; border-left: 4px solid var(--accent); color: #f1e7d2; font-size: 14px; overflow: hidden; }
+.cbar.boss { min-height: 50px; }
+.cb-tag { flex: none; margin-left: 10px; padding: 1px 6px; border-radius: 3px; font-weight: 700; color: #1a1208; background: var(--accent); font-family: var(--serif); }
+.cb-tip { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-n { flex: none; color: #c8a96a; font-size: 13px; }
+.cb-at { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.cb-at b { color: #ffc35a; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-at i { font-style: normal; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* each look */
+body[data-look="stone"] .cbar { background: #29231f; border: 0; box-shadow: inset 0 2px 0 #5d5751, inset 0 -3px 0 #0e0d0d; font-family: 'Alegreya', serif; color: #e6ddcd; }
+body[data-look="stone"] .cb-tag { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(135deg, #ffcf6b, #c06d0c 55%, #6d3203); color: #fff; font-size: 11px; }
+body[data-look="stone"][data-pid="1"] .cb-tag { background: linear-gradient(135deg, #8fdcff, #1b77b4 55%, #0a3054); }
+body[data-look="stone"] .cb-at b { color: #d9c29a; font-family: 'Alegreya', serif; }
+body[data-look="vellum"] .cbar { background: #cdb98f; border: 1px solid #8f7448; border-left: 0; color: #2b1d10; font-family: 'Vollkorn', serif; }
+body[data-look="vellum"] .cbar * { color: #2b1d10 !important; }
+body[data-look="vellum"] .cb-tag { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #c84a32, #a02612 55%, #6a160a); color: #fbe8d0 !important; font-size: 11px; }
+body[data-look="vellum"][data-pid="1"] .cb-tag { background: radial-gradient(circle at 40% 35%, #4a6aa8, #1d3f73 55%, #0e2348); }
+body[data-look="vellum"] .cb-at b { color: #1d3f73 !important; font-family: 'IM Fell DW Pica', serif; font-weight: 400; font-size: 15px; }
+body[data-look="vellum"] .cb-n { font-family: 'IM Fell DW Pica', serif; font-style: italic; }
+body[data-look="glass"] .cbar { background: rgba(11,13,15,0.82); border: 0; border-radius: 14px; font-family: 'Hanken Grotesk', sans-serif; color: #fff; }
+body[data-look="glass"] .cb-tag { background: none; color: var(--gold); padding: 0; margin-left: 14px; font-family: 'Hanken Grotesk', sans-serif; }
+body[data-look="glass"] .cb-at b { color: #fff; }
+body[data-look="glass"] .cb-n { color: #b4bab9; }
+body.compact .strip { width: auto !important; max-width: none !important; min-width: 0 !important; margin: 0 !important; }
+body.compact .cbar { width: 100%; box-sizing: border-box; }

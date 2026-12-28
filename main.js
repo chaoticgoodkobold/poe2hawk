@@ -38,7 +38,7 @@ const statePath = () => path.join(app.getPath('userData'), 'state.json');
 const DEFAULT_STATE = {
   mode: 'dashboard',
   logPath: '',
-  hotkeys: { interact: 'Home', visible: 'Control+Home', collapse: 'Shift+Home' },
+  hotkeys: { interact: 'Home', visible: 'Control+Home', collapse: 'Shift+Home', compact: 'Alt+Home' },
   bounds: {},
   questManual: {},
   setup: { count: 2, players: [{ urls: [], levels: {} }, { urls: [], levels: {} }] },
@@ -538,7 +538,7 @@ function playerView(i) {
 const THEMES = ['gold', 'vaal', 'azure', 'verdant', 'midnight'];
 function uiState() {
   const u = state.ui || {};
-  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false, league: u.league || 'Conquerors of Wraeclast', tourDone: !!u.tourDone, tv: !!u.tv, popup: u.popup !== false, alpha: Math.min(1, Math.max(0.5, +u.alpha || 0.92)) };
+  return { theme: THEMES.includes(u.theme) ? u.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, +u.scale || 1)), sound: u.sound !== false, league: u.league || 'Conquerors of Wraeclast', tourDone: !!u.tourDone, tv: !!u.tv, popup: u.popup !== false, compact: u.compact !== false, alpha: Math.min(1, Math.max(0.5, +u.alpha || 0.92)) };
 }
 // ---------- in-game pop-up (dashboard mode) ----------
 // With the dashboard on the second screen, good news about a copied item or gem also shows for 4 seconds next to the
@@ -634,7 +634,7 @@ function buildLinks(i) {
 function push(i) {
   try { const w = wc(i); if (w) w.setZoomFactor(uiState().scale); } catch (_) {}
   send(i, 'state', {
-    pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus,
+    pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus, compact: compactNow(),
     interact: isDash() ? true : interact, mode: state.mode,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
     hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus), ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
@@ -776,6 +776,16 @@ function setVisible(on) {
   for (const w of strips) { if (!w || w.isDestroyed()) continue; on ? w.showInactive() : w.hide(); }
 }
 
+// ---------- compact combat mode ----------
+// The game log has no fight start or end, so the size follows the area: full in towns, hideouts and act or Atlas
+// screens, a one-line bar everywhere else (maps and campaign zones). The hotkey overrides it until the next area.
+const SAFE_ZONE = /encampment|caravan|kingsmarch|hideaway|hideout|refuge|outpost|sanctuary|\btown\b|^act \d+$|^atlas$|^\((null|unknown)\)$/i;
+let compactForce = null;
+function compactNow() {
+  if (state.ui && state.ui.compact === false) return false;
+  if (compactForce) return compactForce === 'compact';
+  return !!zone && !SAFE_ZONE.test(zone);
+}
 function registerHotkeys() {
   globalShortcut.unregisterAll();
   const hk = state.hotkeys;
@@ -785,6 +795,8 @@ function registerHotkeys() {
   scanKeyOk = globalShortcut.isRegistered(hk.scan || 'Control+Shift+G');
   tryReg(hk.interact, () => setInteract(!interact));
   tryReg(hk.visible, () => setVisible(!visible));
+  // compact combat mode: Alt+Home flips between the one-line bar and the full panel until the next area
+  tryReg(hk.compact || 'Alt+Home', () => { compactForce = compactNow() ? 'full' : 'compact'; pushAll(); });
   tryReg(hk.collapse, () => {
     if (isDash()) return;
     const all = state.players.every((p) => p.collapsed);
@@ -1176,7 +1188,7 @@ function startLog() {
   });
   watcher.on('zone', (z) => {
     if (!onZone(z.zone)) return;
-    zone = z.zone;
+    zone = z.zone; compactForce = null; // a new area goes back to the automatic size
     if (trackingLive) statsZone(z.zone, z.ts);
     if (resistWarnPending && !z.backfill) {
       resistWarnPending = false;
@@ -1203,7 +1215,8 @@ ipcMain.on('action', (e, a) => {
       const wa = screen.getDisplayMatching(b).workArea;
       const room = wa.y + wa.height - b.y - 10;
       const h = Math.max(40, Math.min(Math.ceil(a.height * uiState().scale), room));
-      if (b.height !== h || b.width !== stripW()) w.setBounds({ x: b.x, y: b.y, width: stripW(), height: h });
+      const sw = a.compact ? Math.max(stripW(), Math.round(448 * uiState().scale)) : stripW(); // the compact bar is wider and one line high
+      if (b.height !== h || b.width !== sw) w.setBounds({ x: b.x, y: b.y, width: sw, height: h });
       return;
     }
     case 'level': {
@@ -1298,6 +1311,7 @@ ipcMain.on('action', (e, a) => {
       if (a.sound != null) state.ui.sound = !!a.sound;
       if (a.league != null) state.ui.league = String(a.league).trim().slice(0, 60) || 'Standard';
       if (a.theme && THEMES.includes(a.theme)) state.ui.theme = a.theme;
+      if (typeof a.compact === 'boolean') state.ui.compact = a.compact;
       if (a.scale) state.ui.scale = Math.min(1.5, Math.max(0.8, +a.scale));
       if (a.tv != null) state.ui.tv = !!a.tv;
       if (a.popup != null) state.ui.popup = !!a.popup;
@@ -1892,7 +1906,7 @@ function devSnapshot(outDir) {
     state.players[1].level = +(process.env.SNAP_L2 || 30);
     state.players[0].charName = 'BladeDad';
     state.players[1].charName = 'ZapKid';
-    zone = 'The Grelwood';
+    zone = process.env.SNAP_ZONE || 'The Grelwood';
   }
   setTimeout(() => {
     if (process.env.SNAP_EDIT) setInteract(true); else pushAll();

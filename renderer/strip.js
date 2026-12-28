@@ -89,6 +89,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'settingsOpen') { renderSettings(); $('settingsBox').classList.remove('hidden'); }
   else if (a === 'settingsClose') $('settingsBox').classList.add('hidden');
   else if (a === 'theme') act({ type: 'ui', theme: b.dataset.theme });
+  else if (a === 'compactToggle') act({ type: 'ui', compact: !(S.ui && S.ui.compact !== false) });
   else if (a === 'look') { localStorageSafe('look:' + pid, b.dataset.look); applyUi(); renderSettings(); if (S) render(); }
   else if (a === 'pin') act({ type: 'pin', k: b.dataset.k, id: b.dataset.id, name: b.dataset.name });
   else if (a === 'unpin') act({ type: 'unpin', k: b.dataset.k, id: b.dataset.id });
@@ -132,12 +133,14 @@ $('charInput').addEventListener('change', (e) => act({ type: 'charName', value: 
 
 // ---------- size sync ----------
 // Window height follows the natural content height (scrollHeight), capped by main to the screen.
+let lastCm = false;
 let lastH = 0;
 function syncSize() {
   if (DASH) return;
   requestAnimationFrame(() => {
     const h = $('strip').scrollHeight + 14;
-    if (Math.abs(h - lastH) > 1) { lastH = h; act({ type: 'resize', height: h }); }
+    const cm = document.body.classList.contains('compact');
+    if (Math.abs(h - lastH) > 1 || cm !== lastCm) { lastH = h; lastCm = cm; act({ type: 'resize', height: h, compact: cm }); }
   });
 }
 new ResizeObserver(syncSize).observe($('strip'));
@@ -418,6 +421,7 @@ function render() {
 
   renderPassives(b, idx);
   renderAscList(b, idx);
+  renderCompact();
 
   renderAttrs(b, ph, idx);
   renderFlasks(b, lv);
@@ -1161,6 +1165,7 @@ function renderNow() {
   items.push(...pinRows());
   items.sort((a, b) => b.rank - a.rank);
   NOW.items = items;
+  if (typeof renderCompact === 'function' && S) renderCompact();
   if (typeof updateBadges === 'function') updateBadges(items);
   const P = NOW.prog || {};
   const bars = [P.stage ? progBar('Stage', P.stage[0], P.stage[1]) : '', P.pass ? progBar('Passives', P.pass[0], P.pass[1]) : '', P.gems ? progBar('Gems', P.gems[0], P.gems[1]) : ''].join('');
@@ -1594,6 +1599,32 @@ function renderAtlas() {
   el.querySelectorAll('input[data-atl]').forEach((cb) => cb.addEventListener('change', () => { const L2 = new Set(JSON.parse(localStorageSafe(key) || '[]')); if (cb.checked) L2.add(cb.dataset.atl); else L2.delete(cb.dataset.atl); localStorageSafe(key, JSON.stringify([...L2])); renderAtlas(); renderNow(); }));
 }
 
+// ---------- compact combat mode (in-game strips only) ----------
+// One bar per player outside towns: the top Next step and how many are waiting; in a boss area, up to three attacks
+// with a short dodge each (a list, not a guess at what comes next). Main decides when (S.compact); Alt+Home flips it.
+function renderCompact() {
+  const bar = $('cbar'); if (!bar) return;
+  const on = !DASH && !!S.compact && !S.interact; // edit mode (Home) always shows the full panel so it can be moved
+  document.body.classList.toggle('compact', on);
+  bar.classList.toggle('hidden', !on);
+  if (!on) return;
+  const z = String(S.zone || '');
+  const boss = (window.BOSSES || []).find((x) => x.zone.test(z) && x.strip && x.strip.length);
+  const badge = '<span class="cb-tag">P' + (pid + 1) + '</span>';
+  if (boss) {
+    bar.className = 'cbar boss';
+    bar.innerHTML = badge + boss.strip.slice(0, 3).map(([a, d]) => '<span class="cb-at"><b>' + esc(a) + '</b><i>' + esc(d) + '</i></span>').join('');
+    bar.title = boss.name + ' (from the boss card). Alt+Home for the full panel.';
+    return;
+  }
+  const items = (NOW.items || []).filter((x) => x.html);
+  const top = items[0];
+  const txt = top ? top.html.replace(/<button[\s\S]*?<\/button>/g, '').replace(/<span class="dim">[\s\S]*?<\/span>/g, '').replace(/\s+/g, ' ').trim() : 'Nothing to do right now';
+  bar.className = 'cbar';
+  bar.innerHTML = badge + '<span class="cb-tip">' + txt + '</span>' + (items.length > 1 ? '<span class="cb-n">' + (items.length - 1) + ' more</span>' : '');
+  bar.title = 'Compact mode outside towns. Alt+Home for the full panel.';
+}
+
 // ---------- boss cards ----------
 // The boss for the area you're in opens on its own (and goes to the top of Next steps); otherwise the next boss for your level.
 function renderBosses() {
@@ -1705,6 +1736,7 @@ function applyUi() {
   document.body.classList.toggle('tvmode', !!u.tv && DASH);
   document.documentElement.style.setProperty('--strip-alpha', String(u.alpha || 0.92));
   if ($('setTv')) $('setTv').textContent = u.tv ? 'On' : 'Off';
+  if ($('setCompact')) $('setCompact').textContent = u.compact !== false ? 'On' : 'Off';
 }
 function renderSettings() {
   const u = S.ui || { theme: 'gold', scale: 1 };
