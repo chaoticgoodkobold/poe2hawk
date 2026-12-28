@@ -107,9 +107,10 @@ module.exports = {
   "tips": [
     "The one button is Flame Wall, cast while walking. Every cast summons Raging Spirits. Bosses: drop Pain Offering and keep walking. The Demon Magus curses for you.",
     "Vaal Guards: bind the grenade-throwing Vaal Guard in Utzaal, Act 3 (not the spear one). They stand back and lob grenades that hit whole packs. Grenades take about 1.5 seconds to land, so fast enemies can escape; your partner's freezes help.",
-    "Spirit: each Vaal Guard costs 32 in game. Expect 4 to 5 Guards plus Raging Spirits and Ravenous Swarm. Sceptre Warriors are free.",
     "Gear priority: + levels to all Minion Skills on sceptre, helmet and amulet first, then Spirit, then resistances and life. Your current gear has no minion levels, so those three slots are the big upgrade.",
-    "No passive refunds needed: the minion tree from Frost Legion carries over."
+    "No passive refunds needed: the minion tree from Frost Legion carries over.",
+    "Spirit: each Vaal Guard costs 32 in game. Expect 4 to 5 Guards plus Raging Spirits and Ravenous Swarm.",
+    "Supports (build review, Dec 28): no Brutality on the Guards, since it halves the fire Fire Attunement adds. Ravenous Swarm takes Armour Demolisher (and Heavy Swing, Minion Mastery later); Feeding Frenzy and Muster cannot support it. Rapid Attacks barely helps the Guards: their grenade has a 2 second cooldown."
   ],
   "phases": [
     {
@@ -439,7 +440,7 @@ module.exports = {
         "dex": 0,
         "int": 80
       },
-      "note": "Bind the grenade-throwing Vaal Guard in Utzaal (Act 3), not the spear one, and make it your main minion. Drop the Arsonists and mages: Spirit goes to Vaal Guards (32 each in game), Raging Spirits and Ravenous Swarm. Flame Wall stays your one button. Muster goes on everything now (7% more per Undead type). Keep 2 Add a Frost Mage now (it unlocks at 14) and a Storm Mage at 41: 2 Frost chills and freezes, Storm shocks. Wildfire on Flame Wall spreads ignites through packs.",
+      "note": "Bind the grenade-throwing Vaal Guard in Utzaal (Act 3), not the spear one, and make it your main minion. Drop the Arsonists and mages: Spirit goes to Vaal Guards (32 each in game), Raging Spirits and Ravenous Swarm. Flame Wall stays your one button. Wildfire on Flame Wall spreads ignites through packs.",
       "gems": [
         [
           "Flame Wall",
@@ -452,18 +453,22 @@ module.exports = {
           "Spectre: Vaal Guard",
           [
             "Feeding Frenzy I",
-            "Multishot I"
+            "Multishot I",
+            "Fire Attunement"
           ]
         ],
         [
           "Raging Spirits",
           [
+            "Feeding Frenzy I",
             "Fire Attunement"
           ]
         ],
         [
           "Ravenous Swarm",
-          []
+          [
+            "Armour Demolisher I"
+          ]
         ],
         [
           "Skeletal Warrior",
@@ -739,18 +744,21 @@ module.exports = {
           [
             "Feeding Frenzy II",
             "Multishot II",
-            "Brutality II"
+            "Fire Attunement"
           ]
         ],
         [
           "Raging Spirits",
           [
+            "Feeding Frenzy II",
             "Fire Attunement"
           ]
         ],
         [
           "Ravenous Swarm",
-          []
+          [
+            "Armour Demolisher II"
+          ]
         ],
         [
           "Skeletal Warrior",
@@ -1065,18 +1073,21 @@ module.exports = {
           [
             "Feeding Frenzy II",
             "Multishot II",
-            "Brutality II"
+            "Fire Attunement"
           ]
         ],
         [
           "Raging Spirits",
           [
+            "Feeding Frenzy II",
             "Fire Attunement"
           ]
         ],
         [
           "Ravenous Swarm",
-          []
+          [
+            "Armour Demolisher II"
+          ]
         ],
         [
           "Skeletal Warrior",
@@ -1415,21 +1426,28 @@ module.exports = {
         [
           "Spectre: Vaal Guard",
           [
-            "Feeding Frenzy II",
             "Multishot II",
-            "Brutality II"
+            "Feeding Frenzy II",
+            "Fire Attunement",
+            "Minion Mastery",
+            "Muster"
           ]
         ],
         [
           "Raging Spirits",
           [
+            "Feeding Frenzy II",
             "Fire Attunement",
             "Minion Mastery"
           ]
         ],
         [
           "Ravenous Swarm",
-          []
+          [
+            "Armour Demolisher II",
+            "Heavy Swing",
+            "Minion Mastery"
+          ]
         ],
         [
           "Skeletal Warrior",
@@ -1786,21 +1804,28 @@ module.exports = {
         [
           "Spectre: Vaal Guard",
           [
-            "Feeding Frenzy II",
             "Multishot II",
-            "Brutality II"
+            "Feeding Frenzy II",
+            "Fire Attunement",
+            "Minion Mastery",
+            "Muster"
           ]
         ],
         [
           "Raging Spirits",
           [
+            "Feeding Frenzy II",
             "Fire Attunement",
             "Minion Mastery"
           ]
         ],
         [
           "Ravenous Swarm",
-          []
+          [
+            "Armour Demolisher II",
+            "Heavy Swing",
+            "Minion Mastery"
+          ]
         ],
         [
           "Skeletal Warrior",
@@ -2208,21 +2233,28 @@ module.exports = {
         [
           "Spectre: Vaal Guard",
           [
-            "Feeding Frenzy II",
             "Multishot II",
-            "Brutality II"
+            "Feeding Frenzy II",
+            "Fire Attunement",
+            "Minion Mastery",
+            "Muster"
           ]
         ],
         [
           "Raging Spirits",
           [
+            "Feeding Frenzy II",
             "Fire Attunement",
             "Minion Mastery"
           ]
         ],
         [
           "Ravenous Swarm",
-          []
+          [
+            "Armour Demolisher II",
+            "Heavy Swing",
+            "Minion Mastery"
+          ]
         ],
         [
           "Skeletal Warrior",
