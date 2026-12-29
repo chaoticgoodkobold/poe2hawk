@@ -81,4 +81,27 @@ class PassiveTracker {
   }
 }
 
+// Rebuild one player's tree from the game log, starting at their last full refund (Al, Dec 29: a respec left old
+// nodes behind). A full refund shows up as a burst of "unallocated" lines; from there, every allocation that connects to
+// this class's start (through nodes kept so far) belongs to this player.
+PassiveTracker.prototype.rebuildFromLog = function (text, i) {
+  const re = /^(\d{4}\/\d\d\/\d\d \d\d:\d\d):\d\d .*Successfully (un)?allocated passive skill id: ([^,\r\n]+)/;
+  const ev = [];
+  for (const line of String(text).split(/\r?\n/)) { const m = re.exec(line); if (m) ev.push({ t: m[1], un: !!m[2], id: m[3].trim() }); }
+  // last burst: 15+ unallocations in a row within two minutes of each other
+  let start = -1;
+  for (let k = ev.length - 1, run = 0; k >= 0; k--) {
+    if (ev[k].un) { run++; if (run >= 15) { let s = k; while (s > 0 && ev[s - 1].un) s--; start = s; break; } } else run = 0;
+  }
+  if (start < 0) return null;
+  const set = new Set();
+  for (const e of ev.slice(start)) {
+    const node = this.sid[e.id]; if (node == null) continue;
+    if (e.un) { set.delete(node); continue; }
+    const nb = this.adj.get(node); if (!nb) continue;
+    if (nb.has(this.starts[i]) || [...nb].some((n) => set.has(n))) set.add(node);
+  }
+  return { nodes: set, since: ev[start].t };
+};
+
 module.exports = { PassiveTracker };

@@ -1390,6 +1390,15 @@ ipcMain.on('action', (e, a) => {
       saveState(); pushAll();
       send(i, 'toast', { text: 'Passives cleared: the tree starts from zero. New points are picked up from the game log.' });
       return;
+    case 'rebuildTree': { // the tree since this player's last full refund, read back from the game log
+      let r = null;
+      try { const f = (watcher && watcher.file) || state.logPath; r = tracker.rebuildFromLog(fs.readFileSync(f, 'latin1'), i); } catch (_) {}
+      if (!r) { send(i, 'toast', { text: 'No full refund found in the game log, so nothing was changed.' }); return; }
+      tracker.taken[i] = r.nodes; p.savedPassives = [...r.nodes]; p.treeDrift = null; p.treePoints = null;
+      saveState(); pushAll();
+      send(i, 'toast', { text: 'Tree rebuilt from your full refund at ' + r.since + ': ' + r.nodes.size + ' points.' });
+      return;
+    }
     case 'switchChar': {
       const o = p.switchOffer; if (!o) return;
       if (a.accept && o.buildId) {
