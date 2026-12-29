@@ -6,13 +6,13 @@
 // treeCanvas, drawTree, swapItems, localStorageSafe, renderNow, lastItem, SLOT_LABEL.
 const TBLQ = QS.get('table') === '1';
 const TB = { more: false, recent: {}, slot: null, pane: 'slot', fitDrop: 0 };
-const SEC_OF = { tree: ['tree', 'passives', 'asc', 'attrs'], gems: ['skills', 'gems', 'vendor', 'swap'], atlas: ['atlas'], quests: ['synergy', 'quests', 'tips'], setup: [] };
+const SEC_OF = { tree: ['tree', 'passives', 'asc', 'attrs'], atlas: ['atlas'], quests: ['synergy', 'quests', 'tips'], setup: [] };
 const SLOT_WORD = { helmet: 'helmet', body: 'body armour', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'shield or focus', quiver: 'quiver', weapon3: 'weapon' };
 const SLOT_ICON = { helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'offhand', quiver: 'quiver', weapon3: 'weapon' };
 
 if (TBLQ) {
   document.body.classList.add('tblmode');
-  for (const id of ['tbl', 'tblRoute', 'tblGear', 'tblMainPick']) { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); }
+  for (const id of ['tbl', 'tblRoute', 'tblGear', 'tblGems', 'tblMainPick']) { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); }
   $('tblMainPick').innerHTML = '<span>Main view</span><button data-tblmain="board">Shared table</button><button data-tblmain="route">Route map</button>';
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tblopen],[data-tbldone],[data-tblundo],[data-tblslot],[data-tblmore],[data-tblmain],[data-tblpane]');
@@ -129,21 +129,24 @@ function stepsBlock(max) {
     (extra > 0 || TB.more ? '<button class="more" data-tblmore="1">' + (TB.more ? 'Show fewer' : extra + ' more') + '</button>' : '') + '</div>';
 }
 
-function skillsBlock() {
+// a support socket: the gem's picture, solid green ring and tick when filled, dashed and faded when not; click marks it
+function sockHtml(g, sup) {
+  const on = !!(S.player.gemSlots || {})[g + '|' + sup];
+  return '<button class="gsk ' + (on ? 'f' : 'e') + '" data-act="gemSlot" data-key="' + esc(g + '|' + sup) + '" title="' + esc(sup) + (on ? ' (socketed)' : ' (click when socketed)') + '" aria-label="' + esc(sup) + (on ? ', socketed' : ', not socketed') + '">' + gemPic(sup, true) + (on ? '<span class="tick">\u2713</span>' : '') + '</button>';
+}
+// board: up to six skills in two columns, each with its support sockets (Al, Dec 29: gems with graphics + supports)
+function skillsBlock(max) {
   const ph = S.build.phases[S.phaseIdx] || S.build.phases[0];
-  const slots = S.player.gemSlots || {};
-  const rows = (ph.gems || []).slice(0, 5).map(([g, sups]) => {
-    const dots = (sups || []).map((s) => '<i class="' + (slots[g + '|' + s] ? 'f' : '') + '"></i>').join('');
-    const n = (sups || []).filter((s) => slots[g + '|' + s]).length;
-    return '<div><span class="ico">' + gemPic(g, false) + '</span><b>' + esc(g.replace('Spectre: ', '')) + '</b><span class="dots" title="' + n + ' of ' + (sups || []).length + ' support sockets filled" aria-label="' + n + ' of ' + (sups || []).length + ' supports">' + dots + '</span></div>';
-  }).join('');
-  return rows ? '<div class="sk">' + rows + '</div>' : '';
+  const rows = (ph.gems || []).filter(([, sups]) => (sups || []).length).slice(0, max || 6).map(([g, sups]) =>
+    '<div class="g"><span class="gi">' + gemPic(g, false) + '</span><b>' + esc(g.replace('Spectre: ', '')) + '</b><span class="sup">' + (sups || []).map((x) => sockHtml(g, x)).join('') + '</span></div>').join('');
+  return rows ? '<div class="gm">' + rows + '</div>' : '';
 }
-function resBlock() {
-  const rv = NOW.resVals || {};
-  const E = [['fire', 'Fire', 'fire'], ['cold', 'Cold', 'cold'], ['lightning', 'Lightning', 'light'], ['chaos', 'Chaos', 'chaos']];
-  return '<div class="rs">' + E.map(([k, l, i]) => { const v = rv[k]; const n = v == null ? null : v; return '<div class="' + (n != null && n < 30 && k !== 'chaos' ? 'low' : '') + '"><span>' + ic(i, 26) + l + '</span><b>' + (n == null ? '?' : n + '%') + '</b><i><u data-w="' + Math.max(0, Math.min(100, (n || 0) / 0.75)) + '"></u></i><em>of 75%</em></div>'; }).join('') + '</div>';
+// resist orbs, the same graphic in every look; size in rem (1rem = 23px at 2560 wide)
+function resBlock(rem) {
+  const px = parseFloat(document.documentElement.style.fontSize) || 23;
+  return window.resOrbs ? window.resOrbs(NOW.resVals || {}, Math.round(px * (rem || 5.2))) : '';
 }
+const lookCls = () => ' L-' + (document.body.dataset.look || 'stone');
 function sizeBars(root) { root.querySelectorAll('u[data-w]').forEach((u) => { u.style.width = u.dataset.w + '%'; }); }
 
 function tblTree(id) {
@@ -162,15 +165,17 @@ function renderBoard() {
   const el = $('tbl');
   tblRoot(800);
   const narrow = innerWidth < 700;
-  el.className = 'p' + (pid + 1) + (narrow ? ' narrow' : '');
+  el.className = 'p' + (pid + 1) + (narrow ? ' narrow' : '') + lookCls();
   const name = S.player.charName || 'P' + (pid + 1);
   el.innerHTML = '<div class="nm"><b>' + esc(name) + '</b><span>' + esc(S.build.ascendancy || S.build.className) + '</span><span class="lvl">Level ' + (S.player.level || 1) + '</span></div>' +
-    stepsBlock(narrow ? 3 : 4) +
-    '<div class="tr"><canvas id="tblTree"></canvas><p>Next points on the tree</p></div>' + (narrow ? '' : skillsBlock()) + resBlock();
+    stepsBlock(3) +
+    '<div class="tr"><canvas id="tblTree"></canvas><p>Next points on the tree</p></div>' + (narrow ? '' : skillsBlock(6)) + resBlock(5.2);
   sizeBars(el);
   // no scrolling: drop the skills row, then steps, until it fits; the tree takes what is left
-  const fits = () => el.scrollHeight <= el.clientHeight + 1 && el.querySelector('.tr').clientHeight >= Math.max(160, el.clientHeight * 0.18);
-  if (!fits()) { const sk = el.querySelector('.sk'); if (sk) sk.remove(); }
+  const fits = () => el.scrollHeight <= el.clientHeight + 1 && el.querySelector('.tr').clientHeight >= Math.max(160, 200 * innerWidth / 800);
+  // drop the last row of gems first (two per row), then a step; never the orbs
+  let gq = [...el.querySelectorAll('.gm > .g')]; while (!fits() && gq.length) { gq.pop().remove(); if (gq.length % 2) gq.pop().remove(); }
+  if (!el.querySelector('.gm > .g')) { const gm = el.querySelector('.gm'); if (gm) gm.remove(); }
   while (!fits() && el.querySelectorAll('.st > .s').length > 2 && !TB.more) { const all = el.querySelectorAll('.st > .s'); all[all.length - 1].remove(); }
   if (!tblTree('tblTree')) { const tr = el.querySelector('.tr'); if (tr) tr.insertAdjacentHTML('beforeend', '<span class="none">No tree for this stage.</span>'); }
 }
@@ -179,7 +184,7 @@ function renderBoard() {
 function renderRoute() {
   const el = $('tblRoute');
   tblRoot(2560);
-  el.className = 'p' + (pid + 1);
+  el.className = 'p' + (pid + 1) + lookCls();
   const b = S.build, lv = S.player.level || 1;
   const sc = (S.table && S.table.scale) || { lo: Math.max(1, lv - 3), hi: lv + 12 };
   const name = S.player.charName || 'P' + (pid + 1);
@@ -204,8 +209,8 @@ function renderRoute() {
     const left = Math.max(0, (tv.stageSize || 0) - (tv.stageTaken || 0));
     ready = '<h4>Last stage</h4><p class="rleft"><b>' + left + '</b> passive point' + (left === 1 ? '' : 's') + ' of this stage still to take.</p>';
   }
-  el.innerHTML = '<div class="rhd"><div class="nm"><b>' + esc(name) + '</b><span>' + esc(b.ascendancy || b.className) + '</span><span class="lvl">Level ' + lv + '</span></div>' + resBlock() + '</div>' + line +
-    '<div class="rcols"><div class="rc"><h4>Do now</h4>' + stepsBlock(4) + '</div><div class="rc tr"><canvas id="tblTreeR"></canvas><p>Next points on the tree</p></div><div class="rc">' + ready + '</div><div class="rc"><h4>Skills</h4>' + skillsBlock() + '</div></div>';
+  el.innerHTML = '<div class="rhd"><div class="nm"><b>' + esc(name) + '</b><span>' + esc(b.ascendancy || b.className) + '</span><span class="lvl">Level ' + lv + '</span></div>' + resBlock(2.9) + '</div>' + line +
+    '<div class="rcols"><div class="rc"><h4>Do now</h4>' + stepsBlock(4) + '</div><div class="rc tr"><canvas id="tblTreeR"></canvas><p>Next points on the tree</p></div><div class="rc">' + ready + '</div><div class="rc"><h4>Skills</h4>' + skillsBlock(4) + '</div></div>';
   sizeBars(el);
   el.querySelectorAll('[data-x]').forEach((d) => { d.style.left = d.dataset.x + '%'; });
   const dn = el.querySelector('.rldone'); if (dn) dn.style.width = dn.dataset.w + '%';
@@ -238,7 +243,7 @@ function gearStatus(g) {
 function renderGear() {
   const el = $('tblGear');
   tblRoot(1280);
-  el.className = 'p' + (pid + 1);
+  el.className = 'p' + (pid + 1) + lookCls();
   const G = S.gearCheck || [];
   const ph = S.build.phases[S.phaseIdx] || S.build.phases[0];
   const plan = (G.some((g) => g.worn.length) ? upgradePlan() : []);
@@ -283,7 +288,7 @@ function renderGear() {
     bottom = '<div class="gbot">' + ic('arr', 26) + '<span><b>' + esc(lastItem.name) + '</b> ' + (mine.verdict === 'unique' ? 'is a build unique for you' : me != null ? '+' + me + '% for you' : 'is no upgrade for you') + '. ' + esc(who) + '</span></div>';
   }
   el.innerHTML = '<div class="nm"><b>' + esc(S.player.charName || 'P' + (pid + 1)) + '</b><span>' + esc(S.build.ascendancy || S.build.className) + '</span><span class="lvl">Level ' + (S.player.level || 1) + '</span></div>' +
-    '<div class="gmain"><div class="gl"><div class="sheet">' + sheet + '</div>' + (extraBtns ? '<div class="gxs">' + extraBtns + '</div>' : '') + '</div><div class="gd">' + det + '<div class="gres">' + resBlock() + '</div>' + (after ? '<h4>After that</h4><ul class="after">' + after + '</ul>' : '') + '</div></div>' + bottom;
+    '<div class="gmain"><div class="gl"><div class="sheet">' + sheet + '</div>' + (extraBtns ? '<div class="gxs">' + extraBtns + '</div>' : '') + '</div><div class="gd">' + det + '<div class="gres">' + resBlock(3.6) + '</div>' + (after ? '<h4>After that</h4><ul class="after">' + after + '</ul>' : '') + '</div></div>' + bottom;
   sizeBars(el);
   // no scrolling: drop "After that" rows, then wanted stats past four
   const gd = el.querySelector('.gd');
@@ -291,6 +296,25 @@ function renderGear() {
   let li = [...el.querySelectorAll('.after li')]; while (over() && li.length) li.pop().remove();
   if (over()) { const h = el.querySelector('.gd h4'); if (h && !el.querySelector('.after li')) { h.remove(); const a = el.querySelector('.after'); if (a) a.remove(); } }
   li = [...el.querySelectorAll('.want li')]; while (over() && li.length > 3) li.pop().remove();
+}
+
+// ---------- Gems tab: every skill with its supports as pictures and names (Al, Dec 29) ----------
+function renderGemsTab() {
+  const el = $('tblGems');
+  tblRoot(1280);
+  el.className = 'p' + (pid + 1) + lookCls();
+  const ph = S.build.phases[S.phaseIdx] || S.build.phases[0];
+  const slots = S.player.gemSlots || {};
+  const gems = ph.gems || [];
+  const tot = gems.reduce((a, [, s]) => a + (s || []).length, 0), fil = gems.reduce((a, [g, s]) => a + (s || []).filter((x) => slots[g + '|' + x]).length, 0);
+  const rows = gems.map(([g, sups]) => {
+    sups = sups || []; const n = sups.filter((x) => slots[g + '|' + x]).length;
+    return '<div class="gr"><span class="gi">' + gemPic(g, false) + '</span><div><b>' + esc(g.replace('Spectre: ', '')) + '</b><span>' + (sups.length ? n + ' of ' + sups.length : 'no supports') + '</span></div><div class="cs' + (sups.length > 4 ? ' five' : '') + '">' +
+      sups.map((x) => '<div class="c1">' + sockHtml(g, x) + '<span>' + esc(x) + '</span></div>').join('') + '</div></div>';
+  }).join('');
+  const notes = (($('rotation') || {}).innerText || '').split(/\n+/).map((x) => x.trim()).filter(Boolean).join(' \u00b7 ');
+  el.innerHTML = '<div class="nm"><b>' + esc(S.player.charName || 'P' + (pid + 1)) + '</b><span>' + fil + ' of ' + tot + ' support sockets filled</span><span class="lvl">Level ' + (S.player.level || 1) + '</span></div>' +
+    '<div class="rows">' + rows + '</div>' + (notes ? '<div class="notes">' + esc(notes.slice(0, 420)) + '</div>' : '');
 }
 
 // ---------- which tab ----------
@@ -323,5 +347,6 @@ function renderTableSide() {
     if (tab === 'board') renderBoard();
     else if (tab === 'route') renderRoute();
     else if (tab === 'gear') renderGear();
+    else if (tab === 'gems') renderGemsTab();
   } catch (e) { console.error('table side', e); }
 }

@@ -7,6 +7,10 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PC = ['#ffc15c', '#7fd0ff'], PINK = ['#241500', '#04202f'];
 let M = null;
+// The tab bar, middle and Bosses tab follow P1's look (assumption from the uniform looks spec)
+const LOOKS5 = ['stone', 'vellum', 'frost', 'ember', 'vaal'];
+const RETIRED = { classic: 'stone', glass: 'stone', glassw: 'ember', pixel: 'frost', moon: 'frost', comic: 'vellum', term: 'vaal' };
+function lookCls() { let l = null; try { l = localStorage.getItem('look:0'); } catch (_) {} return ' L-' + (LOOKS5.includes(l) ? l : RETIRED[l] || 'stone'); }
 function act(o) { window.overlay.act(Object.assign({ pid: 0 }, o)); }
 
 // 1rem = 23px at 2560 wide (the middle is 960 of it), never under 19.7px so the smallest text stays 18px or more.
@@ -20,7 +24,7 @@ addEventListener('resize', () => { sizeRoot(); render(); });
 
 const TABS = [['main', 'Board', 'home'], ['gear', 'Gear', 'helmet'], ['tree', 'Tree', 'tree'], ['gems', 'Gems', 'gem'], ['atlas', 'Atlas', 'atlas'], ['bosses', 'Bosses', 'boss'], ['quests', 'Quests', 'quest'], ['setup', 'Setup', 'cog']];
 function renderBar() {
-  document.body.className = 'tbl-mid tbl-bar';
+  document.body.className = 'tbl-mid tbl-bar' + lookCls();
   const cur = M.tab === 'board' || M.tab === 'route' ? 'main' : M.tab;
   $('mid').className = 'bar';
   $('mid').setAttribute('role', 'tablist');
@@ -90,7 +94,7 @@ function doBlock() {
 }
 
 function renderBoard() {
-  document.body.className = 'tbl-mid';
+  document.body.className = 'tbl-mid' + lookCls();
   $('mid').className = 'mid';
   $('mid').removeAttribute('role');
   $('mid').innerHTML = '<header class="zone">' + ic('map', 32) + '<span>' + esc(M.zone || 'No zone yet') + '</span><span class="sess">' + esc(sessionLine()) + '</span></header>' +
@@ -125,7 +129,7 @@ function bossNow() {
   return B.find((x) => x.lvl >= lv - 1) || B[B.length - 1];
 }
 function renderBosses() {
-  document.body.className = 'tbl-mid';
+  document.body.className = 'tbl-mid' + lookCls();
   $('mid').className = 'boss';
   $('mid').removeAttribute('role');
   const B = window.BOSSES || [], T = window.BOSS_TILES || { moves: [], dodges: {}, icons: {} };
@@ -143,7 +147,7 @@ function renderBosses() {
     : '<p class="none">No dodge tiles for this boss yet. ' + esc(b.res || '') + '</p>';
   const res = main ? '<div class="res">' + M.players.map((p, k) => {
     const v = p.shared && p.shared.res ? p.shared.res[main] : null;
-    return '<div data-k="' + k + '">' + ic(main === 'lightning' ? 'light' : main, 40) + '<b class="v">' + (v != null ? v + '%' : '?') + '</b><span><b>' + esc(p.name) + '</b>: ' + (v == null ? 'resist not known yet' : v >= 75 ? EL[main].toLowerCase() + ' capped' : (75 - v) + ' short of the ' + EL[main].toLowerCase() + ' cap') + '</span></div>';
+    return '<div data-k="' + k + '">' + ic(main === 'lightning' ? 'light' : main, 40) + (window.resOrb ? window.resOrb(main, v, 76) : '<b class="v">' + (v != null ? v + '%' : '?') + '</b>') + '<span><b>' + esc(p.name) + '</b>: ' + (v == null ? 'resist not known yet' : v >= 75 ? EL[main].toLowerCase() + ' capped' : (75 - v) + ' short of the ' + EL[main].toLowerCase() + ' cap') + '</span></div>';
   }).join('') + '</div>' : '';
   $('mid').innerHTML = '<div class="top"><h1 class="serif">' + esc(b.name) + '</h1><span class="sub">' + esc(b.act) + ', area ' + b.lvl + (here ? ' · you are in this area' : '') + '</span><span class="back pick">' +
     '<button class="btn" data-boss="list">Pick another boss</button>' + (bossPick != null ? '<button class="btn" data-boss="auto">Back to next boss</button>' : '') + '</span></div>' +

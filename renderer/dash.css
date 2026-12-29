@@ -272,7 +272,4 @@ html body[data-look="comic"][data-look="comic"][data-look="comic"] .strip .pn { 
 html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .tbadge { background: #6e1805 !important; color: #fff !important; }
 html body[data-look="term"][data-look="term"] .on .scb, html body[data-look="term"][data-look="term"] .swrow.on .scb, html body[data-look="term"][data-look="term"] .sock.on .scb { color: #001a00 !important; }
 /* looks with their own Next steps columns keep them, plus the button column */
-html body[data-look="vellum"][data-look="vellum"] .nowrow { grid-template-columns: 30px 14px minmax(0, 1fr) auto !important; }
-html body[data-look="stone"][data-look="stone"] .nowrow { grid-template-columns: 24px 14px minmax(0, 1fr) auto !important; }
-html body[data-look="moon"][data-look="moon"] .nowrow { grid-template-columns: 22px 14px minmax(0, 1fr) auto !important; }
 html body[data-look="term"][data-look="term"][data-look="term"] .strip .nowrow.top .nl { color: #003300 !important; }

@@ -1452,19 +1452,16 @@ function renderRes(b, idx) {
 
 // Resist visual for the looks: orbs (Stone), rulers (Vellum), number and bar (Glass). Read from the numbers already shown.
 function resViz() {
+  // resist orbs in every look (Al's pick, Dec 29), read from the numbers the resist row already shows
   const el = $('res'); if (!el) return;
-  const old = el.querySelector('.resviz'); if (old) old.remove();
+  const old = el.querySelector('.orbs'); if (old) old.remove();
   const row = el.querySelector('.attrs.res'); if (!row) return;
   const keyOf = { fire: 'fire', cold: 'cold', light: 'lightning', lightning: 'lightning', chaos: 'chaos' };
-  const items = [...row.querySelectorAll(':scope > span')].map((sp) => {
-    const t = sp.textContent; const m = t.match(/^\s*([A-Za-z]+)\D*?(-?\d+)%/); if (!m) return null;
-    const k = keyOf[m[1].toLowerCase()]; if (!k) return null; return { k, label: k === 'lightning' ? 'Lightning' : k[0].toUpperCase() + k.slice(1), v: +m[2] };
-  }).filter(Boolean);
-  if (!items.length) return;
-  const d = document.createElement('div'); d.className = 'resviz';
-  d.innerHTML = items.map((x) => { const p = Math.max(0, Math.min(1, x.v / 75)); return '<div class="rv rv-' + x.k + (x.v >= 75 ? ' capped' : x.k !== 'chaos' ? ' under' : '') + '" data-p="' + p.toFixed(3) + '"><i class="o"><b>' + x.v + '</b></i><span class="l">' + x.label + '</span><i class="track"><i></i></i><span class="n">' + x.v + '%</span></div>'; }).join('');
-  row.insertAdjacentElement('afterend', d);
-  d.querySelectorAll('.rv').forEach((x) => x.style.setProperty('--p', x.dataset.p)); // the page's security policy blocks inline style attributes
+  const vals = {};
+  for (const sp of row.querySelectorAll(':scope > span')) { const m = sp.textContent.match(/^\s*([A-Za-z]+)\D*?(-?\d+)%/); if (m && keyOf[m[1].toLowerCase()]) vals[keyOf[m[1].toLowerCase()]] = +m[2]; }
+  if (!Object.keys(vals).length || !window.resOrbs) return;
+  row.classList.add('orbsrc');
+  row.insertAdjacentHTML('afterend', window.resOrbs(vals, DASH ? 84 : 58));
 }
 
 // ---------- flasks and charms ----------
@@ -1753,7 +1750,20 @@ function chime(force) {
 }
 
 // ---------- settings: theme and text size ----------
-const LOOK_NAMES = { classic: 'Classic', stone: 'Stone and orbs', vellum: "Mapmaker's vellum", glass: 'Quiet glass', frost: 'Frostbound', ember: 'Emberforge', vaal: 'Vaal temple', pixel: '16-bit RPG', glassw: 'Stained glass', comic: 'Comic book', moon: 'Moonlit', term: 'Phosphor terminal' };
+// The five looks Al kept (Dec 29). Every look uses the same layout and font sizes; only colours, textures, frames and
+// the title font change. Retired looks map to a kept one (proposal, easy to change here).
+const LOOK_NAMES = { stone: 'Stone and orbs', vellum: "Mapmaker's vellum", frost: 'Frostbound', ember: 'Emberforge', vaal: 'Vaal temple' };
+const LOOK_RETIRED = { classic: 'stone', glass: 'stone', glassw: 'ember', pixel: 'frost', moon: 'frost', comic: 'vellum', term: 'vaal' };
+function currentLook() {
+  const raw = localStorageSafe('look:' + pid);
+  if (raw && LOOK_NAMES[raw]) return raw;
+  const lk = (raw && LOOK_RETIRED[raw]) || 'stone';
+  if (raw) { // someone who picked a look that's gone: save the new one once and say so
+    localStorageSafe('look:' + pid, lk);
+    setTimeout(() => toast('Your old look was retired. You now have ' + LOOK_NAMES[lk] + '. Change it in Setup.'), 1500);
+  }
+  return lk;
+}
 const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
 // ---------- duo synergy: what your partner gives you, then what you give back ----------
 // The tile and heading take the GIVER's color. Rows only when both halves are in the current builds.
@@ -2006,10 +2016,8 @@ function renderResFix() {
 
 function applyUi() {
   const u = S.ui || {};
-  document.body.dataset.theme = u.theme || 'gold';
-  // whole-overlay style, picked per player (Settings > Style); classic is the original look
-  const look = localStorageSafe('look:' + pid) || 'classic';
-  if (look === 'classic') delete document.body.dataset.look; else document.body.dataset.look = look;
+  document.body.dataset.theme = 'gold'; // the separate colour theme is retired: the five looks carry the colours
+  document.body.dataset.look = currentLook();
   document.body.dataset.pid = String(pid);
   document.body.classList.toggle('tvmode', !!u.tv && DASH);
   document.documentElement.style.setProperty('--strip-alpha', String(u.alpha || 0.92));
@@ -2018,9 +2026,10 @@ function applyUi() {
 }
 function renderSettings() {
   const u = S.ui || { theme: 'gold', scale: 1 };
-  const lk = localStorageSafe('look:' + pid) || 'classic';
+  const lk = currentLook();
   $('lookRow').innerHTML = Object.entries(LOOK_NAMES).map(([k, n]) => '<button class="' + (lk === k ? 'on' : '') + '" data-act="look" data-look="' + k + '">' + n + '</button>').join('');
-  $('themeRow').innerHTML = Object.entries(THEME_NAMES).map(([k, n]) => '<button class="sw sw-' + k + (u.theme === k ? ' on' : '') + '" data-act="theme" data-theme="' + k + '"><i></i>' + n + '</button>').join('');
+  if ($('themeRow')) $('themeRow').closest('.srow').classList.add('hidden');
+  if (false) $('themeRow').innerHTML = Object.entries(THEME_NAMES).map(([k, n]) => '<button class="sw sw-' + k + (u.theme === k ? ' on' : '') + '" data-act="theme" data-theme="' + k + '"><i></i>' + n + '</button>').join('');
   const pct = Math.round((u.scale || 1) * 100);
   if (document.activeElement !== $('scaleIn')) $('scaleIn').value = pct;
   const ap = Math.round((u.alpha || 0.92) * 100);

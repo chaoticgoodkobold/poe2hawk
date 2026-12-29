@@ -25,3 +25,30 @@ light:'<path d="M13.5 2L5 13.5H11L9.5 22L19 9.5H12.5Z"/>',chaos:'<circle cx="12"
 curse:'<path d="M12 2.5V14M7 9.5L12 14.5L17 9.5M4 20H20"/>',map:'<path d="M3 6L9 3.5L15 6L21 3.5V18L15 20.5L9 18L3 20.5ZM9 3.5V18M15 6V20.5"/>',home:'<path d="M3 11.5L12 4L21 11.5M6 9.5V20H18V9.5"/>',
 arr:'<path d="M3 12H20M14 6L20 12L14 18"/>',ok:'<path d="M4.5 12.5L10 18L20 6.5"/>',no:'<path d="M6 6L18 18M18 6L6 18"/>',warn:'<path d="M12 3L22 20.5H2Z"/><path d="M12 9.5V14.5"/><circle cx="12" cy="17.4" r=".9" fill="currentColor"/>',up:'<path d="M12 20V5M5.5 11L12 4.5L18.5 11"/>',go:'<path d="M9 5L16 12L9 19"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V7.5A4 4 0 0 1 16 7.5V11"/>',notes:'<path d="M5 3H15L19 7V21H5Z"/><path d="M8.5 11H15.5M8.5 15H15.5"/>'};
 window.ic=(k,s=24,w=2)=>`<svg class="i" width="${(s/23).toFixed(2)}rem" height="${(s/23).toFixed(2)}rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${window.IC[k]||''}</svg>`;
+
+// Resist orbs (Al's pick "A. Orbs", Dec 29): the same glass ball in every look and view. Fill = value / cap.
+(function () {
+  const EC = { fire: ['#ff8a4c', '#c8371a'], cold: ['#7cc4ff', '#2769c4'], lightning: ['#ffe169', '#cf9a10'], chaos: ['#cf8bf0', '#7a2fae'] };
+  let uid = 0;
+  window.resOrb = (k, v, S, cap) => {
+    cap = cap || 75; const u = 'ro' + (uid++); const known = v != null && !Number.isNaN(+v);
+    const p = known ? Math.max(0, Math.min(1, v / cap)) : 0; const y = 118 - p * 108; const [a, b] = EC[k] || EC.fire;
+    const txt = known ? v + '%' : '?';
+    return '<svg class="orb" width="' + S + '" height="' + S + '" viewBox="0 0 128 128" role="img" aria-label="' + k + ' ' + txt + '"><defs><linearGradient id="' + u + '" x1="0" y1="0" x2="0" y2="1"><stop stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient><clipPath id="' + u + 'c"><circle cx="64" cy="64" r="54"/></clipPath></defs>' +
+      '<circle cx="64" cy="64" r="61" class="orb-rim"/><circle cx="64" cy="64" r="55" fill="#0b0908"/><g clip-path="url(#' + u + 'c)">' +
+      (p ? '<path d="M4 ' + y + 'Q34 ' + (y - 7 * (p < 1)) + ' 64 ' + y + 'T124 ' + y + 'V124H4Z" fill="url(#' + u + ')"/>' + (p < 1 ? '<path d="M4 ' + y + 'Q34 ' + (y - 7) + ' 64 ' + y + 'T124 ' + y + '" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="3"/>' : '') : '') +
+      '<ellipse cx="46" cy="34" rx="25" ry="13" fill="#fff" opacity=".2" transform="rotate(-28 46 34)"/></g>' +
+      (p >= 1 ? '<circle cx="64" cy="64" r="58" fill="none" class="orb-cap" stroke-width="6"/>' : '') +
+      '<text x="64" y="77" text-anchor="middle" font-family="Hanken Grotesk, Segoe UI, sans-serif" font-weight="700" font-size="37" fill="#fff" stroke="#0a0605" stroke-width="7" paint-order="stroke" stroke-linejoin="round">' + txt + '</text></svg>';
+  };
+  // four orbs with element name and a word under each: "Low, 64 short" / "17 short" / "Capped"
+  window.resOrbs = (vals, S, cap) => {
+    cap = cap || 75; vals = vals || {};
+    const E = [['fire', 'Fire', 'fire'], ['cold', 'Cold', 'cold'], ['lightning', 'Lightning', 'light'], ['chaos', 'Chaos', 'chaos']];
+    return '<div class="orbs">' + E.map(([k, l, i]) => {
+      const v = vals[k]; const known = v != null;
+      const w = !known ? ['', 'not known yet'] : v >= cap ? ['cap', 'Capped'] : (k === 'chaos' ? v < 0 : v < 30) ? ['low', 'Low, ' + (cap - v) + ' short'] : ['', (cap - v) + ' short'];
+      return '<div class="orbc' + (w[0] === 'cap' ? ' capped' : '') + '">' + window.resOrb(k, known ? v : null, S, cap) + '<span class="orbl">' + window.ic(i, 22) + l + '</span><span class="orbw ' + w[0] + '">' + w[1] + '</span></div>';
+    }).join('') + '</div>';
+  };
+})();
