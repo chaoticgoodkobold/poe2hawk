@@ -2,7 +2,7 @@
 // https://mobalytics.gg/poe-2/builds/phylaris-duelist-swords  Stages reordered by budget: Cheap, 50 divine, Full.
 
 module.exports = {
-  "id": "preset-bone-cage",
+  "id": "preset-sandblast-master-at-arms",
   "label": "P",
   "accent": "#c9a0ff",
   "className": "Duelist",

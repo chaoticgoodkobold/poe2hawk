@@ -59,6 +59,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'quest') act({ type: 'quest', key: b.dataset.key });
   else if (a === 'gem') act({ type: 'gemOwned', name: b.dataset.name });
   else if (a === 'gemSlot') act({ type: 'gemSlot', key: b.dataset.key });
+  else if (a === 'swapTick') act({ type: 'swapTick', key: b.dataset.key });
   else if (a === 'gempick') act({ type: 'gemPick', who: b.dataset.who });
   else if (a === 'readClip') act({ type: 'readClip' });
   else if (a === 'filter') act({ type: 'filter' });
@@ -432,6 +433,7 @@ function render() {
   renderBosses();
   renderAtlas();
   renderSynergy(b, idx);
+  renderSwap(b);
   renderGemShop(b, idx, lv, gemRows);
   renderStats();
   applyUi();
@@ -1738,6 +1740,62 @@ const LOOK_NAMES = { classic: 'Classic', stone: 'Stone and orbs', vellum: "Mapma
 const THEME_NAMES = { gold: 'PoE2 Gold', vaal: 'Vaal Red', azure: 'Azure', verdant: 'Verdant', midnight: 'Midnight' };
 // ---------- duo synergy: what your partner gives you, then what you give back ----------
 // The tile and heading take the GIVER's color. Rows only when both halves are in the current builds.
+// ---------- swap checklist (Al's pick, Dec 29): a few levels before the build changes stage, a tick list of
+// what to have ready: new skill gems and supports, gear and Squire gear that change, ascendancy points, refunds.
+// Built from the guide's own stage data, so it works for any staged build. Ticks are kept per character.
+const SWAP_AHEAD = 5;
+function swapItems(b, cur, nx) {
+  const P = S.player, items = [];
+  const OWN = new Set(Object.keys(P.gemsOwned || {}).map((g) => g.toLowerCase()));
+  const own = (n) => OWN.has(String(n).toLowerCase());
+  const curSk = new Map((cur.gems || []).map(([g, s]) => [g, new Set(s || [])]));
+  const seen = new Set();
+  for (const [g, sups] of nx.gems || []) {
+    if (!curSk.has(g) && !seen.has(g)) items.push({ k: 'gem:' + g, cat: 'Skill gems', txt: '<b>' + esc(g) + '</b>', have: own(g) });
+    seen.add(g);
+    for (const s of sups || []) if (!(curSk.get(g) || new Set()).has(s)) items.push({ k: 'sup:' + g + '|' + s, cat: 'Supports', txt: '<b>' + esc(s) + '</b> <span class="dim">for ' + esc(g) + '</span>', have: !!(P.gemSlots || {})[g + '|' + s] });
+  }
+  const worn = new Set(Object.values(P.equipped || {}).flatMap((v) => [].concat(v || [])).filter(Boolean).map((x) => String(x.name || x).toLowerCase()));
+  const cg = cur.gear || {};
+  for (const [slot, lines] of Object.entries(nx.gear || {})) {
+    if (JSON.stringify(cg[slot] || []) === JSON.stringify(lines)) continue;
+    const u = lines.find((l) => l.startsWith('U:'));
+    if (u) { const n = u.slice(2); if ((cg[slot] || []).includes(u)) continue; items.push({ k: 'gear:' + slot + ':' + n, cat: 'Your gear', txt: esc(SLOT_LABEL[slot] || slot) + ': <b>' + esc(n) + '</b>', have: worn.has(n.toLowerCase()) }); }
+    else items.push({ k: 'gear:' + slot, cat: 'Your gear', txt: esc(SLOT_LABEL[slot] || slot) + ': ' + lines.slice(0, 2).map((m) => esc(shortMod(m.replace(/^!/, '')))).join(', '), have: false });
+  }
+  const cc = cur.companion || {};
+  for (const [slot, it] of Object.entries(nx.companion || {})) {
+    if (cc[slot] && cc[slot].name === it.name && JSON.stringify(cc[slot].mods) === JSON.stringify(it.mods)) continue;
+    items.push({ k: 'comp:' + slot + ':' + it.name, cat: 'Squire gear', txt: esc(SLOT_LABEL[slot] || slot) + ': <b>' + esc(it.name) + '</b>' + (it.mods && it.mods.length ? ' <span class="dim">' + it.mods.slice(0, 2).map((m) => esc(shortMod(m))).join(', ') + '</span>' : ''), have: false });
+  }
+  const at = new Set(P.ascTaken || []);
+  for (const a of nx.ascendancy || []) if (!at.has(a) && !(cur.ascendancy || []).includes(a)) items.push({ k: 'asc:' + a, cat: 'Ascendancy', txt: '<b>' + esc(a) + '</b>', have: false });
+  const want = new Set((nx.tree && nx.tree.main) || []);
+  if (want.size) {
+    const refund = (P.taken || []).filter((n) => !want.has(n)).length;
+    if (refund) items.push({ k: 'refund', cat: 'Passives', txt: 'Refund <b>' + refund + ' points</b> the next stage doesn\'t use, and have the gold for it <span class="dim">(they turn red on the tree once you switch)</span>', have: false });
+  }
+  return items;
+}
+function renderSwap(b) {
+  const el = $('swap'); const sec = el && el.closest('section'); if (!el) return;
+  const i = S.phaseIdx, cur = b.phases[i], nx = b.phases[i + 1], lv = S.player.level || 1;
+  const show = cur && nx && nx.min && lv >= nx.min - SWAP_AHEAD;
+  if (sec) sec.classList.toggle('hidden', !show);
+  if (!show) { el.innerHTML = ''; return; }
+  const items = swapItems(b, cur, nx);
+  const T = S.player.swapTicks || {}; const pre = (b.id || b.label) + '|' + nx.name + '|';
+  let done = 0;
+  const cats = [];
+  for (const it of items) { it.on = it.have || !!T[pre + it.k]; if (it.on) done++; let c = cats.find((x) => x[0] === it.cat); if (!c) cats.push(c = [it.cat, []]); c[1].push(it); }
+  $('swapTitle').textContent = nx.name;
+  $('swapCount').textContent = items.length ? done + '/' + items.length + ' ready' + (lv >= nx.min ? '' : ' · in ' + (nx.min - lv) + (nx.min - lv === 1 ? ' level' : ' levels')) : '';
+  const ORD = ['Skill gems', 'Supports', 'Your gear', 'Squire gear', 'Ascendancy', 'Passives']; cats.sort((x, y) => ORD.indexOf(x[0]) - ORD.indexOf(y[0]));
+  el.innerHTML = items.length ? cats.map(([c, L]) => '<div class="swh">' + esc(c) + '</div>' + L.map((it) =>
+    '<div class="swrow' + (it.on ? ' on' : '') + '" data-act="swapTick" data-key="' + esc(pre + it.k) + '"><span class="scb">' + (it.on ? '\u2713' : '') + '</span><span>' + it.txt + (it.have ? ' <span class="swhave">have it</span>' : '') + '</span></div>').join('')).join('')
+    : '<div class="dim">Nothing new to get: the next stage uses what you have.</div>';
+}
+
 function renderSynergy(b, idx) {
   const el = $('synergy'), Y = window.SYNERGY; const sec = el && el.closest('section');
   if (!el || !Y) return;
@@ -2301,8 +2359,8 @@ const TABS = [
   ['tree', 'Tree & Gear', ['tree', 'passives', 'attrs', 'asc', 'res', 'gear', 'flasks']],
   ['quests', 'Quests & Notes', ['synergy', 'atlas', 'bosses', 'quests', 'tips']],
 ];
-const RAIL_SECS = ['skills', 'gems', 'vendor', 'next'];
-const RAIL_OPEN = ['skills']; // the others fold to one-line headers; click to open (remembered)
+const RAIL_SECS = ['swap', 'skills', 'gems', 'vendor', 'next'];
+const RAIL_OPEN = ['swap', 'skills']; // the others fold to one-line headers; click to open (remembered)
 let TAB = localStorageSafe('tab:' + pid) || 'tree';
 function tabOf(sec) { const t = TABS.find(([, , s]) => s.includes(sec)); return t ? t[0] : null; }
 function showTab(k) {

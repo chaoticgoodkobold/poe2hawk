@@ -530,7 +530,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq, gearSpirit: gearSpirit(p),
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemSlots: p.gemSlots || {}, gemIcons: gemIconsFor(i), pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemSlots: p.gemSlots || {}, swapTicks: p.swapTicks || {}, gemIcons: gemIconsFor(i), pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
 
@@ -1407,6 +1407,14 @@ ipcMain.on('action', (e, a) => {
       if (p.gemSlots[key]) delete p.gemSlots[key]; else p.gemSlots[key] = true;
       if (p.gemSlots[key]) p.gemsOwned[name] = true; // the shopping list knows you have at least one
       else if (!Object.keys(p.gemSlots).some((k) => k.split('|').pop() === name)) delete p.gemsOwned[name];
+      break;
+    }
+    case 'swapTick': {
+      // Swap checklist tick, kept per character: key is build|stage|item
+      const k = String(a.key || '').slice(0, 300); if (!k) break;
+      p.swapTicks = p.swapTicks || {};
+      if (p.swapTicks[k]) delete p.swapTicks[k]; else p.swapTicks[k] = true;
+      const keys = Object.keys(p.swapTicks); if (keys.length > 400) for (const x of keys.slice(0, keys.length - 400)) delete p.swapTicks[x];
       break;
     }
     case 'variant': p.variants = p.variants || {}; p.variants[a.key] = !p.variants[a.key]; break;

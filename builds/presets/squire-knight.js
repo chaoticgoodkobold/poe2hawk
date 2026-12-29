@@ -2,7 +2,7 @@
 // https://mobalytics.gg/poe-2/builds/ruetoo-whirling-assault-squire-knight  Stages ordered: levelling, swap at 56, then Stage 0, 1, 2 by budget.
 
 module.exports = {
-  "id": "preset-bone-cage",
+  "id": "preset-squire-knight",
   "label": "P",
   "accent": "#c9a0ff",
   "className": "Duelist",
