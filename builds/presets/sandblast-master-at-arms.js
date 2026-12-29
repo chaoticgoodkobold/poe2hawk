@@ -1853,5 +1853,15 @@ module.exports = {
   ],
   "presetId": "sandblast-master-at-arms",
   "presetLabel": "Sandblast Master at Arms (Phylaris)",
-  "defence": "armour"
+  "defence": "armour",
+  "uniqueSlots": {
+    "Headhunter": "Belt",
+    "Morior Invictus": "Body armour",
+    "Uhtred's Chalice": "Mana flask",
+    "Arakaali's Gift": "Charm",
+    "For Utopia": "Charm",
+    "Constricting Command": "Helmet",
+    "Greentusk": "One-hand sword",
+    "Svalinn": "Tower shield"
+  }
 };

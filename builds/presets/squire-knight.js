@@ -2998,5 +2998,21 @@ module.exports = {
     }
   ],
   "presetId": "squire-knight",
-  "presetLabel": "Squire Knight (Ruetoo)"
+  "presetLabel": "Squire Knight (Ruetoo)",
+  "uniqueSlots": {
+    "Astramentis": "Amulet",
+    "The Fallen Formation": "Body armour",
+    "For Utopia": "Charm",
+    "The Hallowed Monarch": "Helmet",
+    "Greentusk": "One-hand sword",
+    "Kalandra's Touch": "Ring",
+    "Mageblood": "Belt",
+    "Lavianga's Spirits": "Mana flask",
+    "Rite of Passage": "Charm",
+    "Edyrn's Tusks": "Body armour",
+    "Seven-League Step": "Boots",
+    "Agnar": "Two-hand sword",
+    "Thrillsteel": "Helmet",
+    "Forsaken Bangle": "Charm"
+  }
 };

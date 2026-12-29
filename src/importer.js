@@ -106,7 +106,11 @@ function gearFrom(eq) {
   const set1 = (v) => v && (v.set1 || v.set2 || v.set3);
   const mh = item(set1(eq.mainHand)); const oh = item(set1(eq.offHand));
   if (mh && !mh.isUnique) { const l = lines(mh); if (l.length) out.weapon = l; }
-  return { gear: out, mainClass: mh && mh.itemClassSlug, offClass: oh && oh.itemClassSlug, uniques: Object.values(eq).flatMap((v) => {
+  // which gear piece each unique is, so the uniques list can say it (Al, Dec 29)
+  const PRETTY = { utilityflask: 'Charm', lifeflask: 'Life flask', manaflask: 'Mana flask', 'body-armour': 'Body armour', warstaff: 'Quarterstaff', towershield: 'Tower shield' };
+  const uniqueSlots = {};
+  for (const v of Object.values(eq)) for (const c of [item(v), item(v && v.set1), item(v && v.set2), item(v && v.set3)]) if (c && c.isUnique && c.name && c.itemClassSlug) uniqueSlots[c.name] = PRETTY[c.itemClassSlug] || (c.itemClassSlug[0].toUpperCase() + c.itemClassSlug.slice(1)).replace(/-/g, ' ');
+  return { gear: out, uniqueSlots, mainClass: mh && mh.itemClassSlug, offClass: oh && oh.itemClassSlug, uniques: Object.values(eq).flatMap((v) => {
     const r = [];
     for (const c of [item(v), item(v && v.set1), item(v && v.set2), item(v && v.set3)]) if (c && c.isUnique && c.name) r.push(c.name);
     return r;
@@ -144,7 +148,7 @@ function parseVariant(v) {
     passives: pri('mainTree'),
     ascendancy: pri('ascendancyTree'),
     attrs: { str: req.str || 0, dex: req.dex || 0, int: req.int || 0 },
-    gear: g.gear, companion: companionFrom(v.squireEquipment), mainClass: g.mainClass, offClass: g.offClass, uniques: g.uniques,
+    gear: g.gear, companion: companionFrom(v.squireEquipment), mainClass: g.mainClass, offClass: g.offClass, uniques: g.uniques, uniqueSlots: g.uniqueSlots,
     tree: {
       main: nodeIds(pt.mainTree && pt.mainTree.selectedSlugs),
       asc: nodeIds(pt.ascendancyTree && pt.ascendancyTree.selectedSlugs),
@@ -298,6 +302,7 @@ function buildFromPages(pages, opts) {
     classMatch: [first.className, first.ascendancy].filter(Boolean).map((s) => s.replace(/[^a-z ]/gi, '')).join('|') || '.',
     style, weaponClasses, weights, dpsWeights,
     uniques: [...new Set(all.flatMap((s) => s.uniques))],
+    uniqueSlots: Object.assign({}, ...all.map((s) => s.uniqueSlots || {})),
     vendor: pages.flatMap((p) => p.vendor).slice(0, 4),
     quests,
     tips: [],

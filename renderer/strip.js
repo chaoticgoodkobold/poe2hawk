@@ -258,6 +258,13 @@ function rotationFor(b, rows, lv) {
   return { basic: main + (boss ? ' · ' + boss + ' on bosses' : ''), full, auto: true };
 }
 
+// Which gear piece a build unique is: the uniques database, else the guide's own data (its slot in a stage, or the item class)
+function uniqueSlot(b, n, u) {
+  if (u && u.slot) return u.slot;
+  if ((b.uniqueSlots || {})[n]) return b.uniqueSlots[n];
+  for (const ph of b.phases || []) for (const [slot, lines] of Object.entries(ph.gear || {})) if ((lines || []).includes('U:' + n)) return SLOT_LABEL[slot] || slot;
+  return '';
+}
 // ---------- gear targets: Basic view (what to look for) ----------
 const DEF_BASE = { es: 'Energy Shield (Int)', evasion: 'Evasion (Dex)', armour: 'Armour (Str)', 'armour/evasion': 'Armour/Evasion (Str/Dex)', 'armour/es': 'Armour/ES (Str/Int)', 'evasion/es': 'Evasion/ES (Dex/Int)' };
 const ARMOUR_SLOTS = new Set(['helmet', 'body', 'gloves', 'boots']);
@@ -279,7 +286,7 @@ function renderGearBasic(b, ph) {
   const lv = S.player.level || 1;
   const U = window.UNIQUES || {};
   const uniq = (b.uniques || []).map((n) => ({ n, u: U[n] || {} })).sort((x, y) => (x.u.level || 0) - (y.u.level || 0));
-  const urows = uniq.map(({ n, u }) => '<div class="gurow' + (u.level && u.level > lv ? ' later' : '') + '"><span class="ul">' + (u.level != null ? 'Lv ' + u.level : '') + '</span><a data-act="tradeUnique" data-name="' + esc(n) + '" title="Search the trade site for ' + esc(n) + '">' + esc(n) + '</a><span class="dim">' + esc(u.slot || '') + '</span></div>').join('');
+  const urows = uniq.map(({ n, u }) => '<div class="gurow' + (u.level && u.level > lv ? ' later' : '') + '"><span class="ul">' + (u.level != null ? 'Lv ' + u.level : '') + '</span><a data-act="tradeUnique" data-name="' + esc(n) + '" title="Search the trade site for ' + esc(n) + '">' + esc(n) + '</a><span class="dim">' + esc(uniqueSlot(b, n, u)) + '</span></div>').join('');
   $('gearBasic').innerHTML = '<div class="gbh">What to look for</div>' + (rows || '<span class="dim">No gear targets for this stage.</span>') +
     (urows ? '<div class="gbh">Uniques for this build <span class="dim">· click to search trade</span></div>' + urows : '');
 }
