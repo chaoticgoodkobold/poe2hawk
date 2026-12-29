@@ -52,6 +52,10 @@ document.addEventListener('click', (e) => {
   else if (a === 'lvdown') act({ type: 'level', delta: -1 });
   else if (a === 'collapse') act({ type: 'collapse' });
   else if (a === 'resetTicks') act({ type: 'resetTicks' });
+  else if (a === 'clearPassives') { // two clicks, so a stray click can't wipe the tree
+    if (b.dataset.armed) { delete b.dataset.armed; b.textContent = 'Clear passives'; act({ type: 'clearPassives' }); }
+    else { b.dataset.armed = '1'; b.textContent = 'Click again to clear all passives'; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = 'Clear passives'; } }, 4000); }
+  }
   else if (a === 'quit') act({ type: 'quit' });
   else if (a === 'mode') act({ type: 'mode', value: DASH ? 'strips' : 'dashboard' });
   else if (a === 'variant') act({ type: 'variant', key: b.dataset.key });

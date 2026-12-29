@@ -1384,6 +1384,12 @@ ipcMain.on('action', (e, a) => {
       break;
     }
     case 'resetTicks': p.ticks = {}; break;
+    case 'clearPassives': // after a full refund in game, start this player's tree from zero (ascendancy kept)
+      if (tracker.taken[i]) tracker.taken[i].clear();
+      p.savedPassives = []; p.ticks = {}; p.treeDrift = null; p.treePoints = null;
+      saveState(); pushAll();
+      send(i, 'toast', { text: 'Passives cleared: the tree starts from zero. New points are picked up from the game log.' });
+      return;
     case 'switchChar': {
       const o = p.switchOffer; if (!o) return;
       if (a.accept && o.buildId) {
