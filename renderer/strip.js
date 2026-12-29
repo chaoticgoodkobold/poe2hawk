@@ -434,6 +434,7 @@ function render() {
   renderAtlas();
   renderSynergy(b, idx);
   renderSwap(b);
+  if (typeof renderTableSide === 'function') renderTableSide();
   renderGemShop(b, idx, lv, gemRows);
   renderStats();
   applyUi();
@@ -885,7 +886,9 @@ function focusNext(auto) {
 
 // The numbered route on top of the tree: soft glow, a bright line, numbered points (last to first so low numbers
 // stay on top), the notable as an octagon with a ring, names next to each point. Light looks use the want color.
+let ROUTE_FS = 1; // route numbers and names scale up on the shared table board (bigger text there)
 function drawRoute(ctx, w, h, P, R) {
+  const F = ROUTE_FS;
   const look = document.body.dataset.look || 'classic';
   const light = look === 'vellum' || look === 'comic';
   const line = light ? P.want : '#fffbe9', numC = light ? P.gfill : '#1b1405';
@@ -902,21 +905,21 @@ function drawRoute(ctx, w, h, P, R) {
   [...R.list].reverse().forEach((o) => {
     const [x, y] = pt(o.n); if (x < -30 || y < -30 || x > w + 30 || y > h + 30) return;
     const last = o.big;
-    const r = last ? (few ? 14 : 18) : (few ? 9.5 : 12);
+    const r = (last ? (few ? 14 : 18) : (few ? 9.5 : 12)) * F;
     if (last) { for (const [k, a] of [[1.9, 0.12], [1.55, 0.2], [1.25, 0.3]]) { ctx.beginPath(); ctx.arc(x, y, r * k, 0, 7); ctx.fillStyle = hexa(glow, a); ctx.fill(); } oct(x, y, r); ctx.fillStyle = line; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = glow; ctx.stroke(); }
     else { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = line; ctx.fill(); }
-    ctx.fillStyle = numC; ctx.font = '700 ' + ((last ? 18 : 14) - (few ? 4 : 0)) + 'px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(o.i), x, y + 1);
+    ctx.fillStyle = numC; ctx.font = '700 ' + Math.round(((last ? 18 : 14) - (few ? 4 : 0)) * F) + 'px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(o.i), x, y + 1);
   });
   // names: route points small, the notable big and bold; each label takes the free side (right, left, below, above)
   ctx.textAlign = 'left';
-  const boxes = R.list.map((o) => { const [x, y] = pt(o.n); const r = o.big ? 20 : 13; return [x - r, y - r, x + r, y + r]; });
+  const boxes = R.list.map((o) => { const [x, y] = pt(o.n); const r = (o.big ? 20 : 13) * F; return [x - r, y - r, x + r, y + r]; });
   { const ic = insetCorner(R, w, h); const iw = 126, ih = 104; const ix = ic === 'br' ? w - iw - 8 : 8, iy = ic === 'tl' ? 8 : h - ih - 8; boxes.push([ix, iy, ix + iw, iy + ih], [ix, iy, ix + iw, iy + ih]); } // keep labels off the inset
   const hit = (b) => boxes.reduce((s2, q) => { const ox = Math.min(b[2], q[2]) - Math.max(b[0], q[0]), oy = Math.min(b[3], q[3]) - Math.max(b[1], q[1]); return s2 + (ox > 0 && oy > 0 ? ox * oy : 0); }, 0);
   [...R.list].sort((a2, b2) => (b2.big ? 1 : 0) - (a2.big ? 1 : 0)).forEach((o) => {
     const [x, y] = pt(o.n); if (x < 0 || y < 0 || x > w || y > h) return;
-    const big = o.big; const fs = big ? 17 : 13;
+    const big = o.big; const fs = Math.round((big ? 17 : 13) * F);
     ctx.font = (big ? '700 ' : '400 ') + fs + 'px Segoe UI, sans-serif';
-    const tw = ctx.measureText(o.label).width + 8, th = fs + 6, r = big ? 24 : 15;
+    const tw = ctx.measureText(o.label).width + 8, th = fs + 6, r = (big ? 24 : 15) * F;
     const cands = [[x + r, y - th / 2], [x - r - tw, y - th / 2], [x - tw / 2, y + r], [x - tw / 2, y - r - th], [x + r, y + r * 0.4], [x - r - tw, y + r * 0.4], [x + r, y - r - th * 0.6], [x - r - tw, y - r - th * 0.6]]
       .filter(([bx, by]) => bx >= 2 && by >= 2 && bx + tw <= w - 2 && by + th <= h - 2);
     if (!cands.length) return;
@@ -926,6 +929,7 @@ function drawRoute(ctx, w, h, P, R) {
     ctx.fillStyle = P.lbg; ctx.fillRect(bx, by, tw, th);
     ctx.fillStyle = big ? (light ? P.ltext : '#fffbe9') : P.ltext; ctx.textBaseline = 'middle'; ctx.fillText(o.label, bx + 4, by + th / 2);
   });
+  if (F !== 1) return; // board tree (shared table): no inset or footer
   drawInset(P, R);
   treeFooter(R, w, h);
 }
@@ -1032,7 +1036,7 @@ function treePal(accent) {
 }
 function drawTree(id) {
   if (!TREE || (!DASH && !id)) return;
-  const mini = !!id;
+  const mini = !!id && !/^tblTree/.test(id); // the shared table's board tree draws the numbered route too
   const { ctx, w, h, dpr } = treeCanvas(id);
   if (!w) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1352,6 +1356,7 @@ function renderNow() {
     $('now').querySelectorAll('.fill').forEach((f, i) => { f.style.width = f.dataset.w + '%'; w[i] = f.dataset.w; });
     renderNow.widths = w;
   });
+  if (typeof renderTableSide === 'function' && S) renderTableSide();
 }
 
 // "Less" view: only the Now card, the last copied item and the passive tree. Everything else sits behind one button.

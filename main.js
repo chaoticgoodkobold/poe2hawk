@@ -53,7 +53,7 @@ function loadState() {
     state.bounds = s.bounds || {};
     state.setup = Object.assign({}, DEFAULT_STATE.setup, s.setup || {});
     state.players = [0, 1].map((i) => Object.assign({}, DEFAULT_STATE.players[i], (s.players || [])[i] || {}));
-    if (state.mode !== 'strips' && state.mode !== 'dashboard') state.mode = 'dashboard';
+    if (!['strips', 'dashboard', 'table'].includes(state.mode)) state.mode = 'dashboard';
   } catch (_) { /* first run */ }
 }
 let saveTimer = null;
@@ -87,6 +87,11 @@ function saveStateNow() {
 const strips = [];   // strip-mode BrowserWindows, one per player
 const views = [];    // dashboard-mode WebContentsViews, one per player
 let dashWin = null;
+let midView = null;   // shared table layout: the middle view (both players)
+let barView = null;   // shared table layout: the tab bar across the top
+const tableUi = { tab: 'main' }; // shared table: which tab is open (main = Board or Route, Al's Setup choice)
+const TABLE_TABS = ['main', 'gear', 'tree', 'gems', 'atlas', 'bosses', 'quests', 'setup'];
+const tableMain = () => ((state.ui || {}).tableMain === 'route' ? 'route' : 'board');
 let switching = false;
 let interact = false;
 let visible = true;
@@ -500,7 +505,8 @@ function questView() {
   });
 } // allocations count only after one of our characters shows up in the log
 
-const isDash = () => state.mode === 'dashboard';
+const isDash = () => state.mode === 'dashboard' || state.mode === 'table'; // the shared table is a dashboard with a middle view
+const isTable = () => state.mode === 'table';
 function wc(i) {
   const t = isDash() ? views[i] : strips[i];
   if (!t || !t.webContents || t.webContents.isDestroyed()) return null;
@@ -632,10 +638,11 @@ function buildLinks(i) {
 }
 
 function push(i) {
+  pushMid();
   try { const w = wc(i); if (w) w.setZoomFactor(uiState().scale); } catch (_) {}
   send(i, 'state', {
     pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus, compact: compactNow(),
-    interact: isDash() ? true : interact, mode: state.mode,
+    interact: isDash() ? true : interact, mode: isTable() ? 'dashboard' : state.mode, table: isTable() ? { tab: tableUi.tab === 'main' ? tableMain() : tableUi.tab, main: tableMain(), scale: tableScale() } : null,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
     partner: partnerView(i),
     hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus), ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
@@ -644,8 +651,55 @@ function push(i) {
 }
 function pushAll() { BUILDS.forEach((_, i) => push(i)); }
 
+// ---------- shared table: the middle view gets both players in one push ----------
+let midTimer = null;
+const tableShared = {}; // per player: next quest, atlas point and boss as the side view worked them out
+function pushMid() {
+  if (!isTable()) return;
+  clearTimeout(midTimer);
+  midTimer = setTimeout(() => {
+    if (!midView || midView.webContents.isDestroyed()) return;
+    try { midView.webContents.setZoomFactor(uiState().scale); } catch (_) {}
+    const m = midState();
+    midView.webContents.send('state', m);
+    if (barView && !barView.webContents.isDestroyed()) { try { barView.webContents.setZoomFactor(uiState().scale); } catch (_) {} barView.webContents.send('state', m); }
+  }, 60);
+}
+function midState() {
+  const n = visibleCount();
+  const players = [];
+  for (let i = 0; i < n; i++) {
+    const b = BUILDS[i], p = state.players[i]; if (!b || !p) continue;
+    const ph = b.phases[engine.phaseFor(b, p.level)] || b.phases[0];
+    const gems = new Set(); for (const [g, sups] of ph.gems || []) { gems.add(g); (sups || []).forEach((x) => gems.add(x)); }
+    let res = null; try { res = resView(i); } catch (_) {}
+    players.push({ pid: i, name: p.charName || 'P' + (i + 1), cls: b.ascendancy || b.className, level: p.level, gems: [...gems], taken: [...((tracker.taken && tracker.taken[i]) || [])], res, shared: tableShared[i] || null });
+  }
+  let item = null;
+  if (lastEval && lastItem && Date.now() - lastEval.at < 15 * 60 * 1000 && !/Gem/i.test(lastEval.itemClass || '')) {
+    const mods = (lastItem.mods || []).filter((m) => m && m.text && !m.implicit && !m.socketed).map((m) => m.text).slice(0, 3);
+    item = { name: lastEval.name, base: lastEval.base, rarity: lastEval.rarity, ilvl: (lastItem.req && (lastItem.req.level || lastItem.req.Level)) || null, mods, results: lastEval.results.slice(0, n) };
+  }
+  let st = null; try { st = statsView(0); } catch (_) {}
+  const deaths = players.reduce((a, pl) => { try { return a + statsView(pl.pid).deathsSession; } catch (_) { return a; } }, 0);
+  return { mid: true, zone, sessionStart: st && st.sessionStart, deaths, players, item, tab: tableUi.tab === 'main' ? tableMain() : tableUi.tab, main: tableMain(), ui: uiState(), quests: questView() };
+}
+function setTableUi(o) { Object.assign(tableUi, o); layoutViews(); pushAll(); pushMid(); }
+// Route map: one level scale for both rows, from a little below the lower character to just past the last marker.
+function tableScale() {
+  const n = visibleCount(); let lo = 100, hi = 1;
+  for (let i = 0; i < n; i++) {
+    const b = BUILDS[i], p = state.players[i]; if (!b || !p) continue;
+    lo = Math.min(lo, p.level);
+    const next = (b.phases || []).map((ph) => ph.min).filter((m) => m > p.level).sort((x, y) => x - y).slice(0, 2);
+    hi = Math.max(hi, next.length ? next[next.length - 1] : p.level + 6, p.level + 4);
+  }
+  lo = Math.max(1, lo - 3); hi = Math.min(100, hi + 2);
+  return { lo, hi: Math.max(hi, lo + 8) };
+}
+
 const webPrefs = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true });
-const pageQuery = (i) => ({ query: { pid: String(i), mode: state.mode } });
+const pageQuery = (i) => ({ query: Object.assign({ pid: String(i), mode: isTable() ? 'dashboard' : state.mode }, isTable() ? { table: '1' } : {}) });
 const PAGE = path.join(__dirname, 'renderer', 'strip.html');
 
 // ---------- strips layout ----------
@@ -684,6 +738,29 @@ function pickDashDisplay() {
 function layoutViews() {
   if (!dashWin || dashWin.isDestroyed()) return;
   const [w, h] = dashWin.getContentSize();
+  if (isTable() && midView) {
+    const hide = { x: 0, y: 0, width: 0, height: 0 };
+    const n = views.length;
+    const bh = Math.max(44, Math.min(84, Math.round(w * 84 / 2560))); // one tab bar across the top
+    if (barView) barView.setBounds({ x: 0, y: 0, width: w, height: bh });
+    const y = bh, H = h - bh;
+    const tab = tableUi.tab === 'main' ? tableMain() : tableUi.tab;
+    const all = (v) => v.setBounds({ x: 0, y, width: w, height: H });
+    const halves = () => { const half = Math.floor(w / Math.max(1, n)); views.forEach((v, i) => v && v.setBounds({ x: i * half, y, width: i === n - 1 ? w - i * half : half, height: H })); };
+    if (tab === 'bosses') { views.forEach((v) => v && v.setBounds(hide)); all(midView); return; }
+    if (tab === 'route') { midView.setBounds(hide); const rh = Math.floor(H / Math.max(1, n)); views.forEach((v, i) => v && v.setBounds({ x: 0, y: y + i * rh, width: w, height: i === n - 1 ? H - i * rh : rh })); return; }
+    if (tab === 'atlas' || tab === 'quests') { // shared: shown once (Atlas from whoever has reached maps)
+      const one = tab === 'atlas' && n > 1 && state.players[0].level < 60 && state.players[1].level >= 60 ? 1 : 0;
+      midView.setBounds(hide); views.forEach((v, i) => v && (i === one ? all(v) : v.setBounds(hide))); return;
+    }
+    if (tab !== 'board') { midView.setBounds(hide); halves(); return; }
+    // board: P1 | shared | P2 at 31.25 / 37.5 / 31.25; one player: their side and the middle
+    const sw = n > 1 ? Math.round(w * 0.3125) : Math.round(w * 0.4);
+    if (views[0]) views[0].setBounds({ x: 0, y, width: sw, height: H });
+    midView.setBounds({ x: sw, y, width: n > 1 ? w - 2 * sw : w - sw, height: H });
+    if (n > 1 && views[1]) views[1].setBounds({ x: w - sw, y, width: sw, height: H });
+    return;
+  }
   const n = Math.max(1, views.length);
   const part = Math.floor(w / n);
   views.forEach((v, i) => v && v.setBounds({ x: i * part, y: 0, width: i === n - 1 ? w - i * part : part, height: h }));
@@ -707,6 +784,18 @@ function createDashboard() {
     v.webContents.on('did-finish-load', () => push(i));
     views[i] = v;
   }
+  if (isTable()) {
+    midView = new WebContentsView({ webPreferences: webPrefs() });
+    midView.setBackgroundColor('#12291f');
+    dashWin.contentView.addChildView(midView);
+    midView.webContents.loadFile(path.join(__dirname, 'renderer', 'table.html'));
+    midView.webContents.on('did-finish-load', pushMid);
+    barView = new WebContentsView({ webPreferences: webPrefs() });
+    barView.setBackgroundColor('#0b1a15');
+    dashWin.contentView.addChildView(barView);
+    barView.webContents.loadFile(path.join(__dirname, 'renderer', 'table.html'), { query: { bar: '1' } });
+    barView.webContents.on('did-finish-load', pushMid);
+  }
   layoutViews();
   dashWin.on('resize', layoutViews);
   dashWin.once('ready-to-show', () => {
@@ -726,7 +815,7 @@ function createDashboard() {
   dashWin.on('maximize', remember);
   dashWin.on('unmaximize', remember);
   dashWin.on('close', remember);
-  dashWin.on('closed', () => { dashWin = null; views.length = 0; if (!switching) app.quit(); });
+  dashWin.on('closed', () => { dashWin = null; midView = null; barView = null; views.length = 0; if (!switching) app.quit(); });
 }
 
 // ---------- mode switching ----------
@@ -743,6 +832,7 @@ function teardown() {
   strips.length = 0;
   if (dashWin && !dashWin.isDestroyed()) dashWin.destroy();
   dashWin = null;
+  midView = null; barView = null; tableUi.tab = 'main';
   views.length = 0;
   switching = false;
 }
@@ -796,7 +886,7 @@ function partnerView(i) {
   try {
     const ph = b.phases[engine.phaseFor(b, p.level)] || b.phases[0];
     const gems = new Set(); for (const [g, sups] of ph.gems || []) { gems.add(g); (sups || []).forEach((x) => gems.add(x)); }
-    return { pid: j, name: p.charName || 'P' + (j + 1), accent: b.accent, gems: [...gems], taken: [...((tracker.taken && tracker.taken[j]) || [])] };
+    return { pid: j, name: p.charName || 'P' + (j + 1), level: p.level, accent: b.accent, gems: [...gems], taken: [...((tracker.taken && tracker.taken[j]) || [])] };
   } catch (_) { return null; }
 }
 // ---------- gem icons (Al picked the real game art): fetched once from poe2db, kept in the app's data folder ----------
@@ -1076,6 +1166,7 @@ function readClipboardInner(manual) {
   if (loot.on) lootAdd(item, results);
   if (!/Gem/i.test(item.itemClass)) popupForItem(results);
   BUILDS.forEach((_, i) => send(i, 'item', lastEval));
+  pushMid();
 }
 
 // ---------- log (levels and zones) ----------
@@ -1421,6 +1512,12 @@ ipcMain.on('action', (e, a) => {
     case 'refreshGuides': refreshGuides(true); return;
     case 'logPath': state.logPath = String(a.value || '').trim(); saveState(); startLog(); return;
     case 'mode': setMode(a.value); return;
+    case 'tableTab': { const t = a.tab === 'board' || a.tab === 'route' ? 'main' : a.tab; if (TABLE_TABS.includes(t)) setTableUi({ tab: t }); return; }
+    case 'tableMain': state.ui = Object.assign({}, state.ui || {}, { tableMain: a.value === 'route' ? 'route' : 'board' }); saveState(); setTableUi({}); return;
+    case 'tableShared': { // the side view's shared rows (quest, atlas, boss) for the middle
+      tableShared[i] = { quest: String(a.quest || '').slice(0, 200), atlas: String(a.atlas || '').slice(0, 200), atlasCount: String(a.atlasCount || '').slice(0, 20), boss: String(a.boss || '').slice(0, 80), questTag: String(a.questTag || '').slice(0, 30), res: a.res && typeof a.res === 'object' ? { fire: +a.res.fire || 0, cold: +a.res.cold || 0, lightning: +a.res.lightning || 0, chaos: +a.res.chaos || 0 } : null };
+      pushMid(); return;
+    }
     case 'quit': app.quit(); return;
     default: return;
   }
@@ -1472,7 +1569,8 @@ function updateTray() {
     { label: '1 build (solo)', type: 'radio', checked: !two, click: () => setPlayerCount(1) },
     { label: '2 builds (couch co-op)', type: 'radio', checked: two, click: () => setPlayerCount(2) },
     { type: 'separator' },
-    { label: 'Layout: dashboard (second monitor)', type: 'radio', checked: dash, click: () => setMode('dashboard') },
+    { label: 'Layout: dashboard (second monitor)', type: 'radio', checked: state.mode === 'dashboard', click: () => setMode('dashboard') },
+    { label: 'Layout: shared table (second monitor)', type: 'radio', checked: state.mode === 'table', click: () => setMode('table') },
     { label: 'Layout: strips over the game', type: 'radio', checked: !dash, click: () => setMode('strips') },
     { type: 'separator' }
   ];
@@ -1981,6 +2079,8 @@ function devSnapshot(outDir) {
     zone = process.env.SNAP_ZONE || 'The Grelwood';
   }
   setTimeout(() => {
+    if (process.env.SNAP_TAB && isTable()) { tableUi.tab = process.env.SNAP_TAB; layoutViews(); }
+    if (process.env.SNAP_WH && dashWin) { const [ww, hh] = process.env.SNAP_WH.split('x').map(Number); dashWin.unmaximize(); dashWin.setContentSize(ww, hh); layoutViews(); }
     if (process.env.SNAP_EDIT) setInteract(true); else pushAll();
     clipboard.writeText(sample);
     setTimeout(readClipboardOnce, 300);
@@ -1988,8 +2088,10 @@ function devSnapshot(outDir) {
   }, 1500);
   setTimeout(async () => {
     const tag = process.env.SNAP_TAG || '';
+    if (process.env.SNAP_MIDJS && midView) { try { await midView.webContents.executeJavaScript(process.env.SNAP_MIDJS); } catch (_) {} }
     if (process.env.SNAP_JS) { for (const v of views) { try { await v.webContents.executeJavaScript(process.env.SNAP_JS); } catch (_) {} } await new Promise((r) => setTimeout(r, 400)); }
     if (isDash() && dashWin) {
+      if (isTable() && midView) { const m = await midView.webContents.capturePage(); fs.writeFileSync(path.join(outDir, 'dash-mid' + tag + '.png'), m.toPNG()); if (barView) { const bb = await barView.webContents.capturePage(); fs.writeFileSync(path.join(outDir, 'dash-bar' + tag + '.png'), bb.toPNG()); } }
       const a = await views[0].webContents.capturePage();
       const b = views[1] ? await views[1].webContents.capturePage() : a;
       fs.writeFileSync(path.join(outDir, 'dash-p1' + tag + '.png'), a.toPNG());
