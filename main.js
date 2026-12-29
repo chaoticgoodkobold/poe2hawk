@@ -552,6 +552,7 @@ function uiState() {
 let popWin = null, popTimer = null;
 const POP_COLORS = { unique: '#e3a54a', upgrade: '#6fcf7a', good: '#7fb2e8', gem: '#c58cf0' };
 function showGamePopup(lines) {
+  if (HEADLESS) return;
   if (!isDash() || !uiState().popup || !lines.length) return;
   try {
     const pt = screen.getCursorScreenPoint();
@@ -578,6 +579,7 @@ function showGamePopup(lines) {
   } catch (_) {}
 }
 function popupForItem(results) {
+  if (HEADLESS) return;
   const n = visibleCount();
   const lines = [];
   results.slice(0, n).forEach((r, i) => {
@@ -698,6 +700,8 @@ function tableScale() {
   return { lo, hi: Math.max(hi, lo + 8) };
 }
 
+// Test runs (OVERLAY_SNAP) open far off screen and never show a tray icon or a pop-up (Al, Dec 29: tests must not take over the PC).
+const HEADLESS = !!process.env.OVERLAY_SNAP;
 const webPrefs = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true });
 const pageQuery = (i) => ({ query: Object.assign({ pid: String(i), mode: isTable() ? 'dashboard' : state.mode }, isTable() ? { table: '1' } : {}) });
 const PAGE = path.join(__dirname, 'renderer', 'strip.html');
@@ -707,7 +711,7 @@ function createStrip(i) {
   const wa = screen.getPrimaryDisplay().workArea;
   const saved = state.bounds['p' + i];
   const x = saved ? saved.x : (i === 0 ? wa.x + 12 : wa.x + wa.width - stripW() - 12);
-  const y = saved ? saved.y : wa.y + 110;
+  const y = HEADLESS ? -30000 : saved ? saved.y : wa.y + 110;
   const w = new BrowserWindow({
     width: stripW(), height: 300, x, y,
     frame: false, transparent: true, resizable: false, movable: true,
@@ -718,7 +722,7 @@ function createStrip(i) {
   w.setIgnoreMouseEvents(true, { forward: true });
   w.setVisibleOnAllWorkspaces(true);
   w.loadFile(PAGE, pageQuery(i));
-  w.once('ready-to-show', () => { w.showInactive(); push(i); });
+  w.once('ready-to-show', () => { w.showInactive(); if (HEADLESS) w.setPosition(-30000 + i * 700, -30000); push(i); }); // tests: shown far off screen
   w.on('moved', () => { const b = w.getBounds(); state.bounds['p' + i] = { x: b.x, y: b.y }; saveState(); });
   strips[i] = w;
 }
@@ -769,7 +773,8 @@ function layoutViews() {
 function createDashboard() {
   const d = pickDashDisplay();
   const saved = state.bounds.dash;
-  const b = saved && !saved.maximized ? saved : d.workArea;
+  const wh = (process.env.SNAP_WH || '2560x1369').split('x').map(Number);
+  const b = HEADLESS ? { x: -30000, y: -30000, width: wh[0], height: wh[1] } : saved && !saved.maximized ? saved : d.workArea; // tests: far off screen
   dashWin = new BrowserWindow({
     x: b.x, y: b.y, width: b.width, height: b.height,
     title: 'PoE2 Build Overlay', backgroundColor: DASH_BG, autoHideMenuBar: true, show: false,
@@ -798,13 +803,15 @@ function createDashboard() {
   }
   layoutViews();
   dashWin.on('resize', layoutViews);
+  if (HEADLESS) { dashWin.setSkipTaskbar(true); dashWin.setFocusable(false); dashWin.setContentSize(b.width, b.height); dashWin.setPosition(-30000, -30000); dashWin.showInactive(); dashWin.setPosition(-30000, -30000); }
   dashWin.once('ready-to-show', () => {
+    if (HEADLESS) return;
     if (!saved || saved.maximized) dashWin.maximize();
     dashWin.show();
     layoutViews();
   });
   // ready-to-show may not fire for a window whose own page is empty; show anyway.
-  setTimeout(() => { if (dashWin && !dashWin.isDestroyed() && !dashWin.isVisible()) { if (!saved || saved.maximized) dashWin.maximize(); dashWin.show(); layoutViews(); } }, 800);
+  setTimeout(() => { if (!HEADLESS && dashWin && !dashWin.isDestroyed() && !dashWin.isVisible()) { if (!saved || saved.maximized) dashWin.maximize(); dashWin.show(); layoutViews(); } }, 800);
   const remember = () => {
     if (!dashWin || dashWin.isDestroyed()) return;
     state.bounds.dash = Object.assign(dashWin.getNormalBounds(), { maximized: dashWin.isMaximized() });
@@ -1603,6 +1610,7 @@ function moveDashNext() {
 }
 
 function makeTray() {
+  if (HEADLESS) return;
   try {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')));
     tray.setToolTip('PoE2 Build Overlay');
@@ -2062,7 +2070,7 @@ function watchForUpdates() {
       app.exit(0);
     }, 2000);
   };
-  try { fs.watch(__dirname, { recursive: true }, onChange); } catch (_) { /* recursive watch unsupported: no auto-restart */ }
+  try { if (!HEADLESS) fs.watch(__dirname, { recursive: true }, onChange); } catch (_) { /* recursive watch unsupported: no auto-restart */ }
 }
 
 app.on('will-quit', () => { globalShortcut.unregisterAll(); watcher.stop(); });
@@ -2080,7 +2088,7 @@ function devSnapshot(outDir) {
   }
   setTimeout(() => {
     if (process.env.SNAP_TAB && isTable()) { tableUi.tab = process.env.SNAP_TAB; layoutViews(); }
-    if (process.env.SNAP_WH && dashWin) { const [ww, hh] = process.env.SNAP_WH.split('x').map(Number); dashWin.unmaximize(); dashWin.setContentSize(ww, hh); layoutViews(); }
+    if (process.env.SNAP_WH && dashWin && !HEADLESS) { const [ww, hh] = process.env.SNAP_WH.split('x').map(Number); dashWin.unmaximize(); dashWin.setContentSize(ww, hh); layoutViews(); }
     if (process.env.SNAP_EDIT) setInteract(true); else pushAll();
     clipboard.writeText(sample);
     setTimeout(readClipboardOnce, 300);

@@ -568,7 +568,7 @@ if (TREE) for (const [a, b] of TREE.edges.concat(TREE.startEdges || [])) {
   if (!ADJ.has(a)) ADJ.set(a, []); if (!ADJ.has(b)) ADJ.set(b, []);
   ADJ.get(a).push(b); ADJ.get(b).push(a);
 }
-const tv = { scale: 0.05, cx: 0, cy: 0, key: null, user: false, hover: null, guide: new Set(), allGuide: new Set(), taken: new Set(), off: new Set(), dist: new Map(), start: null, cls: '' };
+const tv = { scale: 0.05, cx: 0, cy: 0, key: null, user: false, hover: null, guide: new Set(), allGuide: new Set(), taken: new Set(), off: new Set(), refund: new Set(), dist: new Map(), start: null, cls: '' };
 const WORLD_R = [26, 44, 60, 40, 0, 50, 26];
 const ATTR_NAME = { s: 'Strength', d: 'Dexterity', i: 'Intelligence', a: 'any attribute' };
 const RED = '#e0565b';
@@ -1341,7 +1341,7 @@ function renderNow() {
   const rows = items.map((x, idx) => {
     const key = x.label + '|' + x.html.replace(/<[^>]+>/g, '');
     seen.add(key);
-    return '<div class="nowrow ' + (x.cls || '') + (idx === 0 ? ' top' : '') + (idx >= LIMIT ? ' over' : '') + (nowSeen.has(key) ? '' : ' enter') + '" data-goto="' + x.sec + '" title="' + esc(x.html.replace(/<[^>]+>/g, '')) + '"><span class="nbox" data-act="nowDone" data-key="' + esc(keyOf(x)) + '" title="Tick off"></span><span class="nv"><i class="nl">' + x.label + '</i> ' + x.html + '</span></div>';
+    return '<div class="nowrow ' + (x.cls || '') + (idx === 0 ? ' top' : '') + (idx >= LIMIT ? ' over' : '') + (nowSeen.has(key) ? '' : ' enter') + '" data-goto="' + x.sec + '" title="' + esc(x.html.replace(/<[^>]+>/g, '')) + '"><span class="nbox" data-act="nowDone" data-key="' + esc(keyOf(x)) + '" title="Tick off"></span><span class="nv"><i class="nl">' + x.label + '</i> ' + x.html.replace(/\s*<button[\s\S]*?<\/button>/g, '') + '</span>' + ((x.html.match(/<button[\s\S]*?<\/button>/g) || []).length ? '<span class="nb">' + x.html.match(/<button[\s\S]*?<\/button>/g).join('') + '</span>' : '') + '</div>'; // buttons sit in their own column so the one-line text can't cut them off
   }).join('');
   nowSeen = seen;
   const head = '<div class="nowhead"><span>Next steps</span>' + (bars ? '<div class="prog">' + bars + '</div>' : '') + '</div>';

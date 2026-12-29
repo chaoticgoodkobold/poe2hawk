@@ -241,3 +241,38 @@ html body[data-look] .strip .syn-h { color: var(--sc) !important; }
 #swap .swrow.on .scb { background: #7bd88f; border-color: #7bd88f; }
 #swap .swrow.on > span:last-child { color: var(--dim); }
 #swap .swhave { font-size: 10px; border: 1px solid #3e6b44; color: #7bd88f; border-radius: 8px; padding: 0 5px; }
+
+/* Bug fixes, Dec 29 (Al: "Fix all three") */
+/* 1. Next steps: buttons (Find, Got it, Done) get their own column, so the one-line text never clips them */
+.nowrow, body.dash .nowrow, body.dash.tabbed .nowrow { grid-template-columns: 14px minmax(0, 1fr) auto !important; }
+.nowrow .nb { display: flex; gap: 4px; white-space: nowrap; align-items: center; }
+/* 2. the row limit: rows past it stay hidden until "+N more" (the tabbed rule above used to win) */
+.now:not(.all) .nowrow.over, body.dash .now:not(.all) .nowrow.over, body.dash.tabbed .now:not(.all) .nowrow.over { display: none !important; }
+/* 3. looks that hid text: give these a 4.5:1 colour pair (attribute doubled to beat the looks' own rules) */
+html body[data-look="comic"][data-look="comic"][data-look="comic"] .pcount button { background: #fff !important; color: #111 !important; }
+html body[data-look="comic"][data-look="comic"][data-look="comic"] .pcount button.on { background: #111 !important; color: #ffd400 !important; }
+html body[data-look="comic"][data-look="comic"][data-look="comic"] .gmode .mini { background: #fff !important; color: #111 !important; }
+html body[data-look="comic"][data-look="comic"][data-look="comic"] .gmode .mini.on { background: #111 !important; color: #fff !important; }
+html body[data-look="comic"][data-look="comic"][data-look="comic"] .nowmore { color: #111 !important; background: #fff !important; border: 2px solid #111 !important; }
+html body[data-look="comic"][data-look="comic"][data-look="comic"] .verdict.v-skip { background: #3a3a3a !important; color: #fff !important; }
+html body[data-look="comic"][data-look="comic"][data-look="comic"] .nowrow .nl, html body[data-look="comic"][data-look="comic"][data-look="comic"] .pn { color: #9a1500 !important; }
+html body[data-look="comic"][data-look="comic"][data-look="comic"] .tbadge, html body[data-look="moon"][data-look="moon"] .tbadge, html body[data-look="pixel"][data-look="pixel"] .tbadge, html body[data-look="term"][data-look="term"] .tbadge { background: #111 !important; color: #fff !important; }
+html body[data-look="moon"][data-look="moon"] .pcount button.on { background: #e9e3ff !important; color: #1d1535 !important; }
+html body[data-look="moon"][data-look="moon"] .pcount button:not(.on) { color: #e9e3ff !important; }
+html body[data-look="pixel"][data-look="pixel"] .dim { color: #dfe3ff !important; }
+html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .nowrow .nl, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .hdbtn, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] button.mini, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .nowmore,
+html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .pcount button, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .gurow a, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .pn, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .treefit,
+html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .short, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .poff, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .warn, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] #swapCount,
+html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] button.edit-only, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] li.ok { color: #5a1a08 !important; }
+html body[data-look="vaal"][data-look="vaal"] span.dim { color: #d9cbb0 !important; }
+html body[data-look="vaal"][data-look="vaal"] .nowrow button.mini { background: #e8b83a !important; color: #1a1206 !important; }
+html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] { --gold: #6e1805; --gold-rgb: 110, 24, 5; }
+html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .strip .nowrow .nl, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .strip .pn, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .strip a, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .strip .short, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .strip .poff, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .strip .warn, html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .strip button { color: #5a1404 !important; }
+html body[data-look="comic"][data-look="comic"][data-look="comic"] .strip .pn { color: #9a1500 !important; }
+html body[data-look="vellum"][data-look="vellum"][data-look="vellum"] .tbadge { background: #6e1805 !important; color: #fff !important; }
+html body[data-look="term"][data-look="term"] .on .scb, html body[data-look="term"][data-look="term"] .swrow.on .scb, html body[data-look="term"][data-look="term"] .sock.on .scb { color: #001a00 !important; }
+/* looks with their own Next steps columns keep them, plus the button column */
+html body[data-look="vellum"][data-look="vellum"] .nowrow { grid-template-columns: 30px 14px minmax(0, 1fr) auto !important; }
+html body[data-look="stone"][data-look="stone"] .nowrow { grid-template-columns: 24px 14px minmax(0, 1fr) auto !important; }
+html body[data-look="moon"][data-look="moon"] .nowrow { grid-template-columns: 22px 14px minmax(0, 1fr) auto !important; }
+html body[data-look="term"][data-look="term"][data-look="term"] .strip .nowrow.top .nl { color: #003300 !important; }
