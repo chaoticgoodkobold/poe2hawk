@@ -48,6 +48,10 @@ function style(rgb, name, rare, sound) {
   return ['\tSetFontSize 36', '\tSetTextColor ' + c + ' 230', '\tSetBorderColor ' + c + ' 150'];
 }
 
+// Gear that fits more than one character: the best match colours the text, the next one colours the border (Al, Dec 30).
+function style2(a, b, sound) {
+  return style(a.rgb, a.name, true, sound).map((l) => (/SetBorderColor/.test(l) ? '\tSetBorderColor ' + b.rgb.join(' ') + ' 255' : l));
+}
 function block(comment, conds, sty) {
   return ['Show # ' + comment].concat(conds.map((c) => '\t' + c), sty).join('\n');
 }
@@ -56,11 +60,11 @@ function block(comment, conds, sty) {
 function duoLayer(players) {
   const out = [];
   const ps = players.map((p, i) => ({
-    label: p.label || 'P' + (i + 1), cls: p.className || '', rgb: hexToRgb(p.accent),
+    label: p.label || 'P' + (i + 1), cls: p.className || '', rgb: p.rgb || hexToRgb(p.accent),
     def: DEF_KEY[p.defence] || null,
-    weapons: Object.entries(p.weaponClasses || {}).filter(([, role]) => role !== 'offhand').map(([c]) => c),
+    weapons: [...new Set(Object.entries(p.weaponClasses || {}).filter(([, role]) => role !== 'offhand').map(([c]) => c).concat(p.squire ? ['Quarterstaves'] : []))],
     offhands: [...new Set(Object.entries(p.weaponClasses || {}).filter(([, role]) => role === 'offhand').flatMap(([c]) => OFFHAND_CLASSES[c] || []))],
-    sound: i === 0 ? 1 : 3
+    sound: [1, 3, 4, 6][i] || 3
   }));
   ps.forEach((p) => { p.name = colorName(p.rgb); });
 
@@ -71,7 +75,7 @@ function duoLayer(players) {
   for (const rare of [true]) {
     const rar = 'Rarity Rare';
     const extra = [];
-    if (sharedW.length) out.push(block('duo: shared weapons ' + (rare ? 'rare' : 'magic'), [rar, 'Class == ' + sharedW.map((w) => '"' + w + '"').join(' ')].concat(extra), style(SHARED.rgb, SHARED.name, rare, 2)));
+    for (const w of sharedW) { const who = ps.filter((p) => p.weapons.includes(w)); out.push(block('duo: ' + w + ' for ' + who.map((p) => p.label).join(' and '), [rar, 'Class == "' + w + '"'], style2(who[0], who[1], who[0].sound))); }
     for (const p of ps) {
       const own = p.weapons.filter((w) => !sharedW.includes(w));
       if (own.length) out.push(block('duo: ' + p.label + ' ' + p.cls + ' weapons ' + (rare ? 'rare' : 'magic'), [rar, 'Class == ' + own.map((w) => '"' + w + '"').join(' ')].concat(extra), style(p.rgb, p.name, rare, p.sound)));
@@ -86,7 +90,7 @@ function duoLayer(players) {
   const oCount = {};
   ps.forEach((p) => p.offhands.filter((c) => !SPLIT_BY_DEFENCE.has(c)).forEach((c) => { oCount[c] = (oCount[c] || 0) + 1; }));
   const sharedO = Object.keys(oCount).filter((c) => oCount[c] > 1);
-  if (sharedO.length) out.push(block('duo: shared off-hands rare', ['Rarity Rare', 'Class == ' + sharedO.map((c) => '"' + c + '"').join(' ')], style(SHARED.rgb, SHARED.name, true, 2)));
+  for (const c of sharedO) { const who = ps.filter((p) => p.offhands.includes(c)); out.push(block('duo: ' + c + ' for ' + who.map((p) => p.label).join(' and '), ['Rarity Rare', 'Class == "' + c + '"'], style2(who[0], who[1], who[0].sound))); }
   for (const p of ps) {
     const plain = p.offhands.filter((c) => !SPLIT_BY_DEFENCE.has(c) && !sharedO.includes(c));
     if (plain.length) out.push(block('duo: ' + p.label + ' ' + p.cls + ' off-hands rare', ['Rarity Rare', 'Class == ' + plain.map((c) => '"' + c + '"').join(' ')], style(p.rgb, p.name, true, p.sound)));
@@ -100,8 +104,10 @@ function duoLayer(players) {
   for (const rare of [true]) {
     const rar = 'Rarity Rare';
     const extra = [];
-    if (defs.length > 1 && ps.length > 1) {
-      out.push(block('duo: shared hybrid armour ' + (rare ? 'rare' : 'magic'), [rar, 'Class == ' + ARMOUR_CLASSES].concat(defs.map((d) => d + ' > 0'), extra), style(SHARED.rgb, SHARED.name, rare, 2)));
+    // hybrid bases: each pair of characters with different defence types; the earlier character colours the text
+    for (let a = 0; a < ps.length; a++) for (let b = a + 1; b < ps.length; b++) {
+      const A = ps[a], B = ps[b]; if (!A.def || !B.def || A.def === B.def) continue;
+      out.push(block('duo: hybrid armour for ' + A.label + ' and ' + B.label, [rar, 'Class == ' + ARMOUR_CLASSES, A.def + ' > 0', B.def + ' > 0'], style2(A, B, A.sound)));
     }
     for (const p of ps) {
       if (!p.def) continue;
@@ -112,7 +118,7 @@ function duoLayer(players) {
   }
 
   // Rare jewelry is useful to everyone
-  out.push(block('duo: rare jewelry (anyone)', ['Rarity Rare', 'Class == ' + JEWELRY_CLASSES], style(SHARED.rgb, SHARED.name, true, 2)));
+  out.push(block('duo: rare jewelry (anyone)', ['Rarity Rare', 'Class == ' + JEWELRY_CLASSES], ps.length > 1 ? style2(ps[0], ps[1], 2) : style(ps[0].rgb, ps[0].name, true, 2)));
 
   // Only rare and better weapons and armour. White and blue ones are hidden; jewelry, flasks, charms
   // and everything else keep NeverSink's rules. Exceptional bases (quality, sockets) were already shown above.
@@ -120,7 +126,7 @@ function duoLayer(players) {
   return out.join('\n\n');
 }
 
-// High value drops: items worth a Divine or more, from the weekly market scan (data/highvalue.json).
+// High value drops: items worth 1 Exalted or more (1 Divine and up louder), from the market scan (data/highvalue-1ex.json).
 // Its colors are used by no NeverSink rule and no player. "maybe" uniques share their base with cheap ones,
 // and an unidentified unique only shows its base, so they get a smaller label and another sound.
 const HV_THEMES = {
@@ -139,18 +145,29 @@ function highValueLayer(hv, baseText, themeName) {
   const t = HV_THEMES[themeName] || HV_THEMES.lime;
   const known = knownNames(baseText);
   const names = (list) => [...new Set((list || []).filter((n) => typeof n === 'string' && known.has(n)))].sort();
-  const look = (sure) => ['\tSetFontSize ' + (sure ? 45 : 38), '\tSetTextColor ' + t.text, '\tSetBorderColor ' + t.edge, '\tSetBackgroundColor ' + t.bg,
-    '\tPlayAlertSound ' + (sure ? 8 : 5) + ' 300', '\tPlayEffect ' + t.beam, '\tMinimapIcon ' + (sure ? 0 : 1) + ' ' + t.icon + ' Moon'];
+  // Same green for everything worth 1 Exalted and up; 1 Divine and up is louder: bigger text and its own sound
+  // (Al, Dec 30). The list's "divine" part holds the 1 Divine tier. First match wins, uniques before items
+  // (Abyss Tablet and the like are both); a "maybe" unique keeps the maybe sound but is never smaller than plain green.
+  const look = (size, sound, icon) => ['\tSetFontSize ' + size, '\tSetTextColor ' + t.text, '\tSetBorderColor ' + t.edge, '\tSetBackgroundColor ' + t.bg,
+    '\tPlayAlertSound ' + sound + ' 300', '\tPlayEffect ' + t.beam, '\tMinimapIcon ' + icon + ' ' + t.icon + ' Moon'];
+  const L = { divine: look(45, 6, 0), divineMaybe: look(40, 5, 1), value: look(40, 8, 1), maybe: look(36, 5, 2) };
   const q = (a) => a.map((n) => '"' + n + '"').join(' ');
-  const sure = names(hv.uniques), items = names(hv.items), maybe = names(hv.maybeUniques).filter((n) => !sure.includes(n));
+  const D = hv.divine || {};
+  const dU = names(D.uniques), dM = names(D.maybeUniques).filter((n) => !dU.includes(n)), dI = names(D.items);
+  const pU = names(hv.uniques).filter((n) => !dU.includes(n) && !dM.includes(n));
+  const pM = names(hv.maybeUniques).filter((n) => !dU.includes(n) && !dM.includes(n) && !pU.includes(n));
+  const pI = names(hv.items).filter((n) => !dI.includes(n));
+  const gems = (list, sty, tag, skip) => { const r = []; for (const g of list || []) { if (!g || !known.has(g.name) || !(g.level >= 1 && g.level <= 20) || (skip && skip.has(g.name + g.level))) continue; r.push(block('high value' + tag + ': ' + g.name + ' level ' + g.level, ['GemLevel ' + (g.level === 20 ? '>= 20' : g.level), 'BaseType "' + g.name + '"'], sty)); } return r; };
+  const dG = new Set((D.uncutGems || []).map((g) => g && g.name + g.level));
   const out = [];
-  if (items.length) out.push(block('high value: currency, gems and other named items', ['BaseType == ' + q(items)], look(true)));
-  for (const g of hv.uncutGems || []) {
-    if (!known.has(g.name) || !(g.level >= 1 && g.level <= 20)) continue;
-    out.push(block('high value: ' + g.name + ' level ' + g.level, ['GemLevel ' + (g.level === 20 ? '>= 20' : g.level), 'BaseType "' + g.name + '"'], look(true)));
-  }
-  if (sure.length) out.push(block('high value: uniques', ['Rarity Unique', 'BaseType == ' + q(sure)], look(true)));
-  if (maybe.length) out.push(block('high value: uniques that may be the valuable one on this base', ['Rarity Unique', 'BaseType == ' + q(maybe)], look(false)));
+  if (dU.length) out.push(block('high value 1 Divine+: uniques', ['Rarity Unique', 'BaseType == ' + q(dU)], L.divine));
+  if (dM.length) out.push(block('high value 1 Divine+: uniques that may be the valuable one on this base', ['Rarity Unique', 'BaseType == ' + q(dM)], L.divineMaybe));
+  if (dI.length) out.push(block('high value 1 Divine+: currency, gems and other named items', ['BaseType == ' + q(dI)], L.divine));
+  out.push(...gems(D.uncutGems, L.divine, ' 1 Divine+'));
+  if (pU.length) out.push(block('high value: uniques', ['Rarity Unique', 'BaseType == ' + q(pU)], L.value));
+  if (pM.length) out.push(block('high value: uniques that may be the valuable one on this base', ['Rarity Unique', 'BaseType == ' + q(pM)], L.maybe));
+  if (pI.length) out.push(block('high value: currency, gems and other named items', ['BaseType == ' + q(pI)], L.value));
+  out.push(...gems(hv.uncutGems, L.value, '', dG));
   return out.join('\n\n');
 }
 
@@ -159,7 +176,8 @@ function header(players, baseVersion) {
   return [
     '#===============================================================================================================',
     '# PoE2 Build Overlay - duo loot filter',
-    '# Rare gear is colored by who it is for. Purple = useful to both. White and blue weapons and armour are hidden.',
+    '# Rare gear is colored by which character it is for. Fits two: text in the best match, border in the other. Lime = worth 1 Exalted and up, bigger and louder from 1 Divine.',
+    '# White and blue weapons and armour are hidden.',
     '# Everything else follows NeverSink\'s SOFT filter.',
     who,
     '# Generated: ' + new Date().toISOString().slice(0, 10) + ' from the guides in the overlay. Base: NeverSink ' + baseVersion + '.',

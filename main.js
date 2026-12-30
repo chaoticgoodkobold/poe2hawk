@@ -1742,7 +1742,7 @@ function guessDefence(b) {
   const top = ['str', 'dex', 'int'].sort((x, y) => (a[y] || 0) - (a[x] || 0))[0];
   return { str: 'armour', dex: 'evasion', int: 'es' }[top];
 }
-function filterPath() { return path.join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'PoE2 Build Overlay.filter'); }
+function filterPath() { return HEADLESS ? path.join(process.env.OVERLAY_SNAP, 'PoE2 Build Overlay.filter') : path.join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'PoE2 Build Overlay.filter'); } // test runs never touch the real filter
 // NeverSink's base filter: the newest of the bundled copy and the one downloaded from his GitHub.
 // GGG sometimes renames items in a patch, and an old name makes the game reject the whole filter.
 const NS_URL = 'https://raw.githubusercontent.com/NeverSinkDev/NeverSink-PoE2litefilter/main/' + encodeURIComponent("NeverSink's filter 2 - 0-SOFT.filter");
@@ -1772,12 +1772,12 @@ async function fetchNeverSink() {
 
 // High value drops: a weekly market scan publishes this list to the repo's "market" branch.
 // Offline, the last downloaded copy is used, then the one that came with the overlay.
-const HV_URL = 'https://raw.githubusercontent.com/chaoticgoodkobold/poe2hawk/market/highvalue.json';
-function hvCachePath() { return path.join(app.getPath('userData'), 'highvalue.json'); }
+const HV_URL = 'https://raw.githubusercontent.com/chaoticgoodkobold/poe2hawk/market/highvalue-1ex.json'; // 1 Exalted and up
+function hvCachePath() { return path.join(app.getPath('userData'), 'highvalue-1ex.json'); } // new name, so the old 1 Divine cache never wins
 function hvValid(d) { return !!d && !isNaN(Date.parse(d.updated)) && ['items', 'uniques', 'maybeUniques'].every((k) => Array.isArray(d[k])) && d.items.length > 0; }
 function hvRead(file) { try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return hvValid(d) ? d : null; } catch (_) { return null; } }
 function highValue() {
-  const a = hvRead(hvCachePath()), b = hvRead(path.join(__dirname, 'data', 'highvalue.json'));
+  const a = hvRead(hvCachePath()), b = hvRead(path.join(__dirname, 'data', 'highvalue-1ex.json'));
   return a && b ? (Date.parse(a.updated) >= Date.parse(b.updated) ? a : b) : a || b;
 }
 let hvChecked = 0;

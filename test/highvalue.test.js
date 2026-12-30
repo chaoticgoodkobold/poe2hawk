@@ -4,7 +4,8 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const root = process.argv[2] || path.join(__dirname, '..');
 const G = require(path.join(root, 'src/filterGen.js'));
 const base = fs.readFileSync(process.argv[3] || path.join(root, 'data/neversink-soft.filter'), 'utf8').replace(/\r/g, '');
-const hv = JSON.parse(fs.readFileSync(path.join(root, 'data/highvalue.json'), 'utf8'));
+const hvFile = fs.existsSync(path.join(root, 'data/highvalue-1ex.json')) ? 'data/highvalue-1ex.json' : 'data/highvalue.json';
+const hv = JSON.parse(fs.readFileSync(path.join(root, hvFile), 'utf8'));
 const ps = [{ label: 'P1', accent: '#5fb8e8', defence: 'evasion', weaponClasses: { Bows: 'weapon' } }, { label: 'P2', accent: '#e0603a', defence: 'es', weaponClasses: { Wands: 'weapon' } }];
 const plain = G.generate(base, ps), t = G.generate(base, ps, hv);
 // Without the high value section the filter is the same as before
@@ -23,6 +24,19 @@ const bg = sec.match(/SetBackgroundColor (.*)/)[1];
 assert(!plain.includes('SetBackgroundColor ' + bg) && !/MinimapIcon \d \w+ Moon/.test(plain));
 // Shared bases get the softer look; Divine Orb and level 20 uncut gems get the full one
 const blocks = sec.split('\n\n'), of = (n) => blocks.find((b) => b.includes('"' + n + '"'));
-assert(of('Heavy Belt').includes('SetFontSize 38') && of('Divine Orb').includes('SetFontSize 45'));
+// 1 Divine and up: bigger text and its own sound; the rest of the green: plain size and sound; "maybe" bases smaller
+const D = hv.divine || {};
+const anyU = new Set([].concat(hv.uniques || [], hv.maybeUniques || [], D.uniques || [], D.maybeUniques || []));
+const dItem = (D.items || []).find((n) => known.has(n) && !anyU.has(n)), pItem = (hv.items || []).find((n) => known.has(n) && !(D.items || []).includes(n) && !anyU.has(n));
+if (dItem) assert(of(dItem).includes('SetFontSize 45') && of(dItem).includes('PlayAlertSound 6'), 'divine tier ' + dItem);
+if (pItem) assert(of(pItem).includes('SetFontSize 40') && of(pItem).includes('PlayAlertSound 8'), 'plain tier ' + pItem);
+const dMaybe = (D.maybeUniques || []).find((n) => known.has(n) && !(D.uniques || []).includes(n));
+if (dMaybe) { const b = blocks.find((x) => x.includes('1 Divine+') && x.includes('"' + dMaybe + '"')); assert(b && /SetFontSize (4\d)/.test(b) && b.includes('PlayAlertSound 5'), 'divine maybe ' + dMaybe); }
+// first match wins: the 1 Divine rules come before the plain ones
+assert(sec.indexOf('1 Divine+') < sec.indexOf('Show # high value: '), 'divine tier first');
+// the three characters keep their own colours, and gear that fits two gets the second one as its border
+const three = G.duoLayer([{ label: 'R', rgb: [255, 196, 50], defence: 'evasion', weaponClasses: { Bows: 'weapon' } }, { label: 'I', rgb: [80, 150, 255], defence: 'es', weaponClasses: { Sceptres: 'weapon' } }, { label: 'K', rgb: [40, 220, 190], defence: 'armour', weaponClasses: { Sceptres: 'weapon' } }]);
+assert(/Sceptres for I and K[\s\S]*?SetTextColor 80 150 255[\s\S]*?SetBorderColor 40 220 190/.test(three), 'two-character border');
+assert(three.includes('SetTextColor 40 220 190') && three.includes('SetTextColor 255 196 50'), 'three colours');
 if ((hv.uncutGems || []).length) assert(of(hv.uncutGems[0].name).includes('GemLevel'));
 console.log('high value filter: all checks passed');
