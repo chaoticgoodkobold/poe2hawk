@@ -1817,6 +1817,19 @@ async function fetchHighValue() {
   } catch (_) { return false; }
 }
 
+// Unique name -> base type, so the filter can mark the uniques each character's endgame build uses (Al, Dec 30)
+const UNIQUE_BASES = (() => {
+  const m = {};
+  try { const w = {}; new Function('window', fs.readFileSync(path.join(__dirname, 'data', 'uniques.js'), 'utf8'))(w); for (const [n, u] of Object.entries(w.UNIQUES || {})) if (u && u.base) m[n] = u.base; } catch (_) {}
+  try { for (const [n, b] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'unique-bases.json'), 'utf8')))) if (n[0] !== '_') m[n] = b; } catch (_) {}
+  return m;
+})();
+const LEVELING_UNIQUES = new Set(['Agnar', 'Leer Cast']); // used only while levelling
+function uniqueBasesOf(b) {
+  const names = new Set((b.uniques || []).filter((n) => !LEVELING_UNIQUES.has(n)));
+  (b.phases || []).filter((ph) => (ph.min || 0) >= 65 && ph.companion).forEach((ph) => Object.values(ph.companion).forEach((it) => { if (it && it.unique && !LEVELING_UNIQUES.has(it.name)) names.add(it.name); }));
+  return [...new Set([...names].map((n) => UNIQUE_BASES[n]).filter(Boolean))];
+}
 // ---------- loot filter settings (each friend sets their own; Al, Dec 30) ----------
 // Starts from the builds in the overlay's slots. Friends can change gear types, add characters (a ready-made
 // build or just a class), pick colours, and choose 1 Divine or 1 Exalted for the green highlight.
@@ -1843,7 +1856,7 @@ function lfState() {
 }
 function lfBase(src) {
   let m;
-  const from = (b, label) => ({ label, className: b.className, ascendancy: b.ascendancy, title: b.title, accent: b.accent, defence: guessDefence(b), weaponClasses: b.weaponClasses || {} });
+  const from = (b, label) => ({ label, className: b.className, ascendancy: b.ascendancy, title: b.title, accent: b.accent, defence: guessDefence(b), weaponClasses: b.weaponClasses || {}, uniqueBases: uniqueBasesOf(b) });
   if ((m = /^slot(\d)$/.exec(src))) { const b = BUILDS[+m[1]]; return b ? from(b, b.label) : null; }
   if ((m = /^preset:(.+)$/.exec(src)) && PRESETS[m[1]]) { try { const b = require(PRESETS[m[1]].file); return from(b, b.className); } catch (_) { return null; } }
   if ((m = /^class:(.+)$/.exec(src)) && LF_CLASSES[m[1]]) { const c = LF_CLASSES[m[1]]; return { label: c.name, className: c.name, title: 'any ' + c.name + ' build', accent: '#c9a0ff', defence: c.defence, weaponClasses: lfRoles(c.weapons) }; }

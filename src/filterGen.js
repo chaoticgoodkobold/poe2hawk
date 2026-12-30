@@ -39,36 +39,51 @@ function colorName([r, g, b]) {
   return 'Pink';
 }
 
+// Al, Dec 30: the text keeps the item's own rarity colour (rare yellow, unique orange) so rarity reads at a glance;
+// the character's colour is the border. One border per item, so gear two characters could use shows the best match only.
+const RARE_TEXT = '255 255 119';
+const UNIQUE_TEXT = '175 96 37';
 function style(rgb, name, rare, sound) {
   const c = rgb.join(' ');
   if (rare) {
     return [
-      '\tSetFontSize 42', '\tSetTextColor ' + c + ' 255', '\tSetBorderColor ' + c + ' 255', '\tSetBackgroundColor 25 20 15 235',
+      '\tSetFontSize 42', '\tSetTextColor ' + RARE_TEXT + ' 255', '\tSetBorderColor ' + c + ' 255', '\tSetBackgroundColor 25 20 15 235',
       '\tPlayAlertSound ' + sound + ' 300', '\tPlayEffect ' + name + ' Temp', '\tMinimapIcon 1 ' + name + ' Diamond'
     ];
   }
   return ['\tSetFontSize 36', '\tSetTextColor ' + c + ' 230', '\tSetBorderColor ' + c + ' 150'];
 }
 
-// Gear that fits more than one character: the best match colours the text, the next one colours the border (Al, Dec 30).
-function style2(a, b, sound) {
-  return style(a.rgb, a.name, true, sound).map((l) => (/SetBorderColor/.test(l) ? '\tSetBorderColor ' + b.rgb.join(' ') + ' 255' : l));
+// Gear that fits more than one character: the best match's border only (Al, Dec 30, "Best match only").
+function style2(a, b, sound) { return style(a.rgb, a.name, true, sound); }
+// A unique a character's endgame build uses (matched by base): big unique-colour text, that character's border.
+function uniqueStyle(p) {
+  return ['\tSetFontSize 45', '\tSetTextColor ' + UNIQUE_TEXT + ' 255', '\tSetBorderColor ' + p.rgb.join(' ') + ' 255', '\tSetBackgroundColor 30 18 8 240',
+    '\tPlayAlertSound ' + p.sound + ' 300', '\tPlayEffect ' + p.name, '\tMinimapIcon 0 ' + p.name + ' Star'];
 }
 function block(comment, conds, sty) {
   return ['Show # ' + comment].concat(conds.map((c) => '\t' + c), sty).join('\n');
 }
 
 // players: [{ label, className, accent, defence, weaponClasses }]
-function duoLayer(players) {
+function duoLayer(players, known) {
   const out = [];
   const ps = players.map((p, i) => ({
     label: p.label || 'P' + (i + 1), cls: p.className || '', rgb: p.rgb || hexToRgb(p.accent),
     def: DEF_KEY[p.defence] || null, pair: DEF_PAIR[p.defence] || null,
     weapons: [...new Set(Object.entries(p.weaponClasses || {}).filter(([, role]) => role !== 'offhand').map(([c]) => c).concat(p.squire ? ['Quarterstaves'] : []))],
     offhands: [...new Set(Object.entries(p.weaponClasses || {}).filter(([, role]) => role === 'offhand').flatMap(([c]) => OFFHAND_CLASSES[c] || []))],
-    sound: [1, 3, 4, 6][i] || 3
+    sound: [1, 3, 4, 6][i] || 3,
+    bases: [...new Set((p.uniqueBases || []).filter((n) => !known || known.has(n)))]
   }));
   ps.forEach((p) => { p.name = colorName(p.rgb); });
+
+  // Uniques each character's endgame build uses (a filter can only see the base, so this is "may be the one")
+  const claimedU = new Set();
+  for (const p of ps) {
+    const mine = p.bases.filter((n) => !claimedU.has(n)); mine.forEach((n) => claimedU.add(n));
+    if (mine.length) out.push(block('duo: uniques ' + p.label + ' ' + p.cls + ' may want', ['Rarity Unique', 'BaseType == ' + mine.map((n) => '"' + n + '"').join(' ')], uniqueStyle(p)));
+  }
 
   // Weapons each player uses (a class both use becomes shared)
   const wCount = {};
@@ -152,7 +167,7 @@ function knownNames(baseText) {
   for (const l of baseText.split('\n')) if (/^\s*#?\s*BaseType\b/.test(l) && !/^\s*#/.test(l)) for (const m of l.matchAll(/"([^"]+)"/g)) set.add(m[1]);
   return set;
 }
-function highValueLayer(hv, baseText, themeName) {
+function highValueLayer(hv, baseText, themeName, players) {
   if (!hv) return '';
   const t = HV_THEMES[themeName] || HV_THEMES.lime;
   const known = knownNames(baseText);
@@ -163,6 +178,17 @@ function highValueLayer(hv, baseText, themeName) {
   const look = (size, sound, icon) => ['\tSetFontSize ' + size, '\tSetTextColor ' + t.text, '\tSetBorderColor ' + t.edge, '\tSetBackgroundColor ' + t.bg,
     '\tPlayAlertSound ' + sound + ' 300', '\tPlayEffect ' + t.beam, '\tMinimapIcon ' + icon + ' ' + t.icon + ' Moon'];
   const L = { divine: look(45, 6, 0), divineMaybe: look(40, 5, 1), value: look(40, 8, 1), maybe: look(36, 5, 2) };
+  // Valuable uniques keep the unique colour on a dark green label, with the border of the character whose build uses
+  // that base, lime when none does (Al, Dec 30). Currency, gems and other items keep the solid lime label.
+  const who = (players || []).map((p) => ({ label: p.label, rgb: p.rgb || hexToRgb(p.accent), bases: new Set(p.uniqueBases || []) }));
+  const uLook = (size, sound, icon, edge) => ['\tSetFontSize ' + size, '\tSetTextColor ' + UNIQUE_TEXT + ' 255', '\tSetBorderColor ' + edge + ' 255', '\tSetBackgroundColor 6 42 14 245',
+    '\tPlayAlertSound ' + sound + ' 300', '\tPlayEffect ' + t.beam, '\tMinimapIcon ' + icon + ' ' + t.icon + ' Star'];
+  const uBlocks = (list, tag, size, sound, icon) => {
+    const r = []; const left = new Set(list);
+    for (const w of who) { const mine = list.filter((n) => left.has(n) && w.bases.has(n)); mine.forEach((n) => left.delete(n)); if (mine.length) r.push(block('high value' + tag + ' for ' + w.label, ['Rarity Unique', 'BaseType == ' + q(mine)], uLook(size, sound, icon, w.rgb.join(' ')))); }
+    if (left.size) r.push(block('high value' + tag, ['Rarity Unique', 'BaseType == ' + q([...left])], uLook(size, sound, icon, '190 255 0')));
+    return r;
+  };
   const q = (a) => a.map((n) => '"' + n + '"').join(' ');
   const D = hv.divine || {};
   const dU = names(D.uniques), dM = names(D.maybeUniques).filter((n) => !dU.includes(n)), dI = names(D.items);
@@ -172,12 +198,12 @@ function highValueLayer(hv, baseText, themeName) {
   const gems = (list, sty, tag, skip) => { const r = []; for (const g of list || []) { if (!g || !known.has(g.name) || !(g.level >= 1 && g.level <= 20) || (skip && skip.has(g.name + g.level))) continue; r.push(block('high value' + tag + ': ' + g.name + ' level ' + g.level, ['GemLevel ' + (g.level === 20 ? '>= 20' : g.level), 'BaseType "' + g.name + '"'], sty)); } return r; };
   const dG = new Set((D.uncutGems || []).map((g) => g && g.name + g.level));
   const out = [];
-  if (dU.length) out.push(block('high value 1 Divine+: uniques', ['Rarity Unique', 'BaseType == ' + q(dU)], L.divine));
-  if (dM.length) out.push(block('high value 1 Divine+: uniques that may be the valuable one on this base', ['Rarity Unique', 'BaseType == ' + q(dM)], L.divineMaybe));
+  out.push(...uBlocks(dU, ' 1 Divine+: uniques', 45, 6, 0));
+  out.push(...uBlocks(dM, ' 1 Divine+: uniques that may be the valuable one on this base', 40, 5, 1));
   if (dI.length) out.push(block('high value 1 Divine+: currency, gems and other named items', ['BaseType == ' + q(dI)], L.divine));
   out.push(...gems(D.uncutGems, L.divine, ' 1 Divine+'));
-  if (pU.length) out.push(block('high value: uniques', ['Rarity Unique', 'BaseType == ' + q(pU)], L.value));
-  if (pM.length) out.push(block('high value: uniques that may be the valuable one on this base', ['Rarity Unique', 'BaseType == ' + q(pM)], L.maybe));
+  out.push(...uBlocks(pU, ': uniques', 40, 8, 1));
+  out.push(...uBlocks(pM, ': uniques that may be the valuable one on this base', 36, 5, 2));
   if (pI.length) out.push(block('high value: currency, gems and other named items', ['BaseType == ' + q(pI)], L.value));
   out.push(...gems(hv.uncutGems, L.value, '', dG));
   return out.join('\n\n');
@@ -189,7 +215,7 @@ function header(players, baseVersion, hv) {
   return [
     '#===============================================================================================================',
     '# PoE2 Build Overlay - duo loot filter',
-    '# Rare gear is colored by which character it is for. Fits two: text in the best match, border in the other. ' + (divOnly ? 'Lime = worth 1 Divine and up.' : 'Lime = worth 1 Exalted and up, bigger and louder from 1 Divine.'),
+    '# Rare gear keeps its yellow text; the border shows which character it is for (the best match when two could use it). Uniques a build uses: big unique text, that character\'s border. ' + (divOnly ? 'Lime = worth 1 Divine and up' : 'Lime = worth 1 Exalted and up, bigger and louder from 1 Divine') + '; valuable uniques show on dark green.',
     '# White and blue weapons and armour are hidden.',
     '# Everything else follows NeverSink\'s SOFT filter.',
     who,
@@ -210,7 +236,8 @@ function generate(baseText, players, hv, hvTheme) {
   let at = marks.length > 1 ? marks[1] - 1 : -1; // the second one is the real section (the first is the table of contents)
   while (at > 0 && !/^#====/.test(lines[at])) at--;
   if (at <= 0) at = lines.findIndex((l) => /^(Show|Hide)\b/.test(l));
-  const hvText = highValueLayer(hv, baseText.replace(/\r/g, ''), hvTheme);
+  const known = knownNames(baseText.replace(/\r/g, ''));
+  const hvText = highValueLayer(hv, baseText.replace(/\r/g, ''), hvTheme, players);
   let top = lines.findIndex((l) => /^(Show|Hide)\b/.test(l)); // above every other rule: the first match wins
   if (top < 0 || top > at) top = at;
   const bar = '#===============================================================================================================';
@@ -219,7 +246,7 @@ function generate(baseText, players, hv, hvTheme) {
     '#===============================================================================================================',
     '# [[DUO]] PoE2 Build Overlay - gear by player',
     '#===============================================================================================================',
-    duoLayer(players),
+    duoLayer(players, known),
     ''
   ].join('\n');
   return header(players, baseVersion, hv) + '\n\n' + lines.slice(0, top).join('\n') + '\n' + hvLayer + lines.slice(top, at).join('\n') + '\n' + layer + '\n' + lines.slice(at).join('\n') + '\n';
