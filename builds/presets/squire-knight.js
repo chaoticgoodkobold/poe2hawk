@@ -1,5 +1,5 @@
 // Ready-made preset: Whirling Assault Squire Knight (Duelist) by Ruetoo, imported from Mobalytics on 2026-12-28 (Al asked for it).
-// https://mobalytics.gg/poe-2/builds/ruetoo-whirling-assault-squire-knight  Stages ordered: levelling, swap at 56, then Stage 0, 1, 2 by budget.
+// https://mobalytics.gg/poe-2/builds/ruetoo-whirling-assault-squire-knight  Stages ordered: levelling, swap at 56, Stage 0 from maps (65), then Stage 0, 1, 2 by budget.
 
 module.exports = {
   "id": "preset-squire-knight",
@@ -634,7 +634,7 @@ module.exports = {
       "key": "https://mobalytics.gg/poe-2/builds/ruetoo-whirling-assault-squire-knight#56 Swap to Squire",
       "name": "Swap to Squire (56)",
       "min": 56,
-      "max": 69,
+      "max": 64,
       "guessed": true,
       "attrs": {
         "str": 20,
@@ -995,7 +995,7 @@ module.exports = {
     {
       "key": "https://mobalytics.gg/poe-2/builds/ruetoo-whirling-assault-squire-knight#Stage 0",
       "name": "Stage 0: budget",
-      "min": 70,
+      "min": 65,
       "max": 79,
       "guessed": true,
       "attrs": {
@@ -1003,7 +1003,7 @@ module.exports = {
         "dex": 40,
         "int": 50
       },
-      "note": "\"Hi Rue I play 2 hours a day, 3 kids, dont know how to craft need budget\" If thats you then im making this for you. Everyone else go to the next section.Sceptre.  You want flat cold , fire or lightning.  Crit chance. You are going to buy one of these and use Greater Exalted Orb until your suffixes a",
+      "note": "Endgame from your first maps (level 65+). \"Hi Rue I play 2 hours a day, 3 kids, dont know how to craft need budget\" If thats you then im making this for you. Everyone else go to the next section.Sceptre.  You want flat cold , fire or lightning.  Crit chance. You are going to buy one of these and use Greater Exalted Orb until your suffixes a",
       "gems": [
         [
           "Enduring Legacy",

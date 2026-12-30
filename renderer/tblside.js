@@ -321,9 +321,12 @@ function renderGemsTab() {
     return '<div class="gr"><span class="gi">' + gemPic(g, false) + '</span><div><b>' + esc(g.replace('Spectre: ', '')) + '</b><span>' + (sups.length ? n + ' of ' + sups.length : 'no supports') + '</span></div><div class="cs' + (sups.length > 4 ? ' five' : '') + '">' +
       sups.map((x) => '<div class="c1">' + sockHtml(g, x) + '<span>' + esc(x) + '</span></div>').join('') + '</div></div>';
   }).join('');
-  const notes = (($('rotation') || {}).innerText || '').split(/\n+/).map((x) => x.trim()).filter(Boolean).join(' \u00b7 ');
+  // rotation and Spirit notes as text, one piece per line of the Skills panel (it is hidden here, so read its HTML)
+  const raw = (($('rotation') || {}).innerHTML || '').replace(/<(\/?)(div|p|br|li|summary|details|h\d)[^>]*>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/&#39;/g, "'");
+  let notes = raw.split(/\n+/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && !/^(Full rotation|What uses Spirit|Why this order)/i.test(x)).join(' \u00b7 ');
+  if (notes.length > 330) notes = notes.slice(0, 330).replace(/\s\S*$/, '') + ' \u2026 (full notes in the old dashboard)';
   el.innerHTML = '<div class="nm"><b>' + esc(S.player.charName || 'P' + (pid + 1)) + '</b><span>' + fil + ' of ' + tot + ' support sockets filled</span><span class="lvl">Level ' + (S.player.level || 1) + '</span></div>' +
-    '<div class="rows">' + rows + '</div>' + (notes ? '<div class="notes">' + esc(notes.slice(0, 420)) + '</div>' : '');
+    '<div class="rows">' + rows + '</div>' + (notes ? '<div class="notes">' + esc(notes) + '</div>' : '');
 }
 
 // ---------- which tab ----------

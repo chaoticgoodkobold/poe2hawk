@@ -276,7 +276,7 @@ body.tblmode[data-ttab="gems"] #tblGems { display: grid; }
 #tblGems .cs.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 #tblGems .c1 { display: grid; grid-template-columns: 2rem 1fr; gap: 0.35rem; align-items: center; font-size: 0.913rem; line-height: 1.08; text-align: left; color: var(--ink); background: none; border: 0; padding: 0; }
 #tblGems .c1 .gsk { width: 2rem; height: 2rem; }
-#tblGems .notes { color: var(--dim); font-size: 0.913rem; max-height: 4.5em; overflow: hidden; }
+#tblGems .notes { color: var(--dim); font-size: 0.913rem; line-height: 1.35; }
 #tbl .nm b, #tblRoute .nm b, #tblGear .nm b, #tbl .s h3, #tblRoute .s h3, #tbl .tr p, #tblGear .gd h3, #tblRoute .rc h4, #tblGear .gd h4, .tbl-mid :is(h1, h2, .zone > span:first-of-type, .ver) { font-size-adjust: 0.5; }
 #tbl button, #tblRoute button, #tblGear button, #tblGems button { text-decoration: none !important; text-transform: none !important; letter-spacing: normal !important; background-image: none; }
 #tbl .gsk, #tblRoute .gsk, #tblGems .gsk { min-width: 0 !important; min-height: 0 !important; border: 0 !important; border-radius: 50% !important; line-height: 0 !important; background: var(--well) !important; box-sizing: border-box; overflow: visible; }
