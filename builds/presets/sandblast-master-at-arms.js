@@ -26,16 +26,16 @@ module.exports = {
     "res_cold": 1.2,
     "res_lightning": 1.2,
     "res_chaos": 0.8,
-    "str": 0.8821428571428571,
-    "dex": 0.7392857142857143,
-    "int": 0.5785714285714286,
+    "str": 0.8909090909090909,
+    "dex": 0.7272727272727273,
+    "int": 0.5818181818181818,
     "ms": 4,
     "attack_speed": 3,
     "cast_speed": 0,
     "flat_phys": 2.4,
     "flat_lightning": 1.2,
     "flat_cold": 0.6857142857142857,
-    "flat_fire": 1.6285714285714286,
+    "flat_fire": 1.5428571428571427,
     "flat_chaos": 0.6,
     "lvl_melee": 30,
     "lvl_projectile": 0,
@@ -57,26 +57,26 @@ module.exports = {
     "ele_atk_pct": 1,
     "lightning_pct": 0.6,
     "cold_pct": 0.34285714285714286,
-    "fire_pct": 0.8142857142857143,
+    "fire_pct": 0.7714285714285714,
     "chaos_pct": 0.3,
     "proj_speed": 0,
     "bow_dmg": 0,
     "arm_ele": 1,
-    "arm_flat": 0.21696428571428572,
-    "arm_pct": 0.8678571428571429,
-    "eva_flat": 0.15267857142857144,
-    "eva_pct": 0.6107142857142858,
-    "es_flat": 0.13392857142857142,
-    "es_pct": 0.26785714285714285,
-    "base_armour": 0.14464285714285716,
-    "base_evasion": 0.10178571428571428,
-    "base_es": 0.06428571428571428
+    "arm_flat": 0.22090909090909092,
+    "arm_pct": 0.8836363636363637,
+    "eva_flat": 0.14727272727272728,
+    "eva_pct": 0.5890909090909091,
+    "es_flat": 0.13636363636363635,
+    "es_pct": 0.2727272727272727,
+    "base_armour": 0.14727272727272728,
+    "base_evasion": 0.09818181818181819,
+    "base_es": 0.06545454545454546
   },
   "dpsWeights": {
     "phys": 1,
     "lightning": 0.5,
     "cold": 0.28571428571428575,
-    "fire": 0.6785714285714286,
+    "fire": 0.6428571428571428,
     "chaos": 0.25,
     "ele": 0.6
   },
@@ -90,6 +90,16 @@ module.exports = {
     "Greentusk",
     "Svalinn"
   ],
+  "uniqueSlots": {
+    "Headhunter": "Belt",
+    "Morior Invictus": "Body armour",
+    "Uhtred's Chalice": "Mana flask",
+    "Arakaali's Gift": "Charm",
+    "For Utopia": "Charm",
+    "Constricting Command": "Helmet",
+    "Greentusk": "One hand sword",
+    "Svalinn": "Tower shield"
+  },
   "vendor": [],
   "quests": [
     [
@@ -141,605 +151,17 @@ module.exports = {
   ],
   "phases": [
     {
-      "key": "https://mobalytics.gg/poe-2/builds/phylaris-duelist-swords#Cheap Endgame",
-      "name": "Cheap Endgame (switch in here)",
+      "key": "https://mobalytics.gg/poe-2/builds/phylaris-duelist-swords#50d budget",
+      "name": "50 divine budget (switch in here)",
       "min": 1,
       "max": 87,
-      "guessed": true,
-      "attrs": {
-        "str": 120,
-        "dex": 75,
-        "int": 45
-      },
-      "note": "Phylaris switches into this build around level 80, so keep levelling on your Cyclone guide until then and switch here in Change build. Updated for post hotfix.",
-      "gems": [
-        [
-          "Cast on Block",
-          [
-            "Entangle",
-            "Seismic Upheaval",
-            "Slow Potency",
-            "Relentless Stun"
-          ]
-        ],
-        [
-          "Shroud",
-          [
-            "Second Wind III",
-            "Rapid Attacks II",
-            "Deatheater",
-            "Beguiling Shades",
-            "Uhtred's Rite"
-          ]
-        ],
-        [
-          "Sand of the Dunes",
-          [
-            "Magnified Area II",
-            "Eroding Sands",
-            "Brutality II",
-            "Heft",
-            "Execute II"
-          ]
-        ],
-        [
-          "Shock and Awe",
-          [
-            "Hyrri's Draw",
-            "Dominus' Grasp",
-            "Elemental Armament II",
-            "Glorious Carnage",
-            "Retreat III"
-          ]
-        ],
-        [
-          "Sandblast",
-          [
-            "Zerphi's Infamy",
-            "Expanse",
-            "Stun II",
-            "Pursuit III",
-            "Close Combat II"
-          ]
-        ],
-        [
-          "Eviscerate",
-          [
-            "Momentum",
-            "Close Combat II",
-            "Rapid Attacks II",
-            "Heft",
-            "Heavy Swing"
-          ]
-        ],
-        [
-          "Berserk",
-          []
-        ],
-        [
-          "Herald of Ash",
-          [
-            "Wildfire",
-            "Magnified Area II",
-            "Searing Flame III",
-            "Fire Exposure",
-            "Combustion"
-          ]
-        ],
-        [
-          "Blood Pool",
-          [
-            "Pure Brutality",
-            "Swift Affliction II",
-            "Encroaching Ground",
-            "Acrimony"
-          ]
-        ],
-        [
-          "Scavenged Plating",
-          [
-            "Cool Headed",
-            "Strong Hearted"
-          ]
-        ],
-        [
-          "Engage",
-          [
-            "Reprieve",
-            "Rapid Attacks II",
-            "Relentless Stun",
-            "Rage III",
-            "Ancestral Call II"
-          ]
-        ],
-        [
-          "Infernal Cry",
-          [
-            "Echoing Cry",
-            "Raging Cry",
-            "Lifetap",
-            "Infernal Empowerment",
-            "Cooldown Recovery II"
-          ]
-        ]
-      ],
-      "passives": [
-        "Giant's Blood",
-        "Heavy Blade",
-        "Ripping Blade",
-        "Gem Enthusiast",
-        "Iron Reflexes",
-        "Goring",
-        "Battle Trance",
-        "Tempered Defences",
-        "Cruel Methods",
-        "Untouchable",
-        "Adrenaline Rush",
-        "Momentum",
-        "Light on your Feet",
-        "Combatant",
-        "Engineered Blaze",
-        "Perfect Opportunity",
-        "Roaring Cries",
-        "Vocal Empowerment",
-        "Paranoia",
-        "Thrill of Battle",
-        "Giantslayer",
-        "Frantic Fighter",
-        "Tactical Retreat",
-        "Favourable Odds",
-        "Overwhelm",
-        "Colossal Weapon",
-        "Protraction",
-        "Readied Recovery",
-        "Mass Hysteria",
-        "Last Stand",
-        "Bond of the Wolf",
-        "Lunaris' Despair",
-        "Aspect of the Sisters",
-        "Viridi's Will",
-        "Solaris' Wrath",
-        "Reverberating Parry",
-        "Reprisal",
-        "Titanic",
-        "Beef",
-        "Crushing Verdict"
-      ],
-      "ascendancy": [
-        "Formative Years",
-        "Defensive Styles",
-        "Traditions of Combat",
-        "Manifold Master",
-        "Weapon Mastery: Consideration",
-        "Weapon Mastery: Ruin",
-        "Weapon Mastery: Determination"
-      ],
-      "gear": {
-        "amulet": [
-          "+23 to all Attributes",
-          "+225 to maximum Life",
-          "+2 to Level of all Melee Skills"
-        ],
-        "belt": [
-          "+227 to Armour",
-          "+132 to maximum Life",
-          "21% increased Charm Effect Duration",
-          "+25 to Strength",
-          "+24% to Cold Resistance",
-          "+29% to Lightning Resistance"
-        ],
-        "body": [
-          "+140 to maximum Life",
-          "+16% to Fire Resistance",
-          "+26% to Cold Resistance",
-          "+11% to Lightning Resistance",
-          "+128 to Armour",
-          "+120 to Evasion Rating",
-          "92% increased Armour and Evasion"
-        ],
-        "boots": [
-          "30% increased Movement Speed",
-          "+138 to maximum Life",
-          "+33 to Strength",
-          "+24% to Fire Resistance",
-          "50% increased Armour and Evasion",
-          "+12 to Spirit"
-        ],
-        "gloves": [
-          "+60 to maximum Life",
-          "+26% to Lightning Resistance",
-          "Adds 7 to 14 Physical Damage to Attacks",
-          "Adds 1 to 48 Lightning damage to Attacks",
-          "+2 to Level of all Melee Skills",
-          "Leech 8% of Physical Attack Damage as Life"
-        ],
-        "helmet": [
-          "U:Constricting Command"
-        ],
-        "ring": [
-          "Adds 2 to 67 Lightning damage to Attacks",
-          "31% increased Chaos Damage",
-          "+137 to maximum Life",
-          "+29 to Strength",
-          "+18% to Lightning and Chaos Resistances",
-          "+42% to Lightning Resistance"
-        ],
-        "weapon": [
-          "27% increased Attack Speed",
-          "23% increased Physical Damage",
-          "Adds 4 to 7 Fire Damage",
-          "Adds 2 to 4 Cold Damage",
-          "+42 to Accuracy Rating",
-          "+12 to Dexterity",
-          "Gain 7 Life per enemy killed"
-        ]
-      },
-      "tree": {
-        "main": [
-          59779,
-          42350,
-          61438,
-          28510,
-          10247,
-          28370,
-          7628,
-          41646,
-          48670,
-          16845,
-          63114,
-          21387,
-          53719,
-          27082,
-          3446,
-          32349,
-          62498,
-          51561,
-          21762,
-          28175,
-          64471,
-          8493,
-          45824,
-          61441,
-          54138,
-          37963,
-          2491,
-          38564,
-          27290,
-          59263,
-          54099,
-          2847,
-          364,
-          57816,
-          38776,
-          32976,
-          55802,
-          58814,
-          51048,
-          17702,
-          28492,
-          21716,
-          9583,
-          47316,
-          28304,
-          52556,
-          16347,
-          52373,
-          37276,
-          7716,
-          11786,
-          29447,
-          18157,
-          14091,
-          23993,
-          42981,
-          11753,
-          56910,
-          31626,
-          50516,
-          2814,
-          22975,
-          37258,
-          31903,
-          51299,
-          35265,
-          11257,
-          24766,
-          31566,
-          7049,
-          58038,
-          25711,
-          10271,
-          46931,
-          17825,
-          52298,
-          31805,
-          44461,
-          54998,
-          20952,
-          21670,
-          29358,
-          44069,
-          65160,
-          51702,
-          25482
-        ],
-        "asc": [
-          45394,
-          30726,
-          1276,
-          57008,
-          27144,
-          34566,
-          34463,
-          50042,
-          18262,
-          32805,
-          46444
-        ],
-        "attr": [
-          [
-            2864,
-            "s"
-          ],
-          [
-            7628,
-            "s"
-          ],
-          [
-            10247,
-            "s"
-          ],
-          [
-            15182,
-            "s"
-          ],
-          [
-            16484,
-            "s"
-          ],
-          [
-            16725,
-            "s"
-          ],
-          [
-            17702,
-            "s"
-          ],
-          [
-            18923,
-            "s"
-          ],
-          [
-            20952,
-            "a"
-          ],
-          [
-            21755,
-            "s"
-          ],
-          [
-            22975,
-            "s"
-          ],
-          [
-            24287,
-            "s"
-          ],
-          [
-            24786,
-            "s"
-          ],
-          [
-            24922,
-            "s"
-          ],
-          [
-            27296,
-            "s"
-          ],
-          [
-            28370,
-            "s"
-          ],
-          [
-            30657,
-            "s"
-          ],
-          [
-            34015,
-            "s"
-          ],
-          [
-            34201,
-            "s"
-          ],
-          [
-            38463,
-            "s"
-          ],
-          [
-            42350,
-            "s"
-          ],
-          [
-            48670,
-            "s"
-          ],
-          [
-            51048,
-            "s"
-          ],
-          [
-            51561,
-            "s"
-          ],
-          [
-            52125,
-            "s"
-          ],
-          [
-            54282,
-            "s"
-          ],
-          [
-            54811,
-            "s"
-          ],
-          [
-            54818,
-            "s"
-          ],
-          [
-            56608,
-            "s"
-          ],
-          [
-            57703,
-            "s"
-          ],
-          [
-            58814,
-            "s"
-          ],
-          [
-            59777,
-            "s"
-          ],
-          [
-            62498,
-            "s"
-          ],
-          [
-            2847,
-            "d"
-          ],
-          [
-            3446,
-            "d"
-          ],
-          [
-            8493,
-            "d"
-          ],
-          [
-            13241,
-            "d"
-          ],
-          [
-            16845,
-            "d"
-          ],
-          [
-            21387,
-            "d"
-          ],
-          [
-            27082,
-            "d"
-          ],
-          [
-            28175,
-            "d"
-          ],
-          [
-            28510,
-            "d"
-          ],
-          [
-            41646,
-            "d"
-          ],
-          [
-            52298,
-            "d"
-          ],
-          [
-            53719,
-            "d"
-          ],
-          [
-            54099,
-            "d"
-          ],
-          [
-            55802,
-            "d"
-          ],
-          [
-            61438,
-            "d"
-          ],
-          [
-            63114,
-            "d"
-          ],
-          [
-            64471,
-            "d"
-          ],
-          [
-            21762,
-            "i"
-          ],
-          [
-            28304,
-            "i"
-          ],
-          [
-            36629,
-            "i"
-          ],
-          [
-            51921,
-            "i"
-          ],
-          [
-            37258,
-            "a"
-          ],
-          [
-            31903,
-            "a"
-          ],
-          [
-            51299,
-            "a"
-          ],
-          [
-            35265,
-            "a"
-          ],
-          [
-            13279,
-            "a"
-          ],
-          [
-            56978,
-            "a"
-          ],
-          [
-            49657,
-            "a"
-          ],
-          [
-            63526,
-            "a"
-          ]
-        ]
-      }
-    },
-    {
-      "key": "https://mobalytics.gg/poe-2/builds/phylaris-duelist-swords#50d budget WIP",
-      "name": "50 divine budget",
-      "min": 88,
-      "max": 92,
       "guessed": true,
       "attrs": {
         "str": 135,
         "dex": 85,
         "int": 50
       },
-      "note": "https://www.youtube.com/watch?v=bGmCzyQp4WwWepset 1 = ShroudWepset 2 = Sand of the Dunes, Sandblast, Shock and Awe, EviscerateWepset 3 = Engage, WarcryHerald of Ash, Berserk, Scavenged Plating = Set 2Overwhelming Presence in Set 1+3 (with unset ring)",
+      "note": "Phylaris switches into this build around level 80, so keep levelling on your other guide until then. https://www.youtube.com/watch?v=bGmCzyQp4WwWepset 1 = ShroudWepset 2 = Sand of the Dunes, Sandblast, Shock and Awe, EviscerateWepset 3 = Engage, WarcryHerald of Ash, Berserk, Scavenged Plating = Set 2Overwhelming Presence in Set 1+3 (with unset ring)",
       "gems": [
         [
           "Shroud",
@@ -904,7 +326,10 @@ module.exports = {
         "Reprisal",
         "Roaring Cries",
         "Vocal Empowerment",
-        "Reverberating Parry"
+        "Reverberating Parry",
+        "Aspect of the Sisters",
+        "Solaris' Wrath",
+        "Viridi's Will"
       ],
       "ascendancy": [
         "Formative Years",
@@ -1293,12 +718,12 @@ module.exports = {
     {
       "key": "https://mobalytics.gg/poe-2/builds/phylaris-duelist-swords#Full Endgame",
       "name": "Full Endgame",
-      "min": 93,
+      "min": 88,
       "max": 100,
       "guessed": true,
       "attrs": {
         "str": 115,
-        "dex": 95,
+        "dex": 90,
         "int": 50
       },
       "note": "Expensive endgame version. Wepset 1 = ShroudWepset 2 = Sand of the Dunes, Sandblast, Shock and Awe, EviscerateWepset 3 = Engage, WarcryHerald of Ash/Thunder, Berserk, Scavenged Plating = Set 2\nOverwhelming Presence (to help stun) or Time of Need (so you can run temp chains) in Set 1+3 Use Thunder if",
@@ -1323,9 +748,8 @@ module.exports = {
           ]
         ],
         [
-          "Time of Need",
+          "Overwhelming Presence",
           [
-            "Cooldown Recovery II",
             "Cool Headed",
             "Strong Hearted",
             "Her Declaration",
@@ -1852,16 +1276,5 @@ module.exports = {
     }
   ],
   "presetId": "sandblast-master-at-arms",
-  "presetLabel": "Sandblast Master at Arms (Phylaris)",
-  "defence": "armour",
-  "uniqueSlots": {
-    "Headhunter": "Belt",
-    "Morior Invictus": "Body armour",
-    "Uhtred's Chalice": "Mana flask",
-    "Arakaali's Gift": "Charm",
-    "For Utopia": "Charm",
-    "Constricting Command": "Helmet",
-    "Greentusk": "One-hand sword",
-    "Svalinn": "Tower shield"
-  }
+  "presetLabel": "Sandblast Master at Arms (Phylaris)"
 };

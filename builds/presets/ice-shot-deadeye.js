@@ -7,9 +7,9 @@ module.exports = {
   "accent": "#5fb8e8",
   "className": "Ranger",
   "ascendancy": "Deadeye",
-  "title": "Ice Shot Deadeye Leveling Guide by Fubgun",
+  "title": "Ice Shot Deadeye (Fubgun)",
   "author": "",
-  "url": "https://mobalytics.gg/poe-2/builds/ice-shot-deadeye-leveling-guide",
+  "url": "https://mobalytics.gg/poe-2/builds/ice-shot-deadeye",
   "urls": [
     "https://mobalytics.gg/poe-2/builds/ice-shot-deadeye-leveling-guide",
     "https://mobalytics.gg/poe-2/builds/ice-shot-deadeye"
@@ -1173,8 +1173,7 @@ module.exports = {
             "Ice Bite II",
             "Heavy Projectiles II",
             "Fork"
-          ],
-          "set1"
+          ]
         ],
         [
           "Snipe",
@@ -1184,8 +1183,7 @@ module.exports = {
             "Elemental Focus",
             "Window of Opportunity II",
             "Heavy Projectiles II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Tornado Shot",
@@ -1193,8 +1191,7 @@ module.exports = {
             "Prolonged Duration II",
             "Overabundance II",
             "Durability"
-          ],
-          "set1"
+          ]
         ],
         [
           "Ice-Tipped Arrows",
@@ -1203,8 +1200,7 @@ module.exports = {
             "Elemental Armament II",
             "Short Fuse I",
             "Longshot II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Freezing Mark",
@@ -1213,8 +1209,7 @@ module.exports = {
             "Charged Mark",
             "Eternal Mark",
             "Prolonged Duration II"
-          ],
-          "set2"
+          ]
         ],
         [
           "Barrage",
@@ -1222,8 +1217,7 @@ module.exports = {
             "Cooldown Recovery II",
             "Perpetual Charge",
             "Rapid Casting II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Herald of Ice",
@@ -1460,8 +1454,7 @@ module.exports = {
             "Rapid Attacks II",
             "Fork",
             "Heavy Projectiles II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Snipe",
@@ -1471,8 +1464,7 @@ module.exports = {
             "Elemental Focus",
             "Window of Opportunity II",
             "Heavy Projectiles II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Blazing Vortex",
@@ -1481,8 +1473,7 @@ module.exports = {
             "Cooldown Recovery II",
             "Durability II",
             "Concentrated Area"
-          ],
-          "set2"
+          ]
         ],
         [
           "Ice-Tipped Arrows",
@@ -1491,8 +1482,7 @@ module.exports = {
             "Elemental Armament II",
             "Short Fuse I",
             "Longshot II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Freezing Mark",
@@ -1501,8 +1491,7 @@ module.exports = {
             "Charged Mark",
             "Eternal Mark",
             "Prolonged Duration II"
-          ],
-          "set2"
+          ]
         ],
         [
           "Barrage",
@@ -1510,8 +1499,7 @@ module.exports = {
             "Cooldown Recovery II",
             "Perpetual Charge",
             "Rapid Casting II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Herald of Ice",
@@ -1760,8 +1748,7 @@ module.exports = {
             "Rapid Attacks II",
             "Fork",
             "Heavy Projectiles II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Snipe",
@@ -1771,8 +1758,7 @@ module.exports = {
             "Elemental Focus",
             "Window of Opportunity II",
             "Heavy Projectiles II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Blazing Vortex",
@@ -1781,8 +1767,7 @@ module.exports = {
             "Cooldown Recovery II",
             "Durability II",
             "Concentrated Area"
-          ],
-          "set2"
+          ]
         ],
         [
           "Ice-Tipped Arrows",
@@ -1791,8 +1776,7 @@ module.exports = {
             "Elemental Armament II",
             "Short Fuse I",
             "Longshot II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Freezing Mark",
@@ -1801,8 +1785,7 @@ module.exports = {
             "Charged Mark",
             "Eternal Mark",
             "Prolonged Duration II"
-          ],
-          "set2"
+          ]
         ],
         [
           "Barrage",
@@ -1810,8 +1793,7 @@ module.exports = {
             "Cooldown Recovery II",
             "Perpetual Charge",
             "Rapid Casting II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Herald of Ice",
@@ -2077,8 +2059,7 @@ module.exports = {
             "Rapid Attacks II",
             "Fork",
             "Heavy Projectiles II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Snipe",
@@ -2088,8 +2069,7 @@ module.exports = {
             "Elemental Focus",
             "Window of Opportunity II",
             "Heavy Projectiles II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Blazing Vortex",
@@ -2099,8 +2079,7 @@ module.exports = {
             "Durability II",
             "Concentrated Area",
             "Rapid Attacks II"
-          ],
-          "set2"
+          ]
         ],
         [
           "Barrage",
@@ -2108,8 +2087,7 @@ module.exports = {
             "Cooldown Recovery II",
             "Perpetual Charge",
             "Rapid Casting II"
-          ],
-          "set1"
+          ]
         ],
         [
           "Freezing Mark",
@@ -2118,8 +2096,7 @@ module.exports = {
             "Charged Mark",
             "Eternal Mark",
             "Prolonged Duration II"
-          ],
-          "set2"
+          ]
         ],
         [
           "Frost Bomb",
@@ -2128,8 +2105,7 @@ module.exports = {
             "Prolonged Duration II",
             "Magnified Area II",
             "Efficiency II"
-          ],
-          "set2"
+          ]
         ],
         [
           "Herald of Ice",
@@ -2448,5 +2424,14 @@ module.exports = {
   ],
   "presetId": "ice-shot-deadeye",
   "presetLabel": "Ice Shot Deadeye (Fubgun 1.0 leveling + endgame)",
-  "defence": "evasion"
+  "defence": "evasion",
+  "uniqueSlots": {
+    "Lavianga's Spirits": "Mana flask",
+    "The Flame of Hope": "Bow",
+    "Nascent Hope": "Charm",
+    "The Fall of the Axe": "Charm",
+    "Headhunter": "Belt",
+    "Pragmatism": "Body armour",
+    "Rite of Passage": "Charm"
+  }
 };

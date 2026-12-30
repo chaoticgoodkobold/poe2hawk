@@ -26,9 +26,9 @@ module.exports = {
     "res_cold": 1.2,
     "res_lightning": 1.2,
     "res_chaos": 0.8,
-    "str": 0.7142857142857143,
-    "dex": 0.6285714285714286,
-    "int": 0.8571428571428572,
+    "str": 0.7243243243243244,
+    "dex": 0.6162162162162163,
+    "int": 0.8594594594594596,
     "ms": 4,
     "attack_speed": 0,
     "cast_speed": 3,
@@ -55,29 +55,29 @@ module.exports = {
     "mana_kill": 3,
     "phys_pct_global": 0.8,
     "ele_atk_pct": 0,
-    "lightning_pct": 0.3,
-    "cold_pct": 0.3,
-    "fire_pct": 0.5142857142857142,
-    "chaos_pct": 0.5142857142857142,
+    "lightning_pct": 0.4914893617021276,
+    "cold_pct": 0.3957446808510638,
+    "fire_pct": 0.5872340425531914,
+    "chaos_pct": 0.4914893617021276,
     "proj_speed": 0,
     "bow_dmg": 0,
     "arm_ele": 1,
-    "arm_flat": 0.14142857142857143,
-    "arm_pct": 0.5657142857142857,
-    "eva_flat": 0.10285714285714287,
-    "eva_pct": 0.4114285714285715,
-    "es_flat": 0.34285714285714286,
-    "es_pct": 0.6857142857142857,
-    "base_armour": 0.09428571428571429,
-    "base_evasion": 0.06857142857142857,
-    "base_es": 0.16457142857142856
+    "arm_flat": 0.14594594594594595,
+    "arm_pct": 0.5837837837837838,
+    "eva_flat": 0.0972972972972973,
+    "eva_pct": 0.3891891891891892,
+    "es_flat": 0.3445945945945946,
+    "es_pct": 0.6891891891891893,
+    "base_armour": 0.0972972972972973,
+    "base_evasion": 0.06486486486486487,
+    "base_es": 0.1654054054054054
   },
   "dpsWeights": {
     "phys": 1,
-    "lightning": 0.25,
-    "cold": 0.25,
-    "fire": 0.42857142857142855,
-    "chaos": 0.42857142857142855,
+    "lightning": 0.40957446808510634,
+    "cold": 0.32978723404255317,
+    "fire": 0.48936170212765956,
+    "chaos": 0.40957446808510634,
     "ele": 0.6
   },
   "uniques": [
@@ -89,6 +89,15 @@ module.exports = {
     "Sine Aequo",
     "Cradle of Blood"
   ],
+  "uniqueSlots": {
+    "Empire's Grasp": "Gloves",
+    "Screamcatcher": "Staff",
+    "Reverie": "Body armour",
+    "Uhtred's Chalice": "Mana flask",
+    "Arakaali's Gift": "Charm",
+    "Sine Aequo": "Gloves",
+    "Cradle of Blood": "Mana flask"
+  },
   "vendor": [],
   "quests": [
     [
@@ -2435,7 +2444,7 @@ module.exports = {
       "key": "https://mobalytics.gg/poe-2/profile/shiny-sun-7gp08s/builds/d638d2ab-775e-4b6d-92ac-1d3a108ec09e#T15 Update 3 (High Budget)",
       "name": "T15 Update 3 (High Budget)",
       "min": 83,
-      "max": 100,
+      "max": 83,
       "guessed": true,
       "attrs": {
         "str": 50,
@@ -2941,9 +2950,542 @@ module.exports = {
           ]
         ]
       }
+    },
+    {
+      "key": "https://mobalytics.gg/poe-2/profile/shiny-sun-7gp08s/builds/d638d2ab-775e-4b6d-92ac-1d3a108ec09e#T15 Update 4 (High Budget)",
+      "name": "T15 Update 4 (High Budget)",
+      "min": 84,
+      "max": 100,
+      "guessed": true,
+      "attrs": {
+        "str": 60,
+        "dex": 40,
+        "int": 85
+      },
+      "note": "The expensive version of T15, as of Build Update 4 (25-Dec-2026). Same button, same playstyle. Come here when the normal T15 tab feels good and you have Divines to spend. Not ready for Uul-Netol's Embrace? Use Breaking Pin instead, see Skill Gems.MapsJust Bone Cage in Demon Form.Tough enemiesCradle ",
+      "gems": [
+        [
+          "Covenant of Beidat",
+          [
+            "Prolonged Duration II",
+            "Efficiency II",
+            "Magnified Area II"
+          ]
+        ],
+        [
+          "Demon Form",
+          [
+            "Second Wind III",
+            "Cooldown Recovery II"
+          ]
+        ],
+        [
+          "Demon Magus",
+          [
+            "Detonate Dead",
+            "Gorge",
+            "Corpse Conservation",
+            "Zenith II",
+            "Spell Cascade"
+          ]
+        ],
+        [
+          "Unleash",
+          []
+        ],
+        [
+          "Eternal Screams",
+          [
+            "Zenith I",
+            "Heft",
+            "Pure Brutality",
+            "Physical Mastery",
+            "Bone Shrapnel"
+          ]
+        ],
+        [
+          "Rite of Restoration",
+          [
+            "Cooldown Recovery II",
+            "Prolonged Duration II",
+            "Magnified Area II",
+            "Uhtreds Rite"
+          ]
+        ],
+        [
+          "Sigil of Power",
+          [
+            "Rapid Casting II",
+            "Prolonged Duration II",
+            "Cooldown Recovery II"
+          ]
+        ],
+        [
+          "Blasphemy",
+          [
+            "Temporal Chains",
+            "Ritualistic Curse",
+            "Magnified Area II",
+            "Slow Potency",
+            "Herbalism II"
+          ]
+        ],
+        [
+          "Bone Cage",
+          [
+            "Spell Cascade",
+            "Zenith II",
+            "Ataluis Bloodletting",
+            "Uul Netols Embrace",
+            "Astral Projection"
+          ]
+        ],
+        [
+          "Ravenous Swarm",
+          [
+            "Armour Demolisher II",
+            "Rapid Attacks II",
+            "Magnified Area II",
+            "Maim",
+            "Rage III"
+          ]
+        ],
+        [
+          "Scavenged Plating",
+          [
+            "Prolonged Duration II",
+            "Physical Mastery",
+            "Warm Blooded"
+          ]
+        ],
+        [
+          "Elemental Conflux",
+          []
+        ],
+        [
+          "Archmage",
+          []
+        ]
+      ],
+      "passives": [
+        "Price of Freedom",
+        "Heavy Drinker",
+        "Cruel Methods",
+        "Hard to Kill",
+        "Oasis",
+        "Unwavering Stance",
+        "Tempered Defences",
+        "Heavy Armour",
+        "Constricting",
+        "Conall the Hunted",
+        "Jagged Shards",
+        "Sacrificial Blood",
+        "Cruel Fate",
+        "The Molten One's Gift",
+        "Swift Claw",
+        "Barbaric Strength",
+        "Dispatch Foes",
+        "Sharpened Claw",
+        "Multitasking",
+        "Volatile Catalyst",
+        "Prolonged Assault",
+        "Chronomancy",
+        "Tides of Change",
+        "All For One"
+      ],
+      "ascendancy": [
+        "Vassal of K'Tash",
+        "Infernal Covenant",
+        "Demonic Possession",
+        "Mastered Darkness"
+      ],
+      "gear": {
+        "amulet": [
+          "+3 to Level of all Spell Skills",
+          "48% increased Spell Damage",
+          "+50 to Spirit",
+          "24% increased Cast Speed",
+          "+30% to Lightning Resistance",
+          "20% to Maximum Quality"
+        ],
+        "belt": [
+          "+351 to Armour",
+          "+124 to maximum Mana",
+          "40% increased Flask Life Recovery rate",
+          "+45% to Fire Resistance",
+          "+45% to Cold Resistance",
+          "Legacy of Diamond"
+        ],
+        "body": [
+          "U:Reverie"
+        ],
+        "boots": [
+          "+159 to Armour",
+          "+45% to Fire Resistance",
+          "35% increased Movement Speed",
+          "67% increased Armour",
+          "+23% to Chaos Resistance",
+          "+43% of Armour also applies to Elemental Damage"
+        ],
+        "gloves": [
+          "U:Sine Aequo"
+        ],
+        "helmet": [
+          "29% increased Critical Hit Chance",
+          "+127 to Armour",
+          "100% increased Armour",
+          "38% increased Armour",
+          "+32 to maximum Mana",
+          "+43% of Armour also applies to Elemental Damage",
+          "+35% to Lightning Resistance"
+        ],
+        "ring": [
+          "28% increased Cold Damage",
+          "+139 to maximum Life",
+          "+89 to maximum Mana",
+          "16% increased Cast Speed",
+          "+16% to all Elemental Resistances",
+          "+35% to Cold Resistance"
+        ]
+      },
+      "tree": {
+        "main": [
+          4739,
+          18845,
+          1755,
+          41965,
+          51184,
+          47555,
+          53697,
+          3041,
+          19240,
+          46358,
+          50423,
+          38856,
+          49357,
+          32194,
+          55933,
+          22558,
+          51052,
+          22616,
+          17468,
+          53405,
+          16090,
+          50302,
+          63470,
+          9908,
+          15484,
+          27373,
+          16725,
+          36629,
+          51921,
+          13241,
+          48670,
+          51299,
+          7922,
+          45962,
+          48589,
+          15617,
+          41646,
+          14091,
+          23993,
+          42981,
+          11753,
+          7628,
+          28370,
+          11916,
+          50609,
+          63526,
+          49657,
+          58109,
+          14340,
+          26786,
+          42250,
+          16484,
+          18923,
+          61976,
+          7526,
+          25100,
+          54811,
+          57703,
+          16845,
+          14540,
+          63114,
+          21387,
+          53719,
+          27082,
+          3446,
+          62498,
+          7716,
+          11786,
+          29447,
+          18157,
+          59777,
+          10362,
+          10830,
+          59589,
+          14654,
+          30979,
+          44733,
+          1433,
+          15782,
+          46628,
+          44872,
+          11248,
+          48387,
+          34415,
+          55422,
+          54640,
+          27900,
+          60028,
+          40377,
+          46318,
+          32964,
+          34617,
+          344,
+          22314,
+          51968,
+          51335
+        ],
+        "asc": [
+          23880,
+          13174,
+          63484,
+          18158,
+          64379,
+          25239,
+          63894,
+          61267
+        ],
+        "attr": [
+          [
+            1433,
+            "s"
+          ],
+          [
+            6744,
+            "s"
+          ],
+          [
+            7526,
+            "s"
+          ],
+          [
+            7628,
+            "s"
+          ],
+          [
+            10156,
+            "s"
+          ],
+          [
+            11248,
+            "s"
+          ],
+          [
+            14340,
+            "s"
+          ],
+          [
+            14654,
+            "s"
+          ],
+          [
+            15782,
+            "s"
+          ],
+          [
+            16484,
+            "s"
+          ],
+          [
+            18923,
+            "s"
+          ],
+          [
+            21387,
+            "s"
+          ],
+          [
+            24922,
+            "s"
+          ],
+          [
+            26786,
+            "s"
+          ],
+          [
+            27082,
+            "s"
+          ],
+          [
+            28370,
+            "s"
+          ],
+          [
+            30979,
+            "s"
+          ],
+          [
+            42250,
+            "s"
+          ],
+          [
+            44872,
+            "s"
+          ],
+          [
+            51299,
+            "s"
+          ],
+          [
+            53719,
+            "s"
+          ],
+          [
+            59777,
+            "s"
+          ],
+          [
+            61976,
+            "s"
+          ],
+          [
+            62498,
+            "s"
+          ],
+          [
+            63526,
+            "s"
+          ],
+          [
+            3041,
+            "d"
+          ],
+          [
+            19240,
+            "d"
+          ],
+          [
+            32194,
+            "d"
+          ],
+          [
+            46358,
+            "d"
+          ],
+          [
+            46628,
+            "d"
+          ],
+          [
+            47555,
+            "d"
+          ],
+          [
+            49357,
+            "d"
+          ],
+          [
+            3446,
+            "i"
+          ],
+          [
+            13241,
+            "i"
+          ],
+          [
+            16725,
+            "i"
+          ],
+          [
+            16845,
+            "i"
+          ],
+          [
+            17468,
+            "i"
+          ],
+          [
+            22558,
+            "i"
+          ],
+          [
+            22616,
+            "i"
+          ],
+          [
+            27373,
+            "i"
+          ],
+          [
+            36629,
+            "i"
+          ],
+          [
+            38856,
+            "i"
+          ],
+          [
+            41646,
+            "i"
+          ],
+          [
+            44733,
+            "i"
+          ],
+          [
+            48670,
+            "i"
+          ],
+          [
+            49657,
+            "i"
+          ],
+          [
+            50423,
+            "i"
+          ],
+          [
+            51052,
+            "i"
+          ],
+          [
+            51921,
+            "i"
+          ],
+          [
+            53405,
+            "i"
+          ],
+          [
+            53697,
+            "i"
+          ],
+          [
+            54811,
+            "i"
+          ],
+          [
+            55933,
+            "i"
+          ],
+          [
+            57703,
+            "i"
+          ],
+          [
+            58109,
+            "i"
+          ],
+          [
+            63114,
+            "i"
+          ]
+        ]
+      }
     }
   ],
   "presetId": "bone-cage-infernalist",
-  "presetLabel": "Bone Cage Infernalist (MazBro, 1 button)",
-  "defence": "es"
+  "presetLabel": "Bone Cage Infernalist (MazBro, 1 button)"
 };
