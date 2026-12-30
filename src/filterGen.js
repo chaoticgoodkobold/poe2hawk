@@ -10,6 +10,8 @@ const JEWELRY_CLASSES = '"Amulets" "Belts" "Rings"';
 const GEAR_CLASSES = '"Body Armours" "Boots" "Bows" "Bucklers" "Crest Shields" "Crossbows" "Daggers" "Foci" "Gloves" "Helmets" "One Hand Maces" ' +
   '"One Hand Swords" "Quarterstaves" "Quivers" "Sceptres" "Spears" "Staves" "Talismans" "Targes" "Tower Shields" "Traps" "Two Hand Maces" "Two Hand Swords" "Wands"';
 const DEF_KEY = { armour: 'BaseArmour', evasion: 'BaseEvasion', es: 'BaseEnergyShield', energy_shield: 'BaseEnergyShield' };
+// hybrid defences (e.g. the Druid's Armour and Energy Shield bodies) as two keys
+const DEF_PAIR = { armour_es: ['BaseArmour', 'BaseEnergyShield'], armour_evasion: ['BaseArmour', 'BaseEvasion'], evasion_es: ['BaseEvasion', 'BaseEnergyShield'] };
 const SHARED = { rgb: [205, 160, 255], name: 'Purple' };
 // Off-hand item classes as the builds name them, mapped to the class names the game's filter uses.
 const OFFHAND_CLASSES = { Shields: ['Crest Shields', 'Tower Shields', 'Targes'], 'Crest Shields': ['Crest Shields'], 'Tower Shields': ['Tower Shields'], Targes: ['Targes'], Bucklers: ['Bucklers'], Foci: ['Foci'] };
@@ -61,7 +63,7 @@ function duoLayer(players) {
   const out = [];
   const ps = players.map((p, i) => ({
     label: p.label || 'P' + (i + 1), cls: p.className || '', rgb: p.rgb || hexToRgb(p.accent),
-    def: DEF_KEY[p.defence] || null,
+    def: DEF_KEY[p.defence] || null, pair: DEF_PAIR[p.defence] || null,
     weapons: [...new Set(Object.entries(p.weaponClasses || {}).filter(([, role]) => role !== 'offhand').map(([c]) => c).concat(p.squire ? ['Quarterstaves'] : []))],
     offhands: [...new Set(Object.entries(p.weaponClasses || {}).filter(([, role]) => role === 'offhand').flatMap(([c]) => OFFHAND_CLASSES[c] || []))],
     sound: [1, 3, 4, 6][i] || 3
@@ -104,16 +106,26 @@ function duoLayer(players) {
   for (const rare of [true]) {
     const rar = 'Rarity Rare';
     const extra = [];
-    // hybrid bases: each pair of characters with different defence types; the earlier character colours the text
+    // characters who wear a hybrid base (Armour and Energy Shield, ...) get those bases first
+    const ALLK = ['BaseArmour', 'BaseEvasion', 'BaseEnergyShield'];
+    const pairs = {};
+    ps.filter((p) => p.pair).forEach((p) => { const k = p.pair.join('+'); (pairs[k] = pairs[k] || []).push(p); });
+    for (const k of Object.keys(pairs)) {
+      const who = pairs[k], keys = k.split('+'), third = ALLK.filter((x) => !keys.includes(x));
+      out.push(block('duo: ' + who.map((p) => p.label).join(' and ') + ' hybrid armour', [rar, 'Class == ' + ARMOUR_CLASSES].concat(keys.map((x) => x + ' > 0'), third.map((x) => x + ' 0')), who.length > 1 ? style2(who[0], who[1], who[0].sound) : style(who[0].rgb, who[0].name, true, who[0].sound)));
+    }
+    // other hybrid bases: each pair of characters with different single defence types; the earlier one colours the text
     for (let a = 0; a < ps.length; a++) for (let b = a + 1; b < ps.length; b++) {
-      const A = ps[a], B = ps[b]; if (!A.def || !B.def || A.def === B.def) continue;
+      const A = ps[a], B = ps[b]; if (!A.def || !B.def || A.def === B.def || A.pair || B.pair) continue;
       out.push(block('duo: hybrid armour for ' + A.label + ' and ' + B.label, [rar, 'Class == ' + ARMOUR_CLASSES, A.def + ' > 0', B.def + ' > 0'], style2(A, B, A.sound)));
     }
-    for (const p of ps) {
-      if (!p.def) continue;
-      const others = defs.filter((d) => d !== p.def);
-      const conds = [rar, 'Class == ' + ARMOUR_CLASSES, p.def + ' > 0'].concat(defs.length > 1 && ps.length > 1 ? others.map((d) => d + ' 0') : [], extra);
-      out.push(block('duo: ' + p.label + ' ' + p.cls + ' armour ' + (rare ? 'rare' : 'magic'), conds, style(p.rgb, p.name, rare, p.sound)));
+    // single defence bases: one rule per defence type; two characters on the same type share it (second one as the border)
+    const single = ps.filter((p) => p.def && !p.pair);
+    const sdefs = [...new Set(single.map((p) => p.def))];
+    for (const d of sdefs) {
+      const who = single.filter((p) => p.def === d);
+      const conds = [rar, 'Class == ' + ARMOUR_CLASSES, d + ' > 0'].concat(ps.length > 1 ? ALLK.filter((x) => x !== d).map((x) => x + ' 0') : [], extra);
+      out.push(block('duo: ' + who.map((p) => p.label + ' ' + p.cls).join(' and ') + ' armour rare', conds, who.length > 1 ? style2(who[0], who[1], who[0].sound) : style(who[0].rgb, who[0].name, rare, who[0].sound)));
     }
   }
 
