@@ -41,6 +41,57 @@ function localStorageSafe(k, v) {
   try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (_) { return null; }
 }
 
+// ---------- loot filter settings ----------
+let lfDraft = null;
+function lfSend() { act({ type: 'lootFilter', lf: lfDraft }); }
+function renderLootFilter() {
+  const lf = (S.filter || {}).lf; if (!lf || !$('lfBody')) return;
+  if (!lfDraft) lfDraft = { cutoff: lf.cutoff, rows: lf.rows.map((r) => ({ src: r.src, weapons: r.weapons.slice(), defence: r.defence, color: r.color })) };
+  // a row whose source just changed takes its gear types from the overlay once the overlay has them
+  lfDraft.rows.forEach((r, k) => { const sv = lf.rows[k]; if (!r.weapons && sv && sv.src === r.src) { r.weapons = sv.weapons.slice(); r.defence = sv.defence; } });
+  const view = lfDraft.rows.map((r, k) => { const sv = lf.rows[k] && lf.rows[k].src === r.src ? lf.rows[k] : {}; return Object.assign({ weapons: [], auto: '#c9a0ff' }, sv, JSON.parse(JSON.stringify(r)), { weapons: r.weapons || sv.weapons || [] }); });
+  const groups = [...new Set(lf.sources.map((s) => s.group))];
+  const srcSel = (r, k) => '<select class="lfsrc" data-k="' + k + '">' + groups.map((g) => '<optgroup label="' + esc(g) + '">' + lf.sources.filter((s) => s.group === g).map((s) => '<option value="' + esc(s.id) + '"' + (s.id === r.src ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</optgroup>').join('') + '</select>';
+  const rows = view.map((r, k) => {
+    // colours by class name: the page's security rules block inline styles
+    const sw = '<span class="lfsw lc-auto' + (!r.color ? ' on' : '') + '" data-act="lfColor" data-k="' + k + '" data-c="" title="The build\'s own colour">A</span>' +
+      Object.keys(lf.colors).map((n) => '<span class="lfsw lc-' + n + (r.color === n ? ' on' : '') + '" data-act="lfColor" data-k="' + k + '" data-c="' + n + '" title="' + n + '"></span>').join('');
+    const def = '<select class="lfdef" data-k="' + k + '">' + Object.entries(lf.defences).map(([v, n]) => '<option value="' + v + '"' + (v === r.defence ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>';
+    const wpn = lf.weapons.map((w) => '<button class="mini lfw' + (r.weapons.includes(w) ? ' on' : '') + '" data-act="lfWeapon" data-k="' + k + '" data-w="' + esc(w) + '">' + esc(w) + '</button>').join('');
+    return '<div class="lfrow"><div class="lfhead"><b>' + (k + 1) + '</b> ' + srcSel(r, k) + (view.length > 1 ? ' <button class="mini" data-act="lfRemove" data-k="' + k + '" title="Remove">x</button>' : '') + '</div>' +
+      '<div class="lfline"><span class="sl">Colour</span>' + sw + '</div><div class="lfline"><span class="sl">Armour</span>' + def + '</div><div class="lfline"><span class="sl">Weapons</span><span class="lfws">' + wpn + '</span></div></div>';
+  }).join('');
+  const cut = '<div class="lfline"><span class="sl">Green highlight</span><button class="mini' + (lfDraft.cutoff === 'divine' ? ' on' : '') + '" data-act="lfCut" data-c="divine">1 Divine and up</button> <button class="mini' + (lfDraft.cutoff === 'exalted' ? ' on' : '') + '" data-act="lfCut" data-c="exalted">1 Exalted and up</button> <span class="dim">Exalted shows a lot more green</span></div>';
+  if (document.activeElement !== $('lfNameIn')) $('lfNameIn').value = lf.name;
+  const fs_ = S.filter || {};
+  $('lfNote').innerHTML = fs_.error ? '<span class="bad">' + esc(fs_.error) + '</span>' :
+    'In game: Options &gt; Game, pick <b>' + esc(lf.name) + '</b> as the item filter' + (lf.isNew ? ' (once, it is new)' : '') + ', then press reload after each change here.';
+  $('lfBody').innerHTML = rows + '<div class="lfline">' + (view.length < 4 ? '<button class="mini" data-act="lfAdd">Add a character</button> ' : '') + (lf.custom ? '<button class="mini" data-act="lfReset" title="Back to just your builds, default colours, 1 Divine">Reset to my builds</button>' : '') + '</div>' + cut;
+}
+document.addEventListener('change', (e) => {
+  const t = e.target; if (!lfDraft || !t.closest('#lfBody')) return;
+  const r = lfDraft.rows[+t.dataset.k]; if (!r) return;
+  if (t.classList.contains('lfsrc')) { r.src = t.value; delete r.weapons; delete r.defence; lfSend(); renderLootFilter(); } // a new source brings its own gear types
+  else if (t.classList.contains('lfdef')) { r.defence = t.value; lfSend(); }
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, k = +b.dataset.k;
+  if (a === 'lfOpen') { lfDraft = null; $('settingsBox').classList.add('hidden'); $('lfBox').classList.remove('hidden'); renderLootFilter(); return; }
+  if (a === 'lfClose') { $('lfBox').classList.add('hidden'); lfDraft = null; return; }
+  if (a === 'lfName') { act({ type: 'filterName', name: $('lfNameIn').value }); $('lfNameIn').blur(); return; }
+  if (!/^lf/.test(a) || !lfDraft) return;
+  const r = lfDraft.rows[k];
+  if (a === 'lfColor' && r) r.color = b.dataset.c || undefined;
+  else if (a === 'lfWeapon' && r) { const w = b.dataset.w; r.weapons = r.weapons.includes(w) ? r.weapons.filter((x) => x !== w) : r.weapons.concat(w); }
+  else if (a === 'lfRemove') lfDraft.rows.splice(k, 1);
+  else if (a === 'lfAdd') { const used = new Set(lfDraft.rows.map((x) => x.src)); const s = ((S.filter || {}).lf.sources || []).find((x) => !used.has(x.id) && !/^slot/.test(x.id)); lfDraft.rows.push({ src: s ? s.id : 'class:warrior' }); lfSend(); renderLootFilter(); return; }
+  else if (a === 'lfCut') lfDraft.cutoff = b.dataset.c;
+  else if (a === 'lfReset') { act({ type: 'lootFilter', lf: null }); lfDraft = null; setTimeout(renderLootFilter, 300); return; }
+  else return;
+  lfSend(); renderLootFilter();
+});
+
 // ---------- buttons ----------
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
@@ -527,7 +578,7 @@ function render() {
     ' <button class="mini" data-act="refreshGuides">Refresh</button>';
   const fs_ = S.filter || {};
   $('filterRow').innerHTML = 'Loot filter: ' + (fs_.error ? '<span class="bad">' + esc(fs_.error) + '</span>' : fs_.at ? 'saved ' + ago(fs_.at) : fs_.path ? 'up to date' : 'not saved yet') +
-    ' <button class="mini" data-act="filter" title="Writes PoE2 Build Overlay.filter to Documents\\My Games\\Path of Exile 2">Update now</button>' +
+    ' <button class="mini" data-act="filter" title="Writes ' + esc(fs_.name || 'Hawk Filter') + '.filter to Documents\\My Games\\Path of Exile 2">Update now</button>' +
     ' <button class="mini" data-act="filterAuto">Auto: ' + (fs_.auto ? 'on' : 'off') + '</button>';
   $('keys').textContent = DASH
     ? S.hotkeys.visible + ': show / hide  ·  tray icon: move to next monitor'
@@ -2368,6 +2419,7 @@ window.overlay.onState((s) => {
   S = s;
   if (phaseChanged) viewIdx = null;
   render();
+  if ($('lfBox') && !$('lfBox').classList.contains('hidden')) renderLootFilter();
 });
 
 window.overlay.onItem((ev) => {

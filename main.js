@@ -647,7 +647,7 @@ function push(i) {
     interact: isDash() ? true : interact, mode: isTable() ? 'dashboard' : state.mode, table: isTable() ? { tab: tableUi.tab === 'main' ? tableMain() : tableUi.tab, main: tableMain(), scale: tableScale() } : null,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
     partner: partnerView(i),
-    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false }, filterStatus), ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
+    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false, lf: lfView() }, filterStatus), ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
     loot: lootView(), zoneInfo: zoneView(i), lastRecap: state.lastRecap && !state.lastRecap.seen ? state.lastRecap : null, recapNow: recapView()
   });
 }
@@ -1506,6 +1506,8 @@ ipcMain.on('action', (e, a) => {
     case 'changeBuild': changeBuild(i, a.urls, a.preset); return;
     case 'pickBuild': pickBuild(i, a.id); return;
     case 'filterAuto': state.filterAuto = state.filterAuto === false; break;
+    case 'lootFilter': lfSave(a.lf); saveState(); pushAll(); setTimeout(() => writeFilter(false), 300); return;
+    case 'filterName': state.filterName = cleanFilterName(a.name); saveState(); pushAll(); setTimeout(() => writeFilter(false), 300); return;
     case 'scanGems': scanGems(); return;
     case 'gemPick': {
       if (gemPick) {
@@ -1743,7 +1745,19 @@ function guessDefence(b) {
   const top = ['str', 'dex', 'int'].sort((x, y) => (a[y] || 0) - (a[x] || 0))[0];
   return { str: 'armour', dex: 'evasion', int: 'es' }[top];
 }
-function filterPath() { return HEADLESS ? path.join(process.env.OVERLAY_SNAP, 'PoE2 Build Overlay.filter') : path.join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'PoE2 Build Overlay.filter'); } // test runs never touch the real filter
+// The filter's name is the player's pick, "Hawk Filter" by default (Al, Dec 30). Cleaned so it is always a valid file name.
+const FILTER_DEFAULT_NAME = 'Hawk Filter';
+function cleanFilterName(n) {
+  const c = String(n || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/\.filter$/i, '').replace(/[. ]+$/, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(c) || !c ? FILTER_DEFAULT_NAME : c;
+}
+function filterName() { return cleanFilterName(state.filterName); }
+function filterDir() { return HEADLESS ? process.env.OVERLAY_SNAP : path.join(app.getPath('documents'), 'My Games', 'Path of Exile 2'); } // test runs never touch the real filter
+function filterPath(name) { return path.join(filterDir(), (name || filterName()) + '.filter'); }
+// only files whose header says the overlay wrote them are ever overwritten or removed
+function overlayMadeFilter(file) {
+  try { const fd = fs.openSync(file, 'r'); const buf = Buffer.alloc(600); fs.readSync(fd, buf, 0, 600, 0); fs.closeSync(fd); return /# PoE2 (Build|Duo) Overlay - duo loot filter/.test(buf.toString('utf8')); } catch (_) { return false; }
+}
 // NeverSink's base filter: the newest of the bundled copy and the one downloaded from his GitHub.
 // GGG sometimes renames items in a patch, and an old name makes the game reject the whole filter.
 const NS_URL = 'https://raw.githubusercontent.com/NeverSinkDev/NeverSink-PoE2litefilter/main/' + encodeURIComponent("NeverSink's filter 2 - 0-SOFT.filter");
@@ -1796,6 +1810,85 @@ async function fetchHighValue() {
   } catch (_) { return false; }
 }
 
+// ---------- loot filter settings (each friend sets their own; Al, Dec 30) ----------
+// Starts from the builds in the overlay's slots. Friends can change gear types, add characters (a ready-made
+// build or just a class), pick colours, and choose 1 Divine or 1 Exalted for the green highlight.
+const LF_WEAPONS = ['Bows', 'Quivers', 'Crossbows', 'Spears', 'Quarterstaves', 'One Hand Maces', 'Two Hand Maces', 'One Hand Swords', 'Two Hand Swords', 'Daggers', 'Sceptres', 'Wands', 'Staves', 'Talismans', 'Traps', 'Foci', 'Bucklers', 'Shields'];
+const LF_OFFHAND = new Set(['Foci', 'Bucklers', 'Shields']);
+const LF_DEFENCES = { armour: 'Armour', evasion: 'Evasion', es: 'Energy Shield', armour_evasion: 'Armour + Evasion', armour_es: 'Armour + Energy Shield', evasion_es: 'Evasion + Energy Shield' };
+const LF_COLORS = { gold: [255, 196, 50], blue: [80, 150, 255], teal: [40, 220, 190], violet: [190, 120, 255], orange: [255, 140, 60], pink: [255, 110, 190], red: [235, 70, 70], white: [235, 235, 235] };
+// Classes with no ready-made build: their usual defence and starting weapon
+const LF_CLASSES = {
+  warrior: { name: 'Warrior', defence: 'armour', weapons: ['Two Hand Maces', 'One Hand Maces', 'Shields'] },
+  mercenary: { name: 'Mercenary', defence: 'armour_evasion', weapons: ['Crossbows'] },
+  monk: { name: 'Monk', defence: 'evasion_es', weapons: ['Quarterstaves'] },
+  huntress: { name: 'Huntress', defence: 'evasion', weapons: ['Spears', 'Bucklers'] },
+  sorceress: { name: 'Sorceress', defence: 'es', weapons: ['Staves', 'Wands', 'Foci'] },
+  ranger: { name: 'Ranger', defence: 'evasion', weapons: ['Bows', 'Quivers'] },
+  witch: { name: 'Witch', defence: 'es', weapons: ['Wands', 'Sceptres', 'Foci'] },
+  duelist: { name: 'Duelist', defence: 'armour_evasion', weapons: ['One Hand Swords', 'Two Hand Swords', 'Bucklers'] },
+  druid: { name: 'Druid', defence: 'armour_es', weapons: ['Talismans'] }
+};
+const lfRoles = (list) => Object.fromEntries(list.filter((w) => LF_WEAPONS.includes(w)).map((w) => [w, LF_OFFHAND.has(w) ? 'offhand' : w === 'Quivers' ? 'quiver' : 'weapon']));
+function lfState() {
+  const s = state.lootFilter;
+  return { cutoff: s && s.cutoff === 'exalted' ? 'exalted' : 'divine', rows: s && Array.isArray(s.rows) && s.rows.length ? s.rows : BUILDS.map((_, i) => ({ src: 'slot' + i })) };
+}
+function lfBase(src) {
+  let m;
+  const from = (b, label) => ({ label, className: b.className, ascendancy: b.ascendancy, title: b.title, accent: b.accent, defence: guessDefence(b), weaponClasses: b.weaponClasses || {} });
+  if ((m = /^slot(\d)$/.exec(src))) { const b = BUILDS[+m[1]]; return b ? from(b, b.label) : null; }
+  if ((m = /^preset:(.+)$/.exec(src)) && PRESETS[m[1]]) { try { const b = require(PRESETS[m[1]].file); return from(b, b.className); } catch (_) { return null; } }
+  if ((m = /^class:(.+)$/.exec(src)) && LF_CLASSES[m[1]]) { const c = LF_CLASSES[m[1]]; return { label: c.name, className: c.name, title: 'any ' + c.name + ' build', accent: '#c9a0ff', defence: c.defence, weaponClasses: lfRoles(c.weapons) }; }
+  return null;
+}
+function lfSourceName(src) {
+  let m;
+  if ((m = /^slot(\d)$/.exec(src))) { const b = BUILDS[+m[1]]; return b ? 'P' + (+m[1] + 1) + ': ' + (b.title || b.className) : 'P' + (+m[1] + 1) + ' (not set up)'; }
+  if ((m = /^preset:(.+)$/.exec(src)) && PRESETS[m[1]]) return PRESETS[m[1]].name;
+  if ((m = /^class:(.+)$/.exec(src)) && LF_CLASSES[m[1]]) return LF_CLASSES[m[1]].name + ' (any build)';
+  return src;
+}
+function lfPlayers() {
+  return lfState().rows.slice(0, 4).map((r) => {
+    const p = lfBase(r.src); if (!p) return null;
+    if (Array.isArray(r.weapons)) p.weaponClasses = lfRoles(r.weapons);
+    if (r.defence && LF_DEFENCES[r.defence]) p.defence = r.defence;
+    if (r.color && LF_COLORS[r.color]) p.rgb = LF_COLORS[r.color];
+    return p;
+  }).filter(Boolean);
+}
+// what the settings screen shows
+function lfView() {
+  const st = lfState();
+  const rows = st.rows.slice(0, 4).map((r) => {
+    const p = lfBase(r.src) || { weaponClasses: {}, defence: null, accent: '#c9a0ff' };
+    const weapons = Array.isArray(r.weapons) ? r.weapons : Object.keys(p.weaponClasses).filter((w) => LF_WEAPONS.includes(w));
+    return { src: r.src, name: lfSourceName(r.src), weapons, defence: r.defence || p.defence, color: r.color || null, auto: p.accent };
+  });
+  const sources = BUILDS.map((_, i) => ({ id: 'slot' + i, name: lfSourceName('slot' + i), group: 'Your builds' }))
+    .concat(Object.entries(PRESETS).map(([k, pr]) => ({ id: 'preset:' + k, name: pr.name, group: 'Ready-made builds' })))
+    .concat(Object.entries(LF_CLASSES).map(([k, c]) => ({ id: 'class:' + k, name: c.name + ' (any build)', group: 'Just a class' })));
+  return { cutoff: st.cutoff, rows, custom: !!state.lootFilter, name: filterName(), isNew: !!filterStatus.isNew, sources, weapons: LF_WEAPONS, defences: LF_DEFENCES, colors: LF_COLORS };
+}
+function lfSave(lf) {
+  if (!lf) { delete state.lootFilter; return; } // back to "follow my builds"
+  const ok = (src) => /^slot[01]$/.test(src) || (/^preset:/.test(src) && PRESETS[src.slice(7)]) || (/^class:/.test(src) && LF_CLASSES[src.slice(6)]);
+  const rows = (Array.isArray(lf.rows) ? lf.rows : []).filter((r) => r && ok(String(r.src))).slice(0, 4).map((r) => ({
+    src: String(r.src),
+    weapons: Array.isArray(r.weapons) ? r.weapons.filter((w) => LF_WEAPONS.includes(w)) : undefined,
+    defence: LF_DEFENCES[r.defence] ? r.defence : undefined,
+    color: LF_COLORS[r.color] ? r.color : undefined
+  }));
+  state.lootFilter = { cutoff: lf.cutoff === 'exalted' ? 'exalted' : 'divine', rows: rows.length ? rows : BUILDS.map((_, i) => ({ src: 'slot' + i })) };
+}
+// the high value list at the friend's cutoff: 1 Divine keeps only the list's 1 Divine part
+function lfHighValue() {
+  const hv = highValue();
+  if (!hv || lfState().cutoff === 'exalted' || !hv.divine) return hv;
+  return { updated: hv.updated, divine: hv.divine };
+}
+
 function writeFilter(manual) {
   if (manual) { nsChecked = 0; hvChecked = 0; }
   fetchHighValue().then((got) => { if (got) writeFilter(false); });
@@ -1804,16 +1897,26 @@ function writeFilter(manual) {
     if (!BUILDS.length) return;
     const dir = path.dirname(filterPath());
     if (!fs.existsSync(dir)) { filterStatus.error = 'PoE2 filter folder not found'; pushAll(); return; }
-    const players = BUILDS.map((b) => ({ label: b.label, className: b.className, ascendancy: b.ascendancy, title: b.title, accent: b.accent, defence: guessDefence(b), weaponClasses: b.weaponClasses }));
-    const text = filterGen.generate(nsBaseText(), players, highValue());
+    const players = lfPlayers();
+    if (!players.length) return;
+    const text = filterGen.generate(nsBaseText(), players, lfHighValue());
     const strip = (t) => t.replace(/^# Generated:.*$/m, '');
+    const file = filterPath(), name = filterName();
+    if (fs.existsSync(file) && !overlayMadeFilter(file)) { filterStatus.error = 'A filter called "' + name + '" is already there and the overlay did not make it. Pick another name in Customize loot filter.'; pushAll(); return; }
     let old = '';
-    try { old = fs.readFileSync(filterPath(), 'utf8'); } catch (_) {}
-    filterStatus.path = filterPath(); filterStatus.error = null;
+    try { old = fs.readFileSync(file, 'utf8'); } catch (_) {}
+    filterStatus.path = file; filterStatus.name = name; filterStatus.error = null;
     if (strip(old) !== strip(text)) {
-      fs.writeFileSync(filterPath(), text);
+      fs.writeFileSync(file, text);
       filterStatus.at = new Date().toISOString();
-      BUILDS.forEach((_, i) => send(i, 'toast', { text: old ? 'Loot filter updated. Reload it in Options > Game.' : 'Loot filter saved. Pick "PoE2 Build Overlay" in Options > Game.' }));
+      // the filter used to have another name (an older version, or a rename): remove that copy so it can't look current, if the overlay made it
+      const prev = [].concat(state.filterWritten || [], 'PoE2 Build Overlay').filter((n) => n && n !== name);
+      let moved = false;
+      for (const n of [...new Set(prev)]) { const f = filterPath(n); if (fs.existsSync(f) && overlayMadeFilter(f)) { try { fs.unlinkSync(f); moved = true; } catch (_) {} } }
+      const isNew = !old || state.filterWritten !== name;
+      state.filterWritten = name; saveState();
+      filterStatus.isNew = isNew;
+      BUILDS.forEach((_, i) => send(i, 'toast', { text: isNew ? 'Loot filter saved as "' + name + '"' + (moved ? ' (it has a new name)' : '') + '. In game: Options > Game, pick "' + name + '" once.' : 'Loot filter updated. Press reload next to "' + name + '" in Options > Game.' }));
     } else if (manual) {
       filterStatus.at = new Date().toISOString();
       BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Loot filter already up to date' }));

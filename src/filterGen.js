@@ -183,12 +183,13 @@ function highValueLayer(hv, baseText, themeName) {
   return out.join('\n\n');
 }
 
-function header(players, baseVersion) {
+function header(players, baseVersion, hv) {
+  const divOnly = hv && hv.divine && !hv.items && !hv.uniques;
   const who = players.map((p, i) => '#   ' + (p.label || 'P' + (i + 1)) + ': ' + (p.className || '') + (p.ascendancy ? ' (' + p.ascendancy + ')' : '') + ' - ' + (p.title || '')).join('\n');
   return [
     '#===============================================================================================================',
     '# PoE2 Build Overlay - duo loot filter',
-    '# Rare gear is colored by which character it is for. Fits two: text in the best match, border in the other. Lime = worth 1 Exalted and up, bigger and louder from 1 Divine.',
+    '# Rare gear is colored by which character it is for. Fits two: text in the best match, border in the other. ' + (divOnly ? 'Lime = worth 1 Divine and up.' : 'Lime = worth 1 Exalted and up, bigger and louder from 1 Divine.'),
     '# White and blue weapons and armour are hidden.',
     '# Everything else follows NeverSink\'s SOFT filter.',
     who,
@@ -221,7 +222,7 @@ function generate(baseText, players, hv, hvTheme) {
     duoLayer(players),
     ''
   ].join('\n');
-  return header(players, baseVersion) + '\n\n' + lines.slice(0, top).join('\n') + '\n' + hvLayer + lines.slice(top, at).join('\n') + '\n' + layer + '\n' + lines.slice(at).join('\n') + '\n';
+  return header(players, baseVersion, hv) + '\n\n' + lines.slice(0, top).join('\n') + '\n' + hvLayer + lines.slice(top, at).join('\n') + '\n' + layer + '\n' + lines.slice(at).join('\n') + '\n';
 }
 
 module.exports = { generate, duoLayer, highValueLayer, colorName };
