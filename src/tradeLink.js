@@ -44,7 +44,7 @@ function tradeUrl({ league, slot, build, level, targets, resShort }) {
       if (gap > 0 && RES_PSEUDO[el]) resFilters.push({ id: RES_PSEUDO[el], value: { min: Math.min(30, Math.max(10, Math.round(gap / 2))) } });
     }
   }
-  const query = { status: { option: 'online' }, stats: [], filters: {} };
+  const query = { status: { option: 'securable' }, stats: [], filters: {} }; // Instant Buyout listings (Al, Dec 30)
   if (filters.length) query.stats.push({ type: 'count', value: { min: Math.max(1, filters.length - 1) }, filters });
   if (resFilters.length) query.stats.push({ type: 'and', filters: resFilters.slice(0, 2) });
   if (!query.stats.length) query.stats.push({ type: 'and', filters: [] });
