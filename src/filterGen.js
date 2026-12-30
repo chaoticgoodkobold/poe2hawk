@@ -42,7 +42,7 @@ function colorName([r, g, b]) {
 // Al, Dec 30: the text keeps the item's own rarity colour (rare yellow, unique orange) so rarity reads at a glance;
 // the character's colour is the border. One border per item, so gear two characters could use shows the best match only.
 const RARE_TEXT = '255 255 119';
-const UNIQUE_TEXT = '175 96 37';
+const UNIQUE_TEXT = '255 135 35'; // brighter than the game's own unique orange (Al, Dec 30), still clear of rare yellow and the Ranger's gold
 function style(rgb, name, rare, sound) {
   const c = rgb.join(' ');
   if (rare) {
