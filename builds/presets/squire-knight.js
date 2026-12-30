@@ -1,5 +1,6 @@
 // Ready-made preset: Whirling Assault Squire Knight (Duelist) by Ruetoo, imported from Mobalytics on 2026-12-28 (Al asked for it).
 // https://mobalytics.gg/poe-2/builds/ruetoo-whirling-assault-squire-knight  Stages ordered: levelling, swap at 56, Stage 0 from maps (65), then Stage 0, 1, 2 by budget.
+// Endgame gear (Dec 30): the Knight carries Greentusk (a unique, so no rare swords) with a sceptre and a tower shield; the Squire fights with a quarterstaff (Duality, then a rare one). Two Hand Swords (Agnar) were levelling only.
 
 module.exports = {
   "id": "preset-squire-knight",
@@ -16,9 +17,9 @@ module.exports = {
   "classMatch": "Duelist|Knight",
   "style": "melee",
   "weaponClasses": {
-    "One Hand Swords": "offhand",
-    "Two Hand Swords": "weapon",
-    "Sceptres": "weapon"
+    "Sceptres": "weapon",
+    "Shields": "offhand",
+    "Quarterstaves": "weapon"
   },
   "weights": {
     "life": 1,
