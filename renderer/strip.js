@@ -812,13 +812,18 @@ function renderTree(b, idx) {
   const key = pid + ':' + idx + ':' + tv.guide.size + ':' + $('tree').clientHeight;
   $('treeCount').textContent = ph.tree ? '· ' + tv.stageTaken + ' of ' + tv.stageSize + ' taken' + (tv.ahead ? ', next from ' + tv.ahead : '') + (tv.refund.size ? ', ' + tv.refund.size + ' to refund' : '') + (tv.off.size ? ', ' + tv.off.size + ' off guide' : '') : '· no tree for this stage';
   if (tv.key !== key) { tv.key = key; tv.user = false; fitTree(); tv.nextKey = null; }
-  if (tv.takenN != null && tv.taken.size !== tv.takenN) { tv.user = false; tv.nextKey = null; }
-  tv.takenN = tv.taken.size;
+  tv.takenN = tv.taken.size; // taking a point no longer resets the view (hold still)
   tv.routeNow = ph.tree ? treeRoute() : { list: [], edges: [] };
   drawTree();
   // Auto-center on the next passive to take whenever it changes (unless you have moved the view yourself).
   const nk = tv.routeNow.list.map((o) => o.n).join(',') || nextNodes().join(',');
-  if (nk && nk !== tv.nextKey && !tv.user) { tv.nextKey = nk; setTimeout(() => focusNext(true), 500); }
+  // first time on a stage: frame the next points; after that the zoom never changes, and the view only glides over
+  // when the next point is off screen
+  if (nk && nk !== tv.nextKey) {
+    const first = tv.nextKey == null && !tv.user;
+    tv.nextKey = nk;
+    setTimeout(() => (first ? focusNext(true) : panToNext()), 300);
+  }
 }
 
 // Strips: a small, fixed view of the build that is always on screen. Not interactive (the strip is click-through).
@@ -873,6 +878,24 @@ function routeView(w, h) {
   const minGap = () => { let m = 1e9; for (let i = 1; i < ids.length; i++) { const a = TREE.nodes[ids[i - 1]], b = TREE.nodes[ids[i]]; m = Math.min(m, Math.hypot(a[0] - b[0], a[1] - b[1]) * v.scale); } return m; };
   while (ids.length > 3 && minGap() < 22) { ids = ids.slice(0, Math.max(3, Math.ceil(ids.length / 2))); v = fit(ids); }
   return v;
+}
+// Slide (same zoom) so the next points are on screen; does nothing when they already are.
+function panToNext() {
+  const ids = nextNodes(); const { w, h } = treeCanvas(); if (!ids.length || !w) return;
+  const pts = ids.map((n) => TREE.nodes[n]).filter(Boolean); if (!pts.length) return;
+  const m = 50;
+  const off = pts.some((p) => { const [x, y] = toScreen(p[0], p[1], w, h); return x < m || y < m || x > w - m || y > h - m; });
+  if (!off) return;
+  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  const from = { cx: tv.cx, cy: tv.cy }, t0 = performance.now(), dur = 450, my = ++focusAnim;
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const step = (now) => {
+    if (my !== focusAnim) return;
+    const k = reduce ? 1 : 1 - Math.pow(1 - Math.min(1, (now - t0) / dur), 3);
+    tv.cx = from.cx + (cx - from.cx) * k; tv.cy = from.cy + (cy - from.cy) * k; drawTree();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function focusNext(auto) {
   const ids = nextNodes();

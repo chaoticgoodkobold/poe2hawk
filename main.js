@@ -1315,6 +1315,18 @@ function startLog() {
     if (tracker.asc[i] && Array.isArray(p.savedAsc)) for (const n of p.savedAsc) tracker.asc[i].add(n);
   });
   for (const q of state.questAutoSaved || []) questAuto.add(q);
+  // After a full refund, rebuild each player's tree from the log once, so points the log never refunded don't hang around
+  try {
+    const lf = (state.logResume && state.logResume.file) || state.logPath;
+    if (lf && fs.existsSync(lf)) {
+      const txt = fs.readFileSync(lf, 'latin1');
+      state.players.forEach((p, i) => {
+        if (!tracker.taken[i]) return;
+        const r = tracker.rebuildFromLog(txt, i);
+        if (r && p.treeRebuiltAt !== r.since) { tracker.taken[i] = r.nodes; p.savedPassives = [...r.nodes]; p.treeRebuiltAt = r.since; }
+      });
+    }
+  } catch (_) {}
   trackingLive = state.players.some((p) => p.charName);
   lastField = null; lastTown = null;
   resetStats();
@@ -1394,7 +1406,7 @@ ipcMain.on('action', (e, a) => {
       let r = null;
       try { const f = (watcher && watcher.file) || state.logPath; r = tracker.rebuildFromLog(fs.readFileSync(f, 'latin1'), i); } catch (_) {}
       if (!r) { send(i, 'toast', { text: 'No full refund found in the game log, so nothing was changed.' }); return; }
-      tracker.taken[i] = r.nodes; p.savedPassives = [...r.nodes]; p.treeDrift = null; p.treePoints = null;
+      tracker.taken[i] = r.nodes; p.savedPassives = [...r.nodes]; p.treeRebuiltAt = r.since; p.treeDrift = null; p.treePoints = null;
       saveState(); pushAll();
       send(i, 'toast', { text: 'Tree rebuilt from your full refund at ' + r.since + ': ' + r.nodes.size + ' points.' });
       return;

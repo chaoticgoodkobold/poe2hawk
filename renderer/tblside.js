@@ -154,7 +154,16 @@ function tblTree(id) {
   const { w, h } = treeCanvas(id); if (!w || !h) return false;
   const keep = { cx: tv.cx, cy: tv.cy, scale: tv.scale };
   ROUTE_FS = Math.min(1.7, Math.max(1, parseFloat(document.documentElement.style.fontSize) / 14));
-  const RV = routeView(w, h); if (RV) { tv.cx = RV.cx; tv.cy = RV.cy; tv.scale = RV.scale; } else fitTree(id);
+  // board tree: framed once per stage and size; after that the zoom holds and it only slides when the next point is off screen
+  const vk = id + ':' + S.phaseIdx + ':' + w + 'x' + h;
+  TB.views = TB.views || {};
+  let V = TB.views[vk];
+  if (!V) { const RV = routeView(w, h); if (RV) V = { cx: RV.cx, cy: RV.cy, scale: RV.scale }; else { fitTree(id); V = { cx: tv.cx, cy: tv.cy, scale: tv.scale }; } TB.views[vk] = V; }
+  tv.cx = V.cx; tv.cy = V.cy; tv.scale = V.scale;
+  const nx = nextNodes().map((n) => TREE.nodes[n]).filter(Boolean);
+  if (nx.length && nx.some((p) => { const [x, y] = toScreen(p[0], p[1], w, h); return x < 40 || y < 40 || x > w - 40 || y > h - 40; })) {
+    V.cx = tv.cx = nx.reduce((a, p) => a + p[0], 0) / nx.length; V.cy = tv.cy = nx.reduce((a, p) => a + p[1], 0) / nx.length;
+  }
   drawTree(id);
   Object.assign(tv, keep); ROUTE_FS = 1;
   return true;

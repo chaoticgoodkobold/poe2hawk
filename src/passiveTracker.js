@@ -62,7 +62,13 @@ class PassiveTracker {
     }
     if (kind === 'unallocated') {
       const i = this.taken.findIndex((s) => s.has(node));
-      if (i >= 0) this.taken[i].delete(node);
+      if (i >= 0) {
+        this.taken[i].delete(node);
+        // Full refund: once nothing next to the class start is left, nothing else can still be allocated (the game keeps
+        // the tree connected), so leftovers the log never refunded (e.g. another character's old points) go too.
+        const st = this.adj.get(this.starts[i]);
+        if (st && ![...st].some((n) => this.taken[i].has(n))) this.taken[i].clear();
+      }
       return i;
     }
     if (this.taken.some((s) => s.has(node))) return -1;
@@ -94,6 +100,10 @@ PassiveTracker.prototype.rebuildFromLog = function (text, i) {
     if (ev[k].un) { run++; if (run >= 15) { let s = k; while (s > 0 && ev[s - 1].un) s--; start = s; break; } } else run = 0;
   }
   if (start < 0) return null;
+  // the refund must be this player's: it takes back a point next to this class's start
+  let end = start; while (end < ev.length && ev[end].un) end++;
+  const st = this.adj.get(this.starts[i]);
+  if (!st || !ev.slice(start, end).some((e) => st.has(this.sid[e.id]))) return null;
   const set = new Set();
   for (const e of ev.slice(start)) {
     const node = this.sid[e.id]; if (node == null) continue;
