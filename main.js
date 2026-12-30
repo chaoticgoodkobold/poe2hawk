@@ -1460,7 +1460,7 @@ ipcMain.on('action', (e, a) => {
     }
     case 'tradeUnique': {
       // official trade site, searching for that unique by name
-      const q = { query: { status: { option: 'online' }, name: String(a.name || '').slice(0, 60) } };
+      const q = { query: { status: { option: 'securable' }, name: String(a.name || '').slice(0, 60) } }; // "securable" = Instant Buyout listings (Al, Dec 30)
       const url = 'https://www.pathofexile.com/trade2/search/poe2/' + encodeURIComponent(uiState().league) + '?q=' + encodeURIComponent(JSON.stringify(q));
       shell.openExternal(url); return;
     }
