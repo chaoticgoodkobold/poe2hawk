@@ -702,6 +702,13 @@ function tableScale() {
 
 // Test runs (OVERLAY_SNAP) open far off screen and never show a tray icon or a pop-up (Al, Dec 29: tests must not take over the PC).
 const HEADLESS = !!process.env.OVERLAY_SNAP;
+// A test run that crashes must not pop Electron's error box on the player's screen (Al, Dec 30): log it and quit.
+if (HEADLESS) {
+  const quiet = (e) => { try { fs.appendFileSync(path.join(process.env.OVERLAY_SNAP, 'crash.log'), new Date().toISOString() + ' ' + (e && e.stack || e) + '\n'); } catch (_) {} app.exit(3); };
+  process.on('uncaughtException', quiet);
+  process.on('unhandledRejection', quiet);
+  try { require('electron').dialog.showErrorBox = () => {}; } catch (_) {}
+}
 const webPrefs = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true });
 const pageQuery = (i) => ({ query: Object.assign({ pid: String(i), mode: isTable() ? 'dashboard' : state.mode }, isTable() ? { table: '1' } : {}) });
 const PAGE = path.join(__dirname, 'renderer', 'strip.html');
