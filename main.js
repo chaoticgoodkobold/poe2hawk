@@ -2210,10 +2210,28 @@ ipcMain.handle('setup:save', (_e, { setup, charNames, mode }) => {
 });
 
 // Auto-restart: when the app's own files change (an update was copied in), save and relaunch.
+// Windows also reports a "change" when a file is only read and its last-access time moves (an antivirus scan when
+// another program starts, or this app reading its own files). That restarted the overlay 3-4 times in a row (Al,
+// Dec 31), so a restart now needs a real edit: the file's size or modified time differs from what it was at start.
 function watchForUpdates() {
+  const want = (rel) => rel && !/node_modules|\.git|state\.json/i.test(rel) && /\.(js|html|css|json)$/i.test(rel);
+  const seen = new Map();
+  const sig = (full) => { try { const st = fs.statSync(full); return st.size + ':' + Math.round(st.mtimeMs); } catch (_) { return 'gone'; } };
+  const scan = (dir, rel) => {
+    let list = []; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
+    for (const e of list) {
+      if (/^(node_modules|\.git)$/i.test(e.name)) continue;
+      const r = rel ? rel + path.sep + e.name : e.name;
+      if (e.isDirectory()) scan(path.join(dir, e.name), r); else if (want(r)) seen.set(r.toLowerCase(), sig(path.join(dir, e.name)));
+    }
+  };
+  scan(__dirname, '');
   let timer = null;
   const onChange = (_ev, file) => {
-    if (!file || /node_modules|\.git|state\.json/i.test(file) || !/\.(js|html|css|json)$/i.test(file)) return;
+    if (!want(file)) return;
+    const key = String(file).toLowerCase(), now = sig(path.join(__dirname, file));
+    if (seen.get(key) === now) return; // read, not edited
+    seen.set(key, now);
     clearTimeout(timer);
     timer = setTimeout(() => {
       try { fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); } catch (_) {}
