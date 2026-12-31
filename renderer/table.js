@@ -22,7 +22,7 @@ function sizeRoot() {
 }
 addEventListener('resize', () => { sizeRoot(); render(); });
 
-const TABS = [['main', 'Board', 'home'], ['gear', 'Gear', 'helmet'], ['tree', 'Tree', 'tree'], ['gems', 'Gems', 'gem'], ['atlas', 'Atlas', 'atlas'], ['bosses', 'Bosses', 'boss'], ['quests', 'Quests', 'quest'], ['setup', 'Setup', 'cog']];
+const TABS = [['main', 'Board', 'home'], ['gear', 'Gear', 'helmet'], ['tree', 'Tree', 'tree'], ['ascend', 'Ascendancy', 'ascend'], ['gems', 'Gems', 'gem'], ['atlas', 'Atlas', 'atlas'], ['bosses', 'Bosses', 'boss'], ['quests', 'Quests', 'quest'], ['setup', 'Setup', 'cog']];
 function renderBar() {
   document.body.className = 'tbl-mid tbl-bar' + lookCls();
   const cur = M.tab === 'board' || M.tab === 'route' ? 'main' : M.tab;

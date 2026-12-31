@@ -90,7 +90,7 @@ let dashWin = null;
 let midView = null;   // shared table layout: the middle view (both players)
 let barView = null;   // shared table layout: the tab bar across the top
 const tableUi = { tab: 'main' }; // shared table: which tab is open (main = Board or Route, Al's Setup choice)
-const TABLE_TABS = ['main', 'gear', 'tree', 'gems', 'atlas', 'bosses', 'quests', 'setup'];
+const TABLE_TABS = ['main', 'gear', 'tree', 'ascend', 'gems', 'atlas', 'bosses', 'quests', 'setup'];
 const tableMain = () => ((state.ui || {}).tableMain === 'route' ? 'route' : 'board');
 let switching = false;
 let interact = false;
@@ -1397,8 +1397,10 @@ ipcMain.on('action', (e, a) => {
       break;
     }
     case 'charName': p.charName = String(a.value || '').trim(); break;
+    case 'ascPick': setAsc(i, a.name, !!a.on); break; // Ascendancy tab
     case 'tick': {
       const key = a.kind + ':' + a.name;
+      if (a.kind === 'a') { setAsc(i, a.name, !(tracker.asc[i].has(a.name) || p.ticks[key])); break; } // same ticks as the Ascendancy tab
       if (p.ticks[key]) delete p.ticks[key]; else p.ticks[key] = true;
       break;
     }
@@ -1433,9 +1435,11 @@ ipcMain.on('action', (e, a) => {
         break;
       }
       if (a.accept) {
+        keepAsc(i);
         Object.assign(p, { charName: o.name, level: o.level, equipped: {}, ticks: {}, gemsOwned: {}, sheet: null, treePoints: null, treeDrift: null });
         if (tracker.taken && tracker.taken[i]) tracker.taken[i].clear();
         if (tracker.asc && tracker.asc[i]) tracker.asc[i].clear();
+        recallAsc(i);
         seenThisSession.add(o.name.toLowerCase());
         send(i, 'toast', { text: 'Now following ' + o.name + '. Its tree fills in as you take points; scan the tree (Ctrl+Shift+C) to check.' });
       } else seenThisSession.add(String(p.charName || '').toLowerCase()); // "keep": stop asking this session
@@ -2011,6 +2015,21 @@ function resetPlayer(i) {
   gemPick = null;
 }
 // ---------- saved builds: every build a player loads stays in the dropdown, with that character's progress ----------
+// Ascendancy ticks belong to the character (Al, Dec 31): kept by name, so following someone else and coming back brings them back.
+function keepAsc(i) {
+  const k = String((state.players[i] || {}).charName || '').toLowerCase(); if (!k || !tracker.asc || !tracker.asc[i]) return;
+  state.ascByChar = state.ascByChar || {}; state.ascByChar[k] = [...tracker.asc[i]];
+}
+function recallAsc(i) {
+  const k = String((state.players[i] || {}).charName || '').toLowerCase(), had = (state.ascByChar || {})[k];
+  if (had && tracker.asc && tracker.asc[i]) for (const n of had) tracker.asc[i].add(n);
+}
+function setAsc(i, name, on) {
+  const p = state.players[i], n = String(name || '').slice(0, 80); if (!n || !tracker.asc || !tracker.asc[i]) return;
+  if (p.ticks) delete p.ticks['a:' + n];
+  if (on) tracker.asc[i].add(n); else tracker.asc[i].delete(n);
+  keepAsc(i);
+}
 function snapKey(i) {
   const sp = (state.setup.players || [])[i] || {};
   return sp.preset ? 'preset:' + sp.preset : 'urls:' + (sp.urls || []).join('|');

@@ -518,6 +518,7 @@ function render() {
 
   renderPassives(b, idx);
   renderAscList(b, idx);
+  renderAscend(b, idx);
   renderCompact();
 
   renderAttrs(b, ph, idx);
@@ -2514,6 +2515,7 @@ function toast(text) {
 // ---------- dashboard layout: action rail on the left, tabs on the right ----------
 const TABS = [
   ['tree', 'Tree & Gear', ['tree', 'passives', 'attrs', 'asc', 'res', 'gear', 'flasks']],
+  ['ascend', 'Ascendancy', ['ascend']],
   ['quests', 'Quests & Notes', ['synergy', 'bosses', 'quests', 'tips']],
   ['maps', 'Endgame Maps', ['atlas']],
 ];

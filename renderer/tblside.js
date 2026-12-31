@@ -6,7 +6,7 @@
 // treeCanvas, drawTree, swapItems, localStorageSafe, renderNow, lastItem, SLOT_LABEL.
 const TBLQ = QS.get('table') === '1';
 const TB = { more: false, recent: {}, slot: null, pane: 'slot', fitDrop: 0 };
-const SEC_OF = { tree: ['tree', 'passives', 'asc', 'attrs'], atlas: ['atlas'], quests: ['synergy', 'quests', 'tips'], setup: [] };
+const SEC_OF = { tree: ['tree', 'passives', 'asc', 'attrs'], ascend: ['ascend'], atlas: ['atlas'], quests: ['synergy', 'quests', 'tips'], setup: [] };
 const SLOT_WORD = { helmet: 'helmet', body: 'body armour', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'shield or focus', quiver: 'quiver', weapon3: 'weapon' };
 const SLOT_ICON = { helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'offhand', quiver: 'quiver', weapon3: 'weapon' };
 
