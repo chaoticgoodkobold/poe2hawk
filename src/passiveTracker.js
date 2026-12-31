@@ -7,6 +7,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { ownerOf, connects } = require('./chars');
 
 class PassiveTracker {
   constructor(builds) {
@@ -49,48 +50,54 @@ class PassiveTracker {
     return false;
   }
 
-  // Returns the player index the change applied to, or -1.
-  apply(kind, stringId, name) {
+  // Returns the player index the change applied to, or -1. ctx.on(i): is this slot showing someone now.
+  // ctx.off: characters that aren't in a slot ({ start, taken:Set, seen, rec }), ctx.seen(i): when the slot's character last levelled.
+  // A point that is an off-slot character's goes to their save, never to whoever happens to be on screen.
+  apply(kind, stringId, name, ctx) {
+    const c = ctx || {};
+    this.wentTo = null;
+    const slots = this.builds.map((_, i) => i).filter((i) => !c.on || c.on(i));
     const node = this.sid[stringId];
     if (node == null) {
       // Not a main-tree node: ascendancy points are matched by name.
       const nm = String(name || '').toLowerCase();
-      const i = this.ascNames.findIndex((s) => s.has(nm));
-      if (i < 0) return -1;
+      const i = slots.find((k) => this.ascNames[k].has(nm));
+      if (i == null) { // one of your other characters, when only one of them is on a build with that point
+        const o = (c.off || []).filter((x) => x.asc && x.asc().has(nm));
+        if (o.length === 1) { const s = new Set(o[0].rec.ascTaken || []); if (kind === 'allocated') s.add(name); else s.delete(name); this.wentTo = { rec: o[0].rec, asc: [...s], sure: true }; }
+        return -1;
+      }
       if (kind === 'allocated') this.asc[i].add(name); else this.asc[i].delete(name);
       return i;
     }
-    if (kind === 'unallocated') {
-      const i = this.taken.findIndex((s) => s.has(node));
-      if (i >= 0) {
-        this.taken[i].delete(node);
-        // Full refund: once nothing next to the class start is left, nothing else can still be allocated (the game keeps
-        // the tree connected), so leftovers the log never refunded (e.g. another character's old points) go too.
-        const st = this.adj.get(this.starts[i]);
-        if (st && ![...st].some((n) => this.taken[i].has(n))) this.taken[i].clear();
-      }
-      return i;
+    const who = slots.map((i) => ({ i, on: true, start: this.starts[i], taken: this.taken[i], guide: this.guide[i], seen: c.seen ? c.seen(i) : 0 }))
+      .concat((c.off || []).map((o) => Object.assign({ on: false }, o)));
+    let own = ownerOf(this.adj, who, kind, node);
+    if (!own && kind === 'allocated' && !who.some((w) => w.taken.has(node) || connects(this.adj, w.start, w.taken, node))) {
+      // Doesn't connect to anyone's tree (log started mid-way): fall back to guide membership.
+      const g = who.map((_, k) => k).filter((k) => who[k].on && this.guide[who[k].i].has(node));
+      if (g.length === 1) own = { k: g[0], sure: true };
     }
-    if (this.taken.some((s) => s.has(node))) return -1;
-    let cands = this.builds.map((_, i) => i).filter((i) => this.connects(i, node));
-    if (cands.length > 1) {
-      const g = cands.filter((i) => this.guide[i].has(node));
-      if (g.length) cands = g;
+    if (!own) return -1;
+    const w = who[own.k];
+    if (kind === 'allocated') w.taken.add(node);
+    else {
+      w.taken.delete(node);
+      // Full refund: once nothing next to the class start is left, nothing else can still be allocated (the game keeps
+      // the tree connected), so leftovers the log never refunded (e.g. another character's old points) go too.
+      const st = this.adj.get(w.start);
+      if (st && ![...st].some((n) => w.taken.has(n))) w.taken.clear();
     }
-    if (!cands.length) {
-      // Doesn't connect to either tree (log started mid-way): fall back to guide membership.
-      cands = this.builds.map((_, i) => i).filter((i) => this.guide[i].has(node));
-    }
-    if (cands.length !== 1) return -1;
-    this.taken[cands[0]].add(node);
-    return cands[0];
+    if (w.on) return w.i;
+    this.wentTo = { rec: w.rec, taken: [...w.taken], sure: own.sure };
+    return -1;
   }
 }
 
 // Rebuild one player's tree from the game log, starting at their last full refund (Al, Dec 29: a respec left old
 // nodes behind). A full refund shows up as a burst of "unallocated" lines; from there, every allocation that connects to
 // this class's start (through nodes kept so far) belongs to this player.
-PassiveTracker.prototype.rebuildFromLog = function (text, i) {
+PassiveTracker.prototype.rebuildFromLog = function (text, i, others) {
   const re = /^(\d{4}\/\d\d\/\d\d \d\d:\d\d):\d\d .*Successfully (un)?allocated passive skill id: ([^,\r\n]+)/;
   const ev = [];
   for (const line of String(text).split(/\r?\n/)) { const m = re.exec(line); if (m) ev.push({ t: m[1], un: !!m[2], id: m[3].trim() }); }
@@ -109,6 +116,8 @@ PassiveTracker.prototype.rebuildFromLog = function (text, i) {
     const node = this.sid[e.id]; if (node == null) continue;
     if (e.un) { set.delete(node); continue; }
     const nb = this.adj.get(node); if (!nb) continue;
+    // a point only another character has, and this guide never asks for, is theirs
+    if (others && others.has(node) && !this.guide[i].has(node) && !this.taken[i].has(node)) continue;
     if (nb.has(this.starts[i]) || [...nb].some((n) => set.has(n))) set.add(node);
   }
   return { nodes: set, since: ev[start].t };

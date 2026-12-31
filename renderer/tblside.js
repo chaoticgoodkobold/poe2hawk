@@ -25,6 +25,7 @@ if (TBLQ) {
     else if (t.dataset.tblmore) { TB.more = !TB.more; renderTableSide(); }
     else if (t.dataset.tblmain) act({ type: 'tableMain', value: t.dataset.tblmain });
   });
+  addEventListener('click', (e) => { if (S && e.target.closest('.nm > b')) charsOpen(false); }); // the name opens the characters
   addEventListener('resize', () => { if (S) renderTableSide(); });
 }
 
@@ -89,7 +90,7 @@ function tblSteps() {
     if (st.title.length > 80) { st.detail = st.title.slice(60) + (st.detail ? '. ' + st.detail : ''); st.title = st.title.slice(0, 60).replace(/\s+\S*$/, ''); }
     out.push(st);
   }
-  const DONE = new Set(JSON.parse(localStorageSafe('tbldone:' + pid) || '[]'));
+  const DONE = new Set(JSON.parse(doneList('tbldone') || '[]'));
   let list = out.filter((s) => !(s.store === 'tbl' && DONE.has(s.key)));
   // ticked a few seconds ago: shown struck through with Undo
   const now = Date.now();

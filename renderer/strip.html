@@ -38,15 +38,23 @@
       </div>
     </div>
     <div id="lfBox" class="modal hidden"><div class="mbox wide"><div class="mt">Customize loot filter</div><div class="dim">Rare gear for each character shows in their colour. It starts from your builds; change the gear types, add characters or pick colours. Every change installs the filter in the game's filter folder by itself.</div><div class="lfline lfname"><span class="sl">Filter name</span><input id="lfNameIn" type="text" maxlength="40" spellcheck="false"><button class="mini" data-act="lfName">Rename</button></div><div id="lfNote" class="lfnote"></div><div id="lfBody"></div><div class="mbtns"><button data-act="lfClose">Done</button></div></div></div>
+    <div id="charBox" class="modal hidden">
+      <div class="mbox wide">
+        <div class="mt" id="charTitle">Characters</div>
+        <div class="dim" id="charNote"></div>
+        <div id="charList" class="charlist"></div>
+        <div class="mbtns"><button data-act="charClose" id="charKeep">Done</button><button data-act="charNew" title="Start tracking a character that isn't on this list">New character</button></div>
+      </div>
+    </div>
     <div id="changeBox" class="modal hidden">
       <div class="mbox">
-        <div class="mt">Change build</div>
+        <div class="mt" id="changeTitle">Change build</div>
         <div id="curBuild" class="curbuild"></div>
         <div class="dim">Paste a Mobalytics PoE 2 build link. If the guide has separate leveling and endgame pages, paste both, one per line.</div>
         <textarea id="changeUrls" rows="3" spellcheck="false" placeholder="https://mobalytics.gg/poe-2/builds/..."></textarea>
-        <div class="mwarn">This resets this player's gems in hand, saved gear, character name and passive tracking, plus the quest checklist.</div>
-        <div class="mbtns"><button data-act="changeGo">Load and reset</button><button data-act="changeCancel">Cancel</button></div>
-        <div class="presets"><div class="dim">Or switch to a ready-made or saved build (your progress on each one is kept):</div>
+        <div class="dim" id="changeNote"></div>
+        <div class="mbtns"><button data-act="changeGo">Load the link</button><button data-act="changeCancel">Cancel</button></div>
+        <div class="presets"><div class="dim">Or pick a ready-made or saved build:</div>
           <select id="presetPick" title="Ready-made builds and every Mobalytics link you have loaded"></select>
           <button data-act="presetGo" title="Switch this player to the selected build">Switch</button>
           <div id="presetInfo" class="dim"></div>
@@ -62,7 +70,7 @@
       <button class="hdbtn gear" data-act="settingsOpen" title="Settings: colors and text size">&#9881;</button>
       <button class="hdbtn" id="lootBtn" data-act="lootToggle" title="Loot mode: copy several drops in a row and see who should take each one">Loot</button>
       <button class="hdbtn" data-act="checkOpen" title="Grade gear, resists, gems, skills and passives against the guide">Build check</button>
-      <button class="hdbtn" data-act="changeOpen" title="Load a different build for this player">Change build</button>
+      <button class="hdbtn" data-act="charOpen" title="Your characters and the builds each one plays">Characters</button>
       <div class="pcount" title="Solo or couch co-op">
         <button data-act="pcount" data-n="1" title="1 build (solo)">1 build</button><button data-act="pcount" data-n="2" title="2 builds (couch co-op split screen)">2 builds</button>
       </div>
@@ -216,6 +224,8 @@
         <div class="btns">
           <button data-act="resetTicks">Reset passive ticks</button>
           <button data-act="rebuildTree" title="After a full respec: rebuild this character's tree from the game log, starting at the refund">Rebuild tree from log</button>
+          <button data-act="treeUndo" id="treeUndo" class="hidden" title="Another character's points were taken out of this tree. This puts them back; press again to return to the clean tree">Put old tree back</button>
+          <button data-act="showBackup" id="showBackup" class="hidden" title="Opens the folder with a copy of your saves from before each character had its own list">Show old save</button>
           <button data-act="clearPassives" title="After refunding every passive in game: clear this character's taken passives so the tree starts from zero">Clear passives</button>
           <button id="modeBtn" data-act="mode"></button>
           <button data-act="quit">Quit overlay</button>

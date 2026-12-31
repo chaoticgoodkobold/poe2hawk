@@ -41,6 +41,10 @@ function localStorageSafe(k, v) {
   try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (_) { return null; }
 }
 
+// Ticked-off next steps belong to the character, not the slot. The old per-slot list goes to whoever was in that slot at the move.
+const doneKey = (n) => n + ':' + (S && S.player.charName ? 'c:' + S.player.charName.toLowerCase() : pid);
+function doneList(n) { const v = localStorageSafe(doneKey(n)); return v == null && S && S.player.legacyPid != null ? localStorageSafe(n + ':' + S.player.legacyPid) : v; }
+
 // ---------- loot filter settings ----------
 let lfDraft = null;
 function lfSend() { act({ type: 'lootFilter', lf: lfDraft }); }
@@ -128,7 +132,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'tradeUnique') act({ type: 'tradeUnique', name: b.dataset.name });
   else if (a === 'switchChar') {
     act({ type: 'switchChar', accept: b.dataset.accept === '1' });
-    if (b.dataset.accept === '1' && b.dataset.cls != null) { CHANGE_FILTER = b.dataset.cls || ''; renderCurBuild(); $('changeBox').classList.remove('hidden'); }
+    if (b.dataset.accept === '1' && b.dataset.cls != null) { CHANGE_FRESH = false; CHANGE_FILTER = b.dataset.cls || ''; renderCurBuild(); $('changeBox').classList.remove('hidden'); }
   }
   else if (a === 'captureSkip') act({ type: 'captureSkip', slot: b.dataset.slot });
   else if (a === 'trade') act({ type: 'trade', slot: b.dataset.slot, resShort: resShortNow() });
@@ -153,14 +157,20 @@ document.addEventListener('click', (e) => {
   else if (a === 'unpin') act({ type: 'unpin', k: b.dataset.k, id: b.dataset.id });
   else if (a === 'openLink') act({ type: 'openLink', url: b.dataset.url });
   else if (a === 'copyLink') act({ type: 'copy', text: b.dataset.url, label: 'build link' });
-  else if (a === 'changeOpen') { CHANGE_FILTER = ''; renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
+  else if (a === 'charOpen') { charsOpen(false); }
+  else if (a === 'charClose') { $('charBox').classList.add('hidden'); charAsked = false; act({ type: 'charClose' }); }
+  else if (a === 'charPick') { $('charBox').classList.add('hidden'); charAsked = false; act({ type: 'charPick', id: b.dataset.id, key: b.dataset.key || null }); }
+  else if (a === 'charNew') { $('charBox').classList.add('hidden'); openChange('', true); }
+  else if (a === 'charAdd') { $('charBox').classList.add('hidden'); openChange(S.build.className || '', false); }
+  else if (a === 'treeUndo' || a === 'showBackup') act({ type: a });
+  else if (a === 'changeOpen') { CHANGE_FRESH = false; CHANGE_FILTER = S.player.charName ? S.build.className || '' : ''; renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; setTimeout(() => $('changeUrls').focus(), 0); }
   else if (a === 'changeCancel') $('changeBox').classList.add('hidden');
-  else if (a === 'preset') { act({ type: 'changeBuild', preset: b.dataset.key }); $('changeBox').classList.add('hidden'); }
-  else if (a === 'presetGo') { const k = $('presetPick').value; if (k) { act({ type: 'pickBuild', id: k }); $('changeBox').classList.add('hidden'); } }
+  else if (a === 'preset') { act({ type: 'changeBuild', preset: b.dataset.key, fresh: CHANGE_FRESH }); $('changeBox').classList.add('hidden'); }
+  else if (a === 'presetGo') { const k = $('presetPick').value; if (k) { act({ type: 'pickBuild', id: k, fresh: CHANGE_FRESH }); $('changeBox').classList.add('hidden'); } }
   else if (a === 'changeGo') {
     const urls = $('changeUrls').value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
     if (!urls.some((u) => /mobalytics\.gg\/poe-2\/builds\//i.test(u))) { toast('Paste a mobalytics.gg/poe-2/builds/ link'); return; }
-    act({ type: 'changeBuild', urls });
+    act({ type: 'changeBuild', urls, fresh: CHANGE_FRESH });
     $('changeBox').classList.add('hidden');
   }
   else if (a === 'restoreGuide') { act({ type: 'restoreGuide' }); $('changeBox').classList.add('hidden'); }
@@ -170,7 +180,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'lootDrop') act({ type: 'lootDrop', idx: +b.dataset.idx });
   else if (a === 'tvToggle') act({ type: 'ui', tv: !(S.ui && S.ui.tv) });
   else if (a === 'nowMore') { NOW_ALL = !NOW_ALL; renderNow(); }
-  else if (a === 'nowDone') { const k = b.dataset.key; const L = JSON.parse(localStorageSafe('nowdone:' + pid) || '[]'); if (!L.includes(k)) L.push(k); localStorageSafe('nowdone:' + pid, JSON.stringify(L.slice(-80))); renderNow(); }
+  else if (a === 'nowDone') { const k = b.dataset.key; const L = JSON.parse(doneList('nowdone') || '[]'); if (!L.includes(k)) L.push(k); localStorageSafe(doneKey('nowdone'), JSON.stringify(L.slice(-80))); renderNow(); }
   else if (a === 'more') { LESS = !LESS; localStorageSafe('less:' + pid, LESS ? '1' : '0'); applyLess(); }
   else if (a === 'scanGems') act({ type: 'scanGems' });
   else if (a === 'gemsBulk') act({ type: 'gemsBulk', names: (b.dataset.names || '').split('|').filter(Boolean) });
@@ -1395,7 +1405,7 @@ function renderNow() {
   if (tp && tp.unspent > 0 && Date.now() - tp.at < 30 * 60 * 1000) add(78, 'Points', '<b>' + tp.unspent + '</b> unspent passive point' + (tp.unspent > 1 ? 's' : '') + (tp.weapon ? ' + <b>' + tp.weapon + '</b> weapon set' : '') + ' <span class="dim">· seen ' + ago(tp.at) + '</span>', 'warn', 'passives');
   const so = S.player.switchOffer;
   if (so) add(95, 'Character', '<b>' + esc(so.name) + '</b> (' + (so.cls ? esc(so.cls) + ', ' : '') + 'Lv ' + so.level + ') is playing, not ' + esc(S.player.charName || 'a linked character') + '. ' +
-    (so.buildId ? '<span class="dim">Its saved build and progress come back.</span> ' : so.newChar ? '<span class="dim">No saved build yet: pick one for it.</span> ' : '') +
+    (so.known ? '<span class="dim">Its saved build and progress come back.</span> ' : so.newChar ? '<span class="dim">No saved build yet: pick one for it.</span> ' : '') +
     '<button class="mini" data-act="switchChar" data-accept="1"' + (so.newChar ? ' data-cls="' + esc(so.cls) + '"' : '') + '>' + (so.newChar ? 'Pick a build' : 'Switch to ' + esc(so.name)) + '</button> <button class="mini" data-act="switchChar" data-accept="0">Keep</button>', 'warn', null);
   add(70, 'Passive', NOW.passive, '', 'passives');
   if (NOW.drift) add(/Ctrl\+click/.test(NOW.drift) ? 72 : 20, 'Tree sync', NOW.drift, /Ctrl\+click/.test(NOW.drift) ? 'warn' : 'soft', 'passives');
@@ -1420,7 +1430,7 @@ function renderNow() {
   const bars = [P.stage ? progBar('Stage', P.stage[0], P.stage[1]) : '', P.pass ? progBar('Passives', P.pass[0], P.pass[1]) : '', P.gems ? progBar('Gems', P.gems[0], P.gems[1]) : ''].join('');
   const seen = new Set();
   // compact list: a small box ticks an item off (hidden until its text changes)
-  const DONE = new Set(JSON.parse(localStorageSafe('nowdone:' + pid) || '[]'));
+  const DONE = new Set(JSON.parse(doneList('nowdone') || '[]'));
   const keyOf = (x) => x.label + '|' + x.html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   for (let k = items.length - 1; k >= 0; k--) if (DONE.has(keyOf(items[k]))) items.splice(k, 1);
   const LIMIT = DASH ? 6 : 3;
@@ -1560,19 +1570,42 @@ function renderCurBuild() {
   $('curBuild').innerHTML = '<div class="cbh">Current build: <b>' + esc(S.build.title || '') + '</b>' + (L.preset ? ' <span class="dim">(' + esc(L.preset) + ')</span>' : '') + '</div>' +
     (rows || '<div class="dim">No link saved for this build.</div>');
   renderChoices(L);
+  const who = S.player.charName;
+  $('changeTitle').textContent = CHANGE_FRESH ? 'New character: pick a build' : who ? 'Add a build for ' + who : 'Change build';
+  $('changeNote').textContent = CHANGE_FRESH && who ? who + '\'s progress is saved first.' : who ? 'A link for the same class goes on ' + who + '\'s list. Another class starts a new character. Nothing saved is lost.' : 'Nothing saved is lost.';
 }
 let CHANGE_FILTER = ''; // class to show first in Change build (set by a "Pick a build" offer)
-// what an entry in Change build holds: "MyRanger Lv 49, 58 passives" or "no saved progress"
-function saveTag(c) {
-  const s = c.save;
-  if (!s || (!s.who && !s.passives)) return ' \u00b7 no saved progress';
-  return ' \u00b7 ' + (s.who || 'unnamed') + ' Lv ' + s.level + (s.passives ? ', ' + s.passives + ' passives' : ', no tree yet') + (s.on && s.on.length ? ' (' + s.on.join(', ') + ' now)' : '');
+let CHANGE_FRESH = false; // Change build is picking for a new character, so the one in this slot is put away first
+function openChange(cls, fresh) { CHANGE_FRESH = fresh; CHANGE_FILTER = cls; renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; }
+
+// ---------- characters: tap who you are playing, and which of their builds ----------
+let charAsked = false; // opened by itself after switching to one player
+function charsOpen(asked) { charAsked = asked; $('charBox').classList.remove('hidden'); renderChars(); }
+function charAgo(t) { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? Math.max(1, m) + ' min ago' : m < 2880 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + ' days ago'; }
+function renderChars() {
+  const list = (S.chars || []).slice();
+  if (charAsked) list.sort((a, b) => (b.likely ? 1 : 0) - (a.likely ? 1 : 0));
+  else list.sort((a, b) => (b.here ? 1 : 0) - (a.here ? 1 : 0));
+  $('charTitle').textContent = charAsked ? 'Who are you playing?' : 'Characters' + ((S.playerCount || 1) > 1 ? ' · P' + (pid + 1) : '');
+  $('charNote').textContent = S.moved && S.moved.error ? S.moved.error : 'Tap the build you are playing. Each character keeps its own gear, passives, gems and ticks.';
+  $('charKeep').textContent = charAsked && S.player.charName ? 'Stay on ' + S.player.charName : 'Done';
+  const html = list.map((c) => {
+    const away = c.slot && !c.here;
+    const tag = c.here ? '<span class="ctag on">showing now</span>' : away ? '<span class="ctag">' + c.slot + ' now</span>' : c.likely ? '<span class="ctag hot">levelled last</span>' : '';
+    return '<div class="ccard' + (c.here ? ' here' : '') + (away ? ' away' : '') + '"><div class="cch"><b>' + esc(c.name || 'No name yet') + '</b> <span class="dim">' + esc(c.cls) + ' · Lv ' + c.level + (c.passives ? ' · ' + c.passives + ' passives' : '') + (c.seen ? ' · levelled ' + charAgo(c.seen) : '') + '</span>' + tag + '</div><div class="ccb">' +
+      c.builds.map((x) => '<button class="cbtn' + (c.here && x.cur ? ' on' : '') + '"' + (away ? ' disabled' : '') + ' data-act="charPick" data-id="' + esc(c.id) + '" data-key="' + esc(x.key) + '" title="' + (x.cur ? 'The build this character was last on' : 'On this character\'s list') + '">' + esc(x.title) + (x.cur && !c.here ? ' <span class="dim">last played</span>' : '') + '</button>').join('') +
+      (c.here ? '<button class="cbtn add" data-act="charAdd" title="Add another build to this character\'s list">+ Add build</button>' : '') + '</div></div>';
+  }).join('') || '<div class="dim">No characters yet. Level up once in game, or start with New character.</div>';
+  if (renderChars.last !== html) { renderChars.last = html; $('charList').innerHTML = html; } // no redraw under the mouse
 }
+// what an entry in Change build is to this character
+function saveTag(c) { return c.save && !CHANGE_FRESH ? c.save.now ? ' \u00b7 on now' : ' \u00b7 on the list' : ''; }
 function saveInfo(c) {
-  const s = c && c.save; if (!c) return '';
-  if (!s || (!s.who && !s.passives)) return 'No saved progress on this build yet. Switching starts it fresh and keeps your current build saved.';
-  const ago = s.on && s.on.length ? 'in use by ' + s.on.join(' and ') : agoText(s.at);
-  return 'Holds ' + (s.who || 'an unnamed character') + ', level ' + s.level + ', ' + s.passives + ' passives (' + ago + '). Switching brings it back and keeps your current build saved.';
+  if (!c) return '';
+  const who = S.player.charName;
+  if (CHANGE_FRESH || !who) return CHANGE_FRESH && who ? who + '\'s progress is saved first. The new character links itself at its next level-up.' : '';
+  if (c.save) return 'Already on ' + who + '\'s list. Its ticks come back.';
+  return String(c.cls || '').split(' / ')[0] === S.build.className ? 'Goes on ' + who + '\'s list. Gear, passives and gems stay.' : 'Another class, so this starts a new character. ' + who + '\'s progress is saved first.';
 }
 function agoText(t) { if (!t) return 'last played some time ago'; const m = Math.round((Date.now() - t) / 60000); return 'last played ' + (m < 60 ? m + ' min' : m < 2880 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + ' days') + ' ago'; }
 function renderChoices(L) {
@@ -1585,7 +1618,7 @@ function renderChoices(L) {
   sel.onchange = info; info();
 }
 const _cls = document.getElementById('cls');
-if (_cls) _cls.addEventListener('click', () => { renderCurBuild(); $('changeBox').classList.remove('hidden'); $('changeUrls').value = ''; });
+if (_cls) _cls.addEventListener('click', () => charsOpen(false));
 
 // ---------- gear capture banner ----------
 function renderCapture() {
@@ -1721,7 +1754,7 @@ const TOUR = [
   ['.now', 'Your next steps', 'The most useful things to do right now, most urgent first. Click a line to jump to its details.'],
   ['#tree', 'Passive tree', 'Solid = taken, rings = what the guide wants. It zooms to the next node to take. Scroll to zoom, drag to move.'],
   ['[data-act=checkOpen]', 'Build check', 'Grades your gear, resists, gems and passives against the guide, and lists what to fix first. "Find upgrade" opens the trade site with the right filters.'],
-  ['[data-act=changeOpen]', 'Change build', 'Paste a new Mobalytics link for this player, or pick a ready-made preset.'],
+  ['[data-act=charOpen]', 'Characters', 'Tap the character and build you are playing. Each character keeps its own builds and progress.'],
   ['.morebar', 'Everything else', 'Skills, gem shopping list, quests, flasks, resists, gear targets and more. In game: hover an item, Ctrl+C, then Ctrl+Shift+C to rate it.'],
   ['[data-act=settingsOpen]', 'Settings', 'Colors, text size, sound, trade league and the loot filter. This tour won\'t show again.']
 ];
@@ -2457,10 +2490,16 @@ function renderItem(ev) {
 }
 
 window.overlay.onState((s) => {
-  const phaseChanged = S && S.phaseIdx !== s.phaseIdx;
+  const phaseChanged = S && (S.phaseIdx !== s.phaseIdx || S.player.charName !== s.player.charName || S.build.title !== s.build.title);
   S = s;
   if (phaseChanged) viewIdx = null;
   render();
+  $('treeUndo').classList.toggle('hidden', !(s.player.treeBefore > 0));
+  $('showBackup').classList.toggle('hidden', !(s.moved && s.moved.backup));
+  $('treeUndo').textContent = 'Switch tree back (' + s.player.treeBefore + ' points)';
+  if (s.askChar && !charAsked && (DASH || s.interact)) charsOpen(true); // a strip over the game waits for edit mode
+  else if (!s.askChar && charAsked) { charAsked = false; $('charBox').classList.add('hidden'); }
+  if (!$('charBox').classList.contains('hidden')) renderChars();
   if ($('lfBox') && !$('lfBox').classList.contains('hidden')) renderLootFilter();
 });
 

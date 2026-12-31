@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
+const { StringDecoder } = require('string_decoder');
 
 const DEATH_RE = /\] : (\S+) has been slain\./;
 const OPEN_RE = /\*\*\*\*\* LOG FILE OPENING \*\*\*\*\*/;
@@ -53,7 +54,14 @@ class LogWatcher extends EventEmitter {
       let from = Math.max(0, size - 4 * 1024 * 1024);
       if (resume && resume.full) from = 0;
       else if (resume && resume.head && resume.head === this.head && resume.offset <= size) from = Math.min(from, resume.offset);
-      this.readRange(from, size, true);
+      // Older lines are only read again for the zone, deaths and levels. Passive points in them were counted last time,
+      // and counting them again gave one character's points to another: "fresh" marks what is really new.
+      const same = !!(resume && resume.head && resume.head === this.head && resume.offset <= size);
+      this.freshFrom = resume && resume.full ? 0 : same ? resume.offset : null;
+      this.freshAfter = !same && resume && resume.ts ? resume.ts : 0;
+      if (this.freshFrom != null && this.freshFrom > from) { this.fresh = false; this.readRange(from, this.freshFrom, true); this.fresh = true; this.readRange(this.freshFrom, size, true); }
+      else { this.fresh = true; this.readRange(from, size, true); }
+      this.fresh = true; this.freshAfter = 0;
       this.offset = size;
       this.emit('backfilled', { from, size });
     } catch (e) { this.emit('status', { ok: false, path: this.file, error: e.message }); return; }
@@ -97,7 +105,7 @@ class LogWatcher extends EventEmitter {
     let m = line.match(DEATH_RE);
     if (m) { this.emit('death', { name: m[1], ts, backfill }); return; }
     m = line.match(PASSIVE_RE);
-    if (m) { this.emit('passive', { kind: m[1], id: m[2].trim(), name: m[3], backfill }); return; }
+    if (m) { this.emit('passive', { kind: m[1], id: m[2].trim(), name: m[3], ts, backfill, fresh: this.fresh !== false && ts > (this.freshAfter || 0) }); return; }
     m = line.match(/\] : (\S+) has (joined|left) the area\.\s*$/);
     if (m) { this.emit('party', { name: m[1], ts, backfill }); return; }
     m = line.match(LEVEL_RE);
@@ -119,4 +127,20 @@ function readHead(file) {
   } catch (_) { return ''; }
 }
 
-module.exports = { LogWatcher, findLog, LEVEL_RE, ZONE_RE, PASSIVE_RE, DEATH_RE };
+// Every line of a log of any size, in 8 MB pieces.
+function eachLogLine(file, fn) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const size = fs.fstatSync(fd).size, buf = Buffer.alloc(8 * 1024 * 1024), dec = new StringDecoder('utf8');
+    let pos = 0, carry = '';
+    while (pos < size) {
+      const n = fs.readSync(fd, buf, 0, Math.min(buf.length, size - pos), pos); if (!n) break;
+      pos += n;
+      const lines = (carry + dec.write(buf.subarray(0, n))).split(/\r?\n/);
+      carry = lines.pop(); lines.forEach(fn);
+    }
+    if (carry) fn(carry);
+  } finally { fs.closeSync(fd); }
+}
+
+module.exports = { LogWatcher, findLog, eachLogLine, LEVEL_RE, ZONE_RE, PASSIVE_RE, DEATH_RE };

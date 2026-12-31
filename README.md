@@ -39,7 +39,8 @@ To update, download the newest release and unzip it over the old folder. Your se
 - **Controller view**: big text for the couch, under Settings.
 - **Loot filter**: saved as `PoE2 Build Overlay.filter` in `Documents\My Games\Path of Exile 2`. Pick it in **Options > Game > Item Filter**. Rare gear is colored by player, purple means useful to both, and white and blue weapons and armour are hidden. It updates when your builds change. Press reload in the game's filter options to pick up a change.
 - **Build check**: grades your gear, resistances, attributes, gems, passives and ascendancy against the guide, and lists what to fix first.
-- **Change build**: paste a new Mobalytics link for one player, or pick a ready-made preset (Cyclone Duelist, Lightning Arrow Deadeye with an optional Tame Beast).
+- **Characters**: every character keeps its own builds, gear, passives, gems and ticks, by name. Press **Characters** and tap the build you are playing. **+ Add build** puts another ready-made build or Mobalytics link on that character's list, **New character** starts a fresh one. Going from 2 players to 1 asks who is playing, and nothing carries over from one player to the other.
+- **Old saves**: the first start with this version sorts your saves by character and keeps a copy of the old file (**Setup > Show old save**). To go back: quit the overlay, unzip an older release over the folder, and rename that copy to `state.json`.
 - **Settings** (gear icon): five color themes, text size, unlock sound, session recap, loot filter.
 - **Pin a goal**: pin a notable passive or a gem so it stays at the top until you have it.
 - **Find upgrade**: in Build check, opens the official PoE2 trade site with your weakest slot's guide mods and the resistances you need. Set your league under Settings.

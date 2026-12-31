@@ -342,3 +342,19 @@ body #atlas .egrest { font-size: 12px; color: #e3b860 !important; margin: 10px 0
 
 #atlas .egbig { font: 700 46px Georgia, serif; fill: #e8dcc4; }
 #atlas .egbig.on { fill: #15110c; }
+
+/* ---------- characters ---------- */
+.charlist { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.ccard { border: 1px solid var(--edge2); border-radius: 7px; padding: 8px 10px; background: rgba(0,0,0,0.25); }
+.ccard.here { border-color: var(--gold); }
+.ccard.away { opacity: 0.6; }
+.cch { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
+.cch b { font-family: var(--serif); font-size: 16px; color: var(--gold-hi); }
+.ctag { margin-left: auto; font-size: 11px; padding: 1px 8px; border: 1px solid var(--edge2); border-radius: 9px; white-space: nowrap; }
+.ctag.on, .ctag.hot { border-color: var(--gold); color: var(--gold-hi); }
+.ccb { display: flex; flex-wrap: wrap; gap: 6px; }
+.cbtn { font: inherit; font-size: 13px; text-align: left; padding: 7px 12px; min-height: 34px; border-radius: 5px; border: 1px solid var(--edge2); background: linear-gradient(180deg, var(--btn1), var(--btn2)); color: var(--text); cursor: pointer; }
+.cbtn:hover:not(:disabled) { border-color: var(--gold); }
+.cbtn:disabled { cursor: default; }
+.cbtn.on { border-color: var(--gold); background: linear-gradient(180deg, var(--on1), var(--on2)); color: var(--gold-hi); }
+.cbtn.add { border-style: dashed; }

@@ -18,10 +18,11 @@ const { app, BrowserWindow, WebContentsView, globalShortcut, clipboard, desktopC
 const path = require('path');
 const fs = require('fs');
 const engine = require('./src/engine');
-const { LogWatcher } = require('./src/logWatcher');
+const { LogWatcher, findLog, eachLogLine, PASSIVE_RE, LEVEL_RE } = require('./src/logWatcher');
 const { isUpdateRestart, showDash } = require('./src/quietShow');
 const { PassiveTracker } = require('./src/passiveTracker');
 const importer = require('./src/importer');
+const chars = require('./src/chars');
 
 const DEFAULT_QUESTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'quests.json'), 'utf8'));
 let QUESTS = [];
@@ -55,35 +56,51 @@ function loadState() {
     state.hotkeys = Object.assign({}, DEFAULT_STATE.hotkeys, s.hotkeys || {});
     state.bounds = s.bounds || {};
     state.setup = Object.assign({}, DEFAULT_STATE.setup, s.setup || {});
+    state.setup.players = [0, 1].map((i) => { const sp = (Array.isArray(state.setup.players) ? state.setup.players : [])[i]; return Object.assign({ levels: {} }, sp && typeof sp === 'object' ? sp : {}, { urls: sp && Array.isArray(sp.urls) ? sp.urls.map(String) : [] }); });
     state.players = [0, 1].map((i) => Object.assign({}, DEFAULT_STATE.players[i], (s.players || [])[i] || {}));
     if (!['strips', 'dashboard', 'table'].includes(state.mode)) state.mode = 'dashboard';
-  } catch (_) { /* first run */ }
+    rawState = s;
+  } catch (_) {
+    // first run, or a file that can't be read: keep that file, never write over it
+    try { if (fs.existsSync(statePath())) fs.copyFileSync(statePath(), path.join(app.getPath('userData'), 'state.unreadable-' + stamp() + '.json')); } catch (_e) {}
+  }
+}
+let rawState = null; // the save as it was read, before anything touched it
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+let noSave = false; // set when the old save could not be backed up: then nothing is written over it
+// Written next to the save first, then swapped in, so a crash halfway never leaves half a file.
+function writeState() {
+  if (noSave) return;
+  const tmp = statePath() + '.tmp', text = JSON.stringify(state, null, 2);
+  try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, statePath()); } catch (_) { try { fs.writeFileSync(statePath(), text); } catch (_e) {} }
 }
 let saveTimer = null;
+let progressReady = false; // true once the saved trees are back in the tracker: before that an empty tree would be saved
 // Passives, ascendancy and auto-ticked quests are saved too, with how far the log has been read,
 // so progress survives restarts even when the log grows past what a fresh read would cover.
 function syncProgress() {
+  if (!progressReady) return;
   try {
     state.players.forEach((p, i) => {
       if (!tracker.taken || !tracker.taken[i]) return;
       p.savedPassives = [...tracker.taken[i]];
       p.savedAsc = [...tracker.asc[i]];
+      keepSlot(i);
     });
     state.questAutoSaved = [...questAuto];
-    if (watcher.file) state.logResume = { file: watcher.file, offset: watcher.offset, head: watcher.head };
+    // before the first build is set up nothing in the log has been counted yet
+    if (watcher.file && BUILDS.length) state.logResume = { file: watcher.file, offset: watcher.offset, head: watcher.head, ts: Date.now() };
   } catch (_) {}
 }
 function saveState() {
   syncProgress();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); } catch (_) {}
-  }, 300);
+  saveTimer = setTimeout(() => { syncProgress(); writeState(); }, 300); // the log may have been read further since
 }
 
 function saveStateNow() {
   clearTimeout(saveTimer);
-  try { fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); } catch (_) {}
+  syncProgress(); writeState();
 }
 
 // ---------- runtime ----------
@@ -596,7 +613,7 @@ function playerView(i) {
     eq[slot] = list.filter(Boolean).map((it) => it.name);
   }
   return {
-    charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq, gearSpirit: gearSpirit(p),
+    charName: p.charName, legacyPid: p.legacyPid == null ? null : p.legacyPid, treeBefore: Array.isArray(p.treeBefore) ? p.treeBefore.length : 0, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq, gearSpirit: gearSpirit(p),
     taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemSlots: p.gemSlots || {}, swapTicks: p.swapTicks || {}, gemIcons: gemIconsFor(i), pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: screenRead.saneSheet(p.sheet) || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
@@ -709,6 +726,7 @@ function push(i) {
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
     partner: partnerView(i),
     hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false, lf: lfView() }, filterStatus), egTicks: state.egTicks || {}, ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
+    chars: charsView(i), askChar: i === 0 && !!state.askChar, moved: state.charMove ? { backup: !!state.charMove.backup, error: state.charMove.error || (state.charMove.failed ? 'The old saves could not be sorted by character, so only what was showing carried over. Everything is still in the backup (Setup, Show old save).' : null) } : null,
     loot: lootView(), zoneInfo: zoneView(i), lastRecap: state.lastRecap && !state.lastRecap.seen ? state.lastRecap : null, recapNow: recapView()
   });
 }
@@ -1265,28 +1283,19 @@ const lastLevel = new Map(); let levelSeq = 0;
 // The log names a character only on a level-up or death, and a scan of the inventory or tree shows its name.
 // When a slot's character changes, offer (never force) the switch: load that character's saved build if it has one,
 // otherwise open Change build for its class.
-function snapIdFor(key) {
-  if (!key) return null;
-  if (key.startsWith('guide:') || key.startsWith('preset:')) return key;
-  if (key.startsWith('urls:')) { const k = key.slice(5); const ix = (state.savedBuilds || []).findIndex((sv) => (sv.urls || []).join('|') === k); return ix >= 0 ? 'saved:' + ix : null; }
-  return null;
-}
-function snapFor(name) {
-  const n = String(name || '').toLowerCase();
-  for (const [k, v] of Object.entries(state.buildSnaps || {})) if (v && v.charName && v.charName.toLowerCase() === n) return k;
-  return null;
-}
 // Online party members show up in your log ("X has joined the area", and their level-ups): never offer those.
 const partyNames = new Set();
 function offerFollow(j, o) {
-  const p = state.players[j]; if (!p || !BUILDS[j] || p.switchOffer) return;
+  const p = state.players[j]; if (!p || !BUILDS[j]) return;
+  // an open offer stays, unless another known character has levelled since
+  if (p.switchOffer && !(knownChar(o.name) && o.cls && chars.idOf(o.name) !== chars.idOf(p.switchOffer.name))) return;
   const n = String(o.name || '').toLowerCase();
   if (partyNames.has(n)) return;
   if (!n || state.players.some((q) => q.charName && q.charName.toLowerCase() === n)) return;
-  const key = snapFor(o.name), id = snapIdFor(key);
+  const rec = knownChar(o.name);
   const sameClass = !!o.cls && new RegExp(BUILDS[j].classMatch, 'i').test(o.cls);
-  if (!o.cls && !id && !p.charName) return; // a scan of an unlinked slot: the next level-up links it
-  p.switchOffer = { name: o.name, cls: o.cls || '', level: o.level || p.level, at: Date.now(), buildId: id && key !== snapKey(j) ? id : null, newChar: !id && !sameClass };
+  if (!o.cls && !rec && !p.charName) return; // a scan of an unlinked slot: the next level-up links it
+  p.switchOffer = { name: o.name, cls: o.cls || '', level: o.level || p.level, at: Date.now(), known: !!rec, newChar: !rec && !sameClass };
   push(j);
 }
 // Which slot a newly seen character most likely replaced: one whose character hasn't shown up this session,
@@ -1315,23 +1324,29 @@ function offerNewerCharacters() {
   const same = cands.filter((i) => new RegExp(BUILDS[i].classMatch, 'i').test(best.cls));
   // at startup only a same-class character is offered: a different class may just be one you didn't play today
   if (same.length) offerFollow(same[0], best);
+  // one player: whichever known character levelled last is the likely one, whatever its class
+  else if (visibleCount() === 1 && cands.length && knownChar(best.name)) offerFollow(0, best);
 }
 function bindAndLevel(ev) {
   lastLevel.set(ev.name.toLowerCase(), { name: ev.name, cls: ev.cls, level: ev.level, seq: ++levelSeq });
   if (!ev.backfill) seenThisSession.add(ev.name.toLowerCase());
   recapLevel(ev);
-  if (isOurs(ev)) trackingLive = true;
+  const known = knownChar(ev.name);
+  if (known) { known.seen = Math.max(known.seen || 0, ev.ts || 0); if (slotOfName(ev.name) < 0) known.level = Math.max(known.level || 1, ev.level); }
+  if (known || isOurs(ev)) trackingLive = true;
   // Match by saved character name first, then by class/ascendancy name.
-  let idx = state.players.findIndex((p, i) => i < BUILDS.length && p.charName && p.charName.toLowerCase() === ev.name.toLowerCase());
-  if (idx < 0) {
-    idx = BUILDS.findIndex((b, i) => !state.players[i].charName && new RegExp(b.classMatch, 'i').test(ev.cls));
-    if (idx >= 0) state.players[idx].charName = ev.name;
+  let idx = slotOfName(ev.name);
+  // An unlinked slot takes a new character's name. One with its own saved progress is offered instead, so nothing mixes.
+  // Someone who joined your party online is never linked: their level-ups are in your log too.
+  if (idx < 0 && !known && !partyNames.has(chars.idOf(ev.name))) {
+    idx = BUILDS.findIndex((b, i) => isActive(i) && !state.players[i].charName && new RegExp(b.classMatch, 'i').test(ev.cls));
+    if (idx >= 0) nameSlot(idx, ev.name, ev.ts);
   }
   if (idx < 0) {
     // A different character of a tracked player's class is levelling and that player's saved character hasn't shown up
     // this session: offer to switch (one click in Next steps), never switch on our own.
     if (!ev.backfill) {
-      const j = slotForNewChar(ev.cls, false);
+      const j = known && visibleCount() === 1 ? 0 : slotForNewChar(ev.cls, false);
       if (j >= 0) { offerFollow(j, { name: ev.name, cls: ev.cls, level: ev.level }); saveState(); }
     }
     return;
@@ -1382,26 +1397,14 @@ function startLog() {
   watcher.removeAllListeners();
   watcher.on('status', (s) => { logStatus = s; pushAll(); });
   watcher.on('level', bindAndLevel);
+  syncProgress();
+  progressReady = false;
   tracker.reset();
   questAuto.clear();
   // bring back saved progress first; the log then only adds what happened since
-  state.players.forEach((p, i) => {
-    if (tracker.taken[i] && Array.isArray(p.savedPassives)) for (const n of p.savedPassives) tracker.taken[i].add(n);
-    if (tracker.asc[i] && Array.isArray(p.savedAsc)) for (const n of p.savedAsc) tracker.asc[i].add(n);
-  });
+  restoreTrees();
   for (const q of state.questAutoSaved || []) questAuto.add(q);
-  // After a full refund, rebuild each player's tree from the log once, so points the log never refunded don't hang around
-  try {
-    const lf = (state.logResume && state.logResume.file) || state.logPath;
-    if (lf && fs.existsSync(lf)) {
-      const txt = fs.readFileSync(lf, 'latin1');
-      state.players.forEach((p, i) => {
-        if (!tracker.taken[i]) return;
-        const r = tracker.rebuildFromLog(txt, i);
-        if (r && p.treeRebuiltAt !== r.since) { tracker.taken[i] = r.nodes; p.savedPassives = [...r.nodes]; p.treeRebuiltAt = r.since; }
-      });
-    }
-  } catch (_) {}
+  progressReady = true;
   trackingLive = state.players.some((p) => p.charName);
   lastField = null; lastTown = null;
   resetStats();
@@ -1412,16 +1415,17 @@ function startLog() {
     (stats.deaths[k] = stats.deaths[k] || []).push({ ts: ev.ts, zone: zone || '?' });
     if (!ev.backfill) pushAll();
   });
-  watcher.on('party', (ev) => { if (!state.players.some((q) => q.charName && q.charName.toLowerCase() === ev.name.toLowerCase())) partyNames.add(ev.name.toLowerCase()); });
+  watcher.on('party', (ev) => { if (!knownChar(ev.name) && !state.players.some((q) => q.charName && q.charName.toLowerCase() === ev.name.toLowerCase())) partyNames.add(ev.name.toLowerCase()); });
   watcher.on('passive', (ev) => {
-    if (!trackingLive) return;
+    if (!trackingLive || !ev.fresh) return; // older lines were counted already
     // A node "allocated" that we already count as taken proves the game refunded it earlier without a log line.
     if (ev.kind === 'allocated' && !ev.backfill) {
       const node = tracker.sid[ev.id];
-      const owner = node == null ? -1 : tracker.taken.findIndex((s) => s.has(node));
-      if (owner >= 0) { state.players[owner].treeDrift = { at: Date.now(), name: ev.name }; push(owner); saveState(); }
+      const owner = node == null ? -1 : tracker.taken.findIndex((s, k) => isActive(k) && s.has(node));
+      if (owner >= 0 && !tracker.taken.some((s, k) => k !== owner && isActive(k) && !s.has(node) && tracker.connects(k, node))) { state.players[owner].treeDrift = { at: Date.now(), name: ev.name }; push(owner); saveState(); }
     }
-    const i = tracker.apply(ev.kind, ev.id, ev.name);
+    const i = tracker.apply(ev.kind, ev.id, ev.name, trackCtx());
+    if (i < 0 && tracker.wentTo) { offSlotPoint(tracker.wentTo, ev); if (!ev.backfill) saveState(); }
     if (i >= 0 && !ev.backfill) { push(i); saveState(); }
   });
   watcher.on('zone', (z) => {
@@ -1441,7 +1445,8 @@ function startLog() {
   });
   watcher.on('backfilled', () => { offerNewerCharacters(); if (!state.questsRebuilt) rebuildQuestsFromLog(); saveState(); });
   // First run with saved progress: read the whole log once to recover everything; after that, resume where we left off.
-  watcher.start(state.logPath, state.logResume || { full: true });
+  // Right after the first Build setup only the recent part counts: an old log can hold characters long gone.
+  watcher.start(state.logPath, state.logResume || (firstSetup ? null : { full: true }));
   pushAll();
 }
 
@@ -1469,7 +1474,16 @@ ipcMain.on('action', (e, a) => {
       if (un.length) send(i, 'toast', { kind: 'unlock', text: 'Unlocked: ' + un.join(', ') });
       break;
     }
-    case 'charName': p.charName = String(a.value || '').trim(); break;
+    case 'charName': typedName(i, String(a.value || '').trim().slice(0, 40)); return;
+    case 'charPick': pickChar(i, String(a.id || ''), a.key ? String(a.key) : null); return;
+    case 'charClose': delete state.askChar; break;
+    case 'showBackup': try { if (state.charMove && state.charMove.backup) shell.showItemInFolder(state.charMove.backup); } catch (_) {} return;
+    case 'treeUndo': { // put back the tree as it was before the clean-up, or the clean one again
+      if (!Array.isArray(p.treeBefore) || !tracker.taken[i]) return;
+      const was = [...tracker.taken[i]]; tracker.taken[i] = new Set(p.treeBefore); p.treeBefore = was; p.savedPassives = [...tracker.taken[i]];
+      send(i, 'toast', { text: 'Tree put back: ' + tracker.taken[i].size + ' points. The same button returns to the other one (' + was.length + ').' });
+      break;
+    }
     case 'ascPick': setAsc(i, a.name, !!a.on); break; // Ascendancy tab
     case 'tick': {
       const key = a.kind + ':' + a.name;
@@ -1486,7 +1500,7 @@ ipcMain.on('action', (e, a) => {
       return;
     case 'rebuildTree': { // the tree since this player's last full refund, read back from the game log
       let r = null;
-      try { const f = (watcher && watcher.file) || state.logPath; r = tracker.rebuildFromLog(fs.readFileSync(f, 'latin1'), i); } catch (_) {}
+      try { const f = (watcher && watcher.file) || state.logPath; r = tracker.rebuildFromLog(fs.readFileSync(f, 'latin1'), i, othersTaken(i)); } catch (_) {}
       if (!r) { send(i, 'toast', { text: 'No full refund found in the game log, so nothing was changed.' }); return; }
       tracker.taken[i] = r.nodes; p.savedPassives = [...r.nodes]; p.treeRebuiltAt = r.since; p.treeDrift = null; p.treePoints = null;
       saveState(); pushAll();
@@ -1495,10 +1509,10 @@ ipcMain.on('action', (e, a) => {
     }
     case 'switchChar': {
       const o = p.switchOffer; if (!o) return;
-      if (a.accept && o.buildId) {
-        // that character has a saved build: switch the slot to it, which brings its progress back
+      if (a.accept && o.known) {
+        // a known character: bring back everything it had, on the build it was on
         delete p.switchOffer; seenThisSession.add(o.name.toLowerCase());
-        pickBuild(i, o.buildId);
+        pickChar(i, chars.idOf(o.name), null);
         return;
       }
       if (a.accept && o.newChar) {
@@ -1508,11 +1522,9 @@ ipcMain.on('action', (e, a) => {
         break;
       }
       if (a.accept) {
-        keepAsc(i);
-        Object.assign(p, { charName: o.name, level: o.level, equipped: {}, ticks: {}, gemsOwned: {}, sheet: null, treePoints: null, treeDrift: null });
-        if (tracker.taken && tracker.taken[i]) tracker.taken[i].clear();
-        if (tracker.asc && tracker.asc[i]) tracker.asc[i].clear();
-        recallAsc(i);
+        syncProgress();
+        fillSlot(i, null, slotKey(i), state.setup.players[i].levels); rebuildBuilds(true);
+        p.level = o.level || 1; nameSlot(i, o.name, Date.now());
         seenThisSession.add(o.name.toLowerCase());
         send(i, 'toast', { text: 'Now following ' + o.name + '. Its tree fills in as you take points; scan the tree (Ctrl+Shift+C) to check.' });
       } else seenThisSession.add(String(p.charName || '').toLowerCase()); // "keep": stop asking this session
@@ -1587,8 +1599,8 @@ ipcMain.on('action', (e, a) => {
       break;
     }
     case 'unpin': p.pins = (p.pins || []).filter((x) => !(x.k === a.k && String(x.id) === String(a.id))); break;
-    case 'changeBuild': changeBuild(i, a.urls, a.preset); return;
-    case 'pickBuild': pickBuild(i, a.id); return;
+    case 'changeBuild': if (a.preset) pickBuild(i, 'preset:' + a.preset, !!a.fresh); else changeBuild(i, a.urls, !!a.fresh); return;
+    case 'pickBuild': pickBuild(i, a.id, !!a.fresh); return;
     case 'filterAuto': state.filterAuto = state.filterAuto === false; break;
     case 'egPick': { // Endgame Maps tab: one shared set of ticks per tree for both players (Al, Dec 31)
       const t = String(a.tree || '').slice(0, 20), n = String(a.name || '').slice(0, 80); if (!t || !n) return;
@@ -1747,9 +1759,12 @@ function makeTray() {
 app.whenReady().then(() => {
   loadState();
   if (process.env.SNAP_MODE) state.mode = process.env.SNAP_MODE;
-  if (process.env.SNAP_LOG) { state.logPath = process.env.SNAP_LOG; state.players[0].charName = process.env.SNAP_C1 || ''; if (state.players[1]) state.players[1].charName = process.env.SNAP_C2 || '';  }
+  if (process.env.SNAP_LOG) state.logPath = process.env.SNAP_LOG;
+  if (process.env.SNAP_LOG && !process.env.SNAP_STEPS) { state.players[0].charName = process.env.SNAP_C1 || ''; if (state.players[1]) state.players[1].charName = process.env.SNAP_C2 || '';  }
   loadPageCache();
+  moveToCharacters();
   rebuildBuilds();
+  firstSetup = !BUILDS.length && !state.logResume;
   makeTray();
   buildLayout();
   registerHotkeys();
@@ -2035,15 +2050,21 @@ function writeFilter(manual) {
   pushAll();
 }
 
-function rebuildBuilds() {
-  const list = [];
+let firstSetup = false; // no build was set up yet when the overlay started
+// slotsSet: the slots were just filled and hold the right trees. Otherwise what the tracker knows is saved first.
+function rebuildBuilds(slotsSet) {
+  if (!slotsSet) syncProgress();
+  const before = BUILDS.length, list = [];
   const n = state.setup.count === 1 ? 1 : 2;
   for (let i = 0; i < n; i++) {
-    try { const b = buildFor(i, state.setup.players[i] || {}); if (b) list.push(b); } catch (e) { guideStatus.errors = [e.message]; }
+    try { const b = buildFor(i, state.setup.players[i] || {}); if (!b) break; list.push(b); } catch (e) { guideStatus.errors = [e.message]; break; } // never show P2's build with P1's character
   }
   BUILDS.length = 0;
   list.forEach((b) => { b.defence = guessDefence(b); BUILDS.push(b); });
+  // a slot whose build page only arrived now: its character's record has what the log added meanwhile
+  if (!slotsSet && progressReady) for (let i = before; i < BUILDS.length; i++) { const id = slotId(i); if (id && state.chars[id]) fillSlot(i, slotOfId(id) < i ? null : id, slotKey(i), state.setup.players[i].levels); }
   tracker.setBuilds(BUILDS);
+  if (progressReady) restoreTrees();
   rebuildQuests();
   const times = Object.values(PAGES).map((p) => p.fetchedAt).sort();
   guideStatus.fetchedAt = times[0] || null;
@@ -2078,107 +2099,183 @@ async function refreshGuides(force) {
 
 // ---------- setup window ----------
 let setupWin = null;
-// ---------- change one player's build from the panel ----------
-// Clears what belongs to the old character: gems in hand, saved gear, name, passive tracking, quest checklist.
-function resetPlayer(i) {
-  const p = state.players[i];
-  Object.assign(p, { charName: '', level: 1, equipped: {}, ticks: {}, gemsOwned: {}, variants: {} });
-  if (tracker.taken && tracker.taken[i]) tracker.taken[i].clear();
-  if (tracker.asc && tracker.asc[i]) tracker.asc[i].clear();
-  // quest progress is the game's, shared by both players: switching builds no longer clears it
-  gemPick = null;
+// ---------- characters: everything saved belongs to one, by name (src/chars.js) ----------
+// A slot (P1, P2) shows one character at a time. Which build it is on lives in state.setup.players, as before.
+const slotOn = (i) => i < (state.setup && state.setup.count === 1 ? 1 : 2);
+const isActive = (i) => slotOn(i) && i < BUILDS.length;
+const keyOfSetup = (sp) => (sp && sp.preset ? 'preset:' + sp.preset : sp && (sp.urls || []).length ? 'urls:' + sp.urls.join('|') : '');
+const slotKey = (i) => keyOfSetup((state.setup.players || [])[i]);
+function setSlotKey(i, key, levels) {
+  if (key.startsWith('preset:')) state.setup.players[i] = { urls: [], levels: {}, preset: key.slice(7) };
+  else if (key.startsWith('urls:')) state.setup.players[i] = { urls: key.slice(5).split('|'), levels: Object.assign({}, levels || {}) };
 }
-// ---------- saved builds: every build a player loads stays in the dropdown, with that character's progress ----------
-// Ascendancy ticks belong to the character (Al, Dec 31): kept by name, so following someone else and coming back brings them back.
-function keepAsc(i) {
-  const k = String((state.players[i] || {}).charName || '').toLowerCase(); if (!k || !tracker.asc || !tracker.asc[i]) return;
-  state.ascByChar = state.ascByChar || {}; state.ascByChar[k] = [...tracker.asc[i]];
+const slotId = (i) => { const p = state.players[i] || {}; return p.charName ? chars.idOf(p.charName) : p.anon || ''; };
+const knownChar = (name) => { const id = chars.idOf(name); return id && !id.startsWith('#') ? (state.chars || {})[id] || null : null; };
+const slotOfName = (name) => state.players.findIndex((p, i) => isActive(i) && p.charName && chars.idOf(p.charName) === chars.idOf(name));
+const slotOfId = (id) => state.players.findIndex((p, i) => isActive(i) && id && slotId(i) === id);
+// Starting levels typed in Build setup stay with that build.
+const levelsFor = (id, key) => { const b = id && state.chars[id] && (state.chars[id].builds || []).find((x) => x.key === key); return (b && b.levels) || {}; };
+// Any saved build by its key. Null when it can't be built here (e.g. a link whose page isn't stored).
+function buildFromKey(i, key, levels) {
+  key = String(key || '');
+  try {
+    if (key.startsWith('preset:')) return presetBuild(i, key.slice(7));
+    if (key.startsWith('urls:')) return buildFor(i, { urls: key.slice(5).split('|'), levels: levels || {} });
+  } catch (_) {}
+  return null;
 }
-function recallAsc(i) {
-  const k = String((state.players[i] || {}).charName || '').toLowerCase(), had = (state.ascByChar || {})[k];
-  if (had && tracker.asc && tracker.asc[i]) for (const n of had) tracker.asc[i].add(n);
+// Save what a slot shows to its character. The hidden P2 slot of one-player mode is empty and never saves anything.
+function keepSlot(i) {
+  const p = state.players[i], key = slotKey(i), b = BUILDS[i];
+  if (!state.chars || !p || !isActive(i) || !key || !b || !tracker.taken || !tracker.taken[i]) return;
+  const live = { taken: [...tracker.taken[i]], asc: [...tracker.asc[i]] };
+  if (!p.charName && !chars.hasContent(p, live.taken, live.asc) && !(p.level > 1)) { if (p.anon) { delete state.chars[p.anon]; delete p.anon; } return; }
+  if (!p.charName && !p.anon) p.anon = '#' + Date.now() + '-' + i; // progress with no name yet
+  const rec = chars.store(state.chars, slotId(i), p, live, key, { title: b.title, cls: b.className, asc: b.ascendancy }, Date.now());
+  const lv = state.setup.players[i].levels || {}, rb = rec.builds.find((x) => x.key === key);
+  if (Object.keys(lv).length) rb.levels = Object.assign({}, lv); else delete rb.levels;
+}
+// Give an unnamed slot its character's name. Its progress so far comes along.
+function nameSlot(i, name, seen) {
+  const p = state.players[i], anon = p.anon;
+  p.charName = name; delete p.anon;
+  if (anon && state.chars[anon]) { if (!state.chars[chars.idOf(name)]) state.chars[chars.idOf(name)] = state.chars[anon]; delete state.chars[anon]; }
+  keepSlot(i);
+  const rec = knownChar(name); if (rec && seen) rec.seen = Math.max(rec.seen || 0, seen);
+}
+// Put a character (or nobody: id null) in a slot. Everything the slot held is cleared first, so nothing carries over.
+// Callers save the slots before (syncProgress) and rebuild the builds after (rebuildBuilds(true)).
+function fillSlot(i, id, key, levels) {
+  const rec = id ? state.chars[id] : null, p = state.players[i];
+  chars.load(rec, key || 'guide:0', p); delete p.preset; delete p.customUrls; delete p.guide;
+  if (id && id.startsWith('#')) p.anon = id;
+  setSlotKey(i, key || '', levels || levelsFor(id, key));
+  p.savedPassives = ((rec && rec.taken) || []).slice(); p.savedAsc = ((rec && rec.ascTaken) || []).slice();
+  gemPick = null; if (capture && capture.i === i) capture = null;
+}
+// The saved trees back into the tracker, after it was rebuilt for a different set of builds.
+function restoreTrees() {
+  state.players.forEach((p, i) => {
+    if (!tracker.taken[i]) return;
+    tracker.taken[i] = new Set(Array.isArray(p.savedPassives) ? p.savedPassives : []);
+    tracker.asc[i] = new Set(Array.isArray(p.savedAsc) ? p.savedAsc : []);
+  });
 }
 function setAsc(i, name, on) {
   const p = state.players[i], n = String(name || '').slice(0, 80); if (!n || !tracker.asc || !tracker.asc[i]) return;
   if (p.ticks) delete p.ticks['a:' + n];
   if (on) tracker.asc[i].add(n); else tracker.asc[i].delete(n);
-  keepAsc(i);
 }
-function snapKey(i) {
-  const sp = (state.setup.players || [])[i] || {};
-  return sp.preset ? 'preset:' + sp.preset : 'urls:' + (sp.urls || []).join('|');
+// For the log's passive points: who is in a slot, and which of the other characters a point could belong to.
+const ascCache = new Map();
+function ascNamesOf(rec) {
+  if (!ascCache.has(rec.cur)) { const b = buildFromKey(0, rec.cur); if (!b) return new Set(); ascCache.set(rec.cur, new Set(b.phases.flatMap((ph) => (ph.ascendancy || []).map((n) => n.toLowerCase())))); }
+  return ascCache.get(rec.cur);
 }
-function saveSnap(i) {
-  const p = state.players[i]; if (!p) return;
-  state.buildSnaps = state.buildSnaps || {};
-  // An empty slot (no character linked, nothing tracked) never overwrites a saved character's progress.
-  const empty = !p.charName && !((tracker.taken && tracker.taken[i]) || new Set()).size;
-  lastSaved[i] = empty ? null : { key: snapKey(i), cls: BUILDS[i] && BUILDS[i].className };
-  if (empty) return;
-  state.buildSnaps[snapKey(i)] = { charName: p.charName, level: p.level, equipped: p.equipped || {}, ticks: p.ticks || {}, gemsOwned: p.gemsOwned || {}, variants: p.variants || {},
-    taken: [...((tracker.taken && tracker.taken[i]) || [])], asc: [...((tracker.asc && tracker.asc[i]) || [])], at: Date.now() };
+function trackCtx() {
+  const on = new Set(state.players.map((_, i) => (isActive(i) ? slotId(i) : '')));
+  return {
+    on: isActive,
+    seen: (i) => { const r = state.chars[slotId(i)]; return (r && r.seen) || 0; },
+    off: Object.entries(state.chars || {}).filter(([id, r]) => r && r.name && !on.has(id) && tracker.startIdx[r.cls] != null)
+      .map(([, r]) => ({ start: tracker.startIdx[r.cls], taken: new Set(r.taken || []), seen: r.seen || 0, asc: () => ascNamesOf(r), rec: r }))
+  };
 }
-// Clears the player, then brings back what they had on this build last time, if anything. Returns true when restored.
-// Newest save of a character that has a passive tree.
-function fullestSnap(name) {
-  const n = String(name || '').toLowerCase(); if (!n) return null;
-  let best = null;
-  for (const v of Object.values(state.buildSnaps || {})) if (v && v.charName && v.charName.toLowerCase() === n && (v.taken || []).length && (!best || (v.at || 0) > (best.at || 0))) best = v;
-  return best;
+function offSlotPoint(w, ev) {
+  if (w.asc) w.rec.ascTaken = w.asc; else w.rec.taken = w.taken;
+  if (!w.sure) w.rec.treeDrift = { at: Date.now(), name: ev.name }; // Next steps then asks to check the tree
+  if (!ev.backfill) pushAll();
 }
-// Which class a saved build is for, from its key.
-function snapClass(key) {
+// Points only other characters have (for a rebuild from the log).
+function othersTaken(i) {
+  const mine = slotId(i), out = new Set();
+  for (const [id, r] of Object.entries(state.chars || {})) if (id !== mine) for (const n of r.taken || []) out.add(n);
+  return out;
+}
+// What the picker shows: every character, the one that levelled last first, each with its own builds.
+function charsView(i) {
+  const recs = Object.entries(state.chars || {}).filter(([, r]) => r && (r.builds || []).length);
+  const seenMax = Math.max(0, ...recs.map(([, r]) => (r.name && r.seen) || 0));
+  return recs.map(([id, r]) => {
+    const sl = slotOfId(id);
+    return { id, name: r.name || '', cls: r.cls || '', level: r.level || 1, passives: (r.taken || []).length, seen: r.seen || 0, at: r.at || 0, slot: sl < 0 ? null : 'P' + (sl + 1), here: sl === i, likely: !!r.name && !!r.seen && r.seen === seenMax,
+      builds: r.builds.map((b) => ({ key: b.key, title: titleOfKey(b.key) || b.title || 'Saved build', cur: b.key === r.cur, at: b.at || 0 })).sort((a, b) => (b.cur ? 1 : 0) - (a.cur ? 1 : 0) || b.at - a.at) };
+  }).sort((a, b) => (a.name ? 0 : 1) - (b.name ? 0 : 1) || b.seen - a.seen || b.at - a.at);
+}
+const savedLink = (key) => (state.savedBuilds || []).find((x) => 'urls:' + (x.urls || []).join('|') === key);
+function titleOfKey(key) {
+  key = String(key || '');
+  if (key.startsWith('preset:')) return (PRESETS[key.slice(7)] || {}).name || null;
+  const sv = savedLink(key); return sv ? sv.title + ' (link)' : null;
+}
+function classOfKey(key) {
+  const b = buildFromKey(0, key); if (b) return b.className;
+  const sv = savedLink(key); return sv ? String(sv.cls || '').split(' / ')[0] || null : null;
+}
+// Once, on the first start of this version: per-slot and per-build saves become one record per character.
+// state.json is copied first, and the old per-build saves stay inside the file as they were.
+function moveToCharacters() {
+  if (state.chars && typeof state.chars === 'object') return;
+  const had = rawState && ((Array.isArray(rawState.players) && rawState.players.length) || rawState.buildSnaps);
+  state.chars = {};
+  if (!had) return;
   try {
-    if (key.startsWith('preset:')) { const pr = PRESETS[key.slice(7)]; return pr ? require(pr.file).className : null; }
-    if (key.startsWith('urls:')) { const sv = (state.savedBuilds || []).find((x) => (x.urls || []).join('|') === key.slice(5)); return sv ? String(sv.cls || '').split(' / ')[0] : null; }
-  } catch (_) {}
-  return null;
-}
-// The build a slot was on just before a switch, so a switch between builds of the same class keeps the character.
-const lastSaved = {};
-function loadSnap(i, newCls) {
-  const from = lastSaved[i]; lastSaved[i] = null;
-  resetPlayer(i);
-  const sn = (state.buildSnaps || {})[snapKey(i)];
-  const pl = state.players[i].pendingLink;
-  if (pl) delete state.players[i].pendingLink;
-  if (!sn || (pl && sn.charName && sn.charName.toLowerCase() !== pl.name.toLowerCase())) {
-    if (pl) Object.assign(state.players[i], { charName: pl.name, level: pl.level || 1 });
-    // nothing saved on this build yet: same class as the build you came from, so carry that character over
-    let prev = !pl && from && from.key !== snapKey(i) && BUILDS[i] && from.cls === (newCls || '') ? (state.buildSnaps || {})[from.key] : null;
-    // otherwise the newest saved character of the same class (e.g. coming from a different-class build)
-    if (!pl && !prev) {
-      const want = (newCls || '');
-      let best = null;
-      for (const [k, v] of Object.entries(state.buildSnaps || {})) {
-        if (k === snapKey(i) || !v || !v.charName || snapClass(k) !== want) continue;
-        if (state.players.some((q, j) => j !== i && q.charName && q.charName.toLowerCase() === v.charName.toLowerCase())) continue;
-        if (!best || (v.at || 0) > (best.at || 0)) best = v;
-      }
-      prev = best;
-    }
-    if (prev && prev.charName && !(prev.taken || []).length) prev = Object.assign({}, prev, { taken: (fullestSnap(prev.charName) || {}).taken || [], asc: (fullestSnap(prev.charName) || {}).asc || prev.asc || [] });
-    if (prev && prev.charName) {
-      Object.assign(state.players[i], { charName: prev.charName, level: prev.level || 1, equipped: prev.equipped || {}, gemsOwned: prev.gemsOwned || {} });
-      if (tracker.taken && tracker.taken[i]) for (const n of prev.taken || []) tracker.taken[i].add(n);
-      if (tracker.asc && tracker.asc[i]) for (const n of prev.asc || []) tracker.asc[i].add(n);
-      return true;
-    }
-    return false;
+    const file = path.join(app.getPath('userData'), 'state.before-characters-' + stamp() + '.json');
+    fs.copyFileSync(statePath(), file);
+    if (!fs.readFileSync(file).equals(fs.readFileSync(statePath()))) throw new Error('backup differs');
+    state.charMove = { at: Date.now(), backup: file };
+  } catch (e) { noSave = true; state.charMove = { at: Date.now(), error: 'The old save could not be backed up, so nothing is saved this session: ' + e.message }; }
+  try {
+    const old = JSON.parse(JSON.stringify(rawState)); // each slot's build comes along under the name the move uses
+    const sps = state.setup.players;
+    old.players = [0, 1].map((i) => { const p = (Array.isArray(old.players) ? old.players : [])[i], k = keyOfSetup(sps[i]); const q = p && typeof p === 'object' ? p : {}; chars.setKey(q, k || 'guide:' + i); return q; });
+    const m = chars.migrate(old, moveEnv());
+    // progress that never got a name stays on the list, as "No name yet"
+    m.setAside = m.setAside.filter((x, n) => {
+      if (x.why !== 'no character name' || state.players.some((p, i) => slotOn(i) && !p.charName && slotKey(i) === x.from)) return true;
+      const p = Object.assign(chars.blank(), x.save, { charName: '' });
+      chars.store(m.chars, '#saved-' + n, p, { taken: x.save.taken, asc: x.save.asc }, x.from, { title: titleOfKey(x.from), cls: classOfKey(x.from) }, x.save.at || 0);
+      return false;
+    });
+    for (const rec of Object.values(m.chars)) { rec.builds = rec.builds.filter((b) => !b.key.startsWith('guide:')); if (/^guide:/.test(rec.cur || '')) rec.cur = rec.builds.length ? rec.builds[0].key : null; }
+    m.duo.forEach((d, i) => { // starting levels typed in Build setup
+      if (/^guide:/.test(d.key)) d.key = '';
+      const lv = (sps[i] || {}).levels, b = d.id && m.chars[d.id].builds.find((x) => x.key === d.key);
+      if (b && lv && Object.keys(lv).length) b.levels = Object.assign({}, lv);
+    });
+    Object.assign(state, { chars: m.chars, setAside: m.setAside, duo: m.duo });
+    state.charMove.report = m.report;
+    state.players.forEach((p, i) => {
+      const d = m.duo[i] || { id: '', key: '' };
+      if (!slotOn(i) || (p.charName && !d.id)) fillSlot(i, null, d.key || slotKey(i), (sps[i] || {}).levels); // the hidden slot is empty from now on
+      else if (d.id) fillSlot(i, d.id, d.key);
+    });
+  } catch (e) {
+    // odd or half-filled save: open with each slot as it is; everything old is in the backup and in state.buildSnaps
+    console.error('move to characters failed', e);
+    state.chars = {}; delete state.duo; state.charMove.failed = String(e && e.message || e);
+    state.players.forEach((p, i) => {
+      for (const k of ['equipped', 'ticks', 'variants', 'gemsOwned']) if (!p[k] || typeof p[k] !== 'object') p[k] = {};
+      p.charName = String(p.charName || ''); p.level = Math.max(1, Math.min(100, +p.level || 1));
+      if (i > 0 && p.charName && state.players.slice(0, i).some((q) => chars.idOf(q.charName) === chars.idOf(p.charName))) fillSlot(i, null, slotKey(i));
+    });
   }
-  // Same character on a same-class build it played before: the character's own things (gear, gems, tree, level) come
-  // from whichever save is newer, and only the build's checklist ticks and options come from this build's save.
-  const prevC = from && from.key !== snapKey(i) && from.cls === (newCls || '') ? (state.buildSnaps || {})[from.key] : null;
-  const src = prevC && prevC.charName && sn.charName && prevC.charName.toLowerCase() === sn.charName.toLowerCase() && (prevC.at || 0) > (sn.at || 0) ? prevC : sn;
-  // A save with an empty tree (e.g. the slot was linked by a level-up before switching) takes the tree, gear and gems
-  // from the newest other save of the same character that has them.
-  const fill = fullestSnap(src.charName);
-  const tree = (src.taken || []).length ? src : fill || src;
-  Object.assign(state.players[i], { charName: src.charName || '', level: Math.max(src.level || 1, (fill && fill.level) || 1), equipped: Object.keys(src.equipped || {}).length ? src.equipped : (fill && fill.equipped) || {}, ticks: sn.ticks || {},
-    gemsOwned: Object.keys(src.gemsOwned || {}).length ? src.gemsOwned : (fill && fill.gemsOwned) || {}, variants: sn.variants || {} });
-  if (tracker.taken && tracker.taken[i]) for (const n of tree.taken || []) tracker.taken[i].add(n);
-  if (tracker.asc && tracker.asc[i]) for (const n of tree.asc || []) tracker.asc[i].add(n);
-  return true;
+}
+function moveEnv() {
+  const cls = new Map(), socks = new Map(), events = [], seen = new Map();
+  try {
+    const f = findLog(state.logPath);
+    if (f) eachLogLine(f, (line) => {
+      if (!line.includes('allocated passive skill id') && !line.includes(' is now level ')) return;
+      const t = line.match(/^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2})/); if (!t) return;
+      const ts = new Date(+t[1], +t[2] - 1, +t[3], +t[4], +t[5], +t[6]).getTime();
+      let m = line.match(PASSIVE_RE);
+      if (m) { const node = tracker.sid[m[2].trim()]; if (node != null) events.push({ ts, kind: m[1], node }); return; }
+      m = line.match(LEVEL_RE); if (m) seen.set(chars.idOf(m[1]), { ts, level: +m[3], cls: m[2] });
+    });
+  } catch (_) {}
+  return { classOf: (k) => { if (!k) return null; if (!cls.has(k)) cls.set(k, classOfKey(k)); return cls.get(k); }, titleOf: titleOfKey, starts: tracker.startIdx, adj: tracker.adj, events, seen, now: Date.now(),
+    sockets: (k) => { if (!socks.has(k)) { const b = buildFromKey(0, k); socks.set(k, b ? new Set(b.phases.flatMap((ph) => (ph.gems || []).flatMap(([g, sups]) => (sups || []).map((x) => g + '|' + x)))) : null); } return socks.get(k); } };
 }
 function rememberLinks(b, urls) {
   const key = urls.join('|');
@@ -2186,90 +2283,155 @@ function rememberLinks(b, urls) {
   state.savedBuilds.unshift({ title: b.title, cls: b.className + (b.ascendancy ? ' / ' + b.ascendancy : ''), urls, at: Date.now() });
   state.savedBuilds = state.savedBuilds.slice(0, 15);
 }
+const presetCls = (k) => { try { const b = require(PRESETS[k].file); return b.className + (b.ascendancy ? ' / ' + b.ascendancy : ''); } catch (_) { return ''; } };
 function buildChoices(i) {
-  const sp = (state.setup.players || [])[i] || {};
-  const out = Object.entries(PRESETS).map(([k, p]) => ({ id: 'preset:' + k, label: p.name, group: 'Ready-made' }));
-  (state.savedBuilds || []).forEach((x, k) => out.push({ id: 'saved:' + k, label: x.title + ' (' + x.cls + ') \u00b7 ' + linkSlug((x.urls || [])[0]), group: 'Your saved links' }));
-  const cur = sp.preset ? 'preset:' + sp.preset : (() => { const k = (state.savedBuilds || []).findIndex((x) => x.urls.join('|') === (sp.urls || []).join('|')); return k >= 0 ? 'saved:' + k : ''; })();
-  for (const c of out) c.save = choiceSave(c.id);
-  return { choices: out, current: cur };
+  const out = Object.entries(PRESETS).map(([k, p]) => ({ id: 'preset:' + k, label: p.name, cls: presetCls(k), group: 'Ready-made' }));
+  (state.savedBuilds || []).forEach((x, k) => out.push({ id: 'saved:' + k, label: x.title + ' (' + x.cls + ') \u00b7 ' + linkSlug((x.urls || [])[0]), cls: x.cls, group: 'Your saved links' }));
+  const key = slotKey(i), k = (state.savedBuilds || []).findIndex((x) => 'urls:' + x.urls.join('|') === key);
+  for (const c of out) c.save = choiceSave(i, c.id);
+  return { choices: out, current: key.startsWith('preset:') ? key : k >= 0 ? 'saved:' + k : '' };
 }
-// Change build: whose progress each entry holds (character, level, passives, when), so look-alike builds can't be mixed up.
-function choiceSave(id) {
-  let key = id;
-  if (id.startsWith('saved:')) { const sv = (state.savedBuilds || [])[+id.slice(6)]; key = sv ? 'urls:' + (sv.urls || []).join('|') : ''; }
-  const on = [];
-  for (let j = 0; j < (state.players || []).length; j++) { try { if (state.players[j] && snapKey(j) === key) on.push(j); } catch (_) {} }
-  if (on.length) { const j = on[0], p = state.players[j]; return { who: p.charName || '', level: p.level || 0, passives: ((tracker.taken && tracker.taken[j]) || new Set()).size, at: Date.now(), on: on.map((x) => 'P' + (x + 1)) }; }
-  const v = key && (state.buildSnaps || {})[key];
-  return v ? { who: v.charName || '', level: v.level || 0, passives: (v.taken || []).length, at: v.at || 0, on: [] } : null;
+const keyOfChoice = (id) => { if (!id.startsWith('saved:')) return id; const sv = (state.savedBuilds || [])[+id.slice(6)]; return sv ? 'urls:' + (sv.urls || []).join('|') : ''; };
+// Change build: is this build already on the slot's character's own list?
+function choiceSave(i, id) {
+  const key = keyOfChoice(id), rec = (state.chars || {})[slotId(i)];
+  const b = rec && (rec.builds || []).find((x) => x.key === key);
+  return b ? { at: b.at || 0, now: slotKey(i) === key } : null;
 }
 const linkSlug = (u) => { try { return new URL(u).pathname.split('/').filter(Boolean).pop(); } catch (_) { return ''; } };
 
-function pickBuild(i, id) {
-  id = String(id || '');
-  if (id.startsWith('preset:')) return changeBuild(i, null, id.slice(7));
-  if (id.startsWith('saved:')) { const sv = (state.savedBuilds || [])[+id.slice(6)]; if (sv) return changeBuild(i, sv.urls); }
+function afterBuildChange(i, msg) {
+  rebuildBuilds(true);
+  saveState(); updateTray(); pushAll();
+  if (state.filterAuto !== false) writeFilter(false);
+  send(i, 'toast', { text: msg });
+  refreshGuides(false);
 }
-let changing = false;
-async function changeBuild(i, urls, preset) {
-  if (changing) return;
-  if (preset && PRESETS[preset]) {
-    saveSnap(i);
-    state.setup.players[i] = { urls: [], levels: {}, preset };
-    let pcls = null; try { pcls = require(PRESETS[preset].file).className; } catch (_) {}
-    const backP = loadSnap(i, pcls);
-    saveState(); rebuildBuilds(); updateTray(); pushAll();
-    if (state.filterAuto !== false) writeFilter(false);
-    send(i, 'toast', { text: 'Loaded preset: ' + PRESETS[preset].name + (backP ? '. Your progress on it is back.' : '') });
-    refreshGuides(false);
+// One entry point for the dropdown: puts a build on this slot's character (and on that character's own list).
+// A build for another class, or "new character", is someone else: the current character is put away first.
+function pickBuild(i, id, fresh) {
+  const key = keyOfChoice(String(id || '')); if (!key || !isActive(i)) return;
+  const b = buildFromKey(i, key, levelsFor(slotId(i), key));
+  if (b) return useBuild(i, key, b, fresh);
+  if (key.startsWith('urls:')) return changeBuild(i, key.slice(5).split('|'), fresh);
+  send(i, 'toast', { text: 'That build could not be loaded' });
+}
+function useBuild(i, key, b, fresh) {
+  const p = state.players[i], pl = p.pendingLink, rec = state.chars[slotId(i)];
+  const cls = (rec && rec.cls) || (BUILDS[i] && BUILDS[i].className);
+  const other = fresh || (pl && chars.idOf(pl.name) !== chars.idOf(p.charName)) || cls !== b.className;
+  const was = p.charName;
+  syncProgress();
+  delete state.askChar;
+  if (other) {
+    fillSlot(i, null, key);
+    if (pl) { p.level = pl.level || 1; p.charName = pl.name; }
+    afterBuildChange(i, 'Loaded ' + b.title + (pl ? ' for ' + pl.name + '.' : '. Level up once in game to link this character.') + (was ? ' ' + was + '\'s progress is saved.' : ''));
+    if (pl) nameSlot(i, pl.name, Date.now());
     return;
   }
+  fillSlot(i, slotId(i) || null, key);
+  afterBuildChange(i, 'Loaded ' + b.title + (was ? ' for ' + was + '.' : '. Level up once in game to link your character.'));
+}
+// Tap a character (and one of its builds) in the picker.
+async function pickChar(i, id, key) {
+  const rec = state.chars[id]; if (!rec || !isActive(i)) return;
+  const taken = () => { const at = slotOfId(id); return at >= 0 && at !== i ? at : -1; };
+  if (taken() >= 0) { send(i, 'toast', { text: (rec.name || 'That character') + ' is already P' + (taken() + 1) }); return; }
+  key = (rec.builds || []).some((b) => b.key === key) ? key : rec.cur;
+  if (key && key.startsWith('urls:') && !buildFromKey(i, key)) { // its page isn't stored here any more
+    send(i, 'toast', { text: 'Loading the build page...' });
+    try { for (const u of key.slice(5).split('|')) if (!(PAGES[u] && PAGES[u].page)) await fetchPage(u); } catch (_) {}
+    if (taken() >= 0 || !isActive(i) || !state.chars[id]) return; // things changed meanwhile
+  }
+  if (!buildFromKey(i, key, levelsFor(id, key))) { send(i, 'toast', { text: 'That build could not be loaded, so nothing was changed' }); return; }
+  syncProgress();
+  fillSlot(i, id, key);
+  delete state.askChar;
+  if (rec.name) seenThisSession.add(rec.name.toLowerCase());
+  trackingLive = true;
+  afterBuildChange(i, (rec.name || 'Unnamed character') + ', level ' + state.players[i].level + ': ' + (BUILDS[i] || {}).title);
+}
+// The game never logged the old name, so it was a typo: the character keeps everything under the new one.
+function renameChar(oldId, name) {
+  const rec = state.chars[oldId], id = chars.idOf(name); if (!rec || state.chars[id]) return false;
+  rec.name = name; state.chars[id] = rec; delete state.chars[oldId]; return true;
+}
+const isTypo = (name) => !!name && !lastLevel.has(chars.idOf(name)) && !(knownChar(name) || {}).seen;
+// A name typed in Setup. A character on the list: switch to it. Otherwise it names this slot, or corrects a typo.
+function typedName(i, name) {
+  const p = state.players[i], id = chars.idOf(name);
+  if (!isActive(i)) return;
+  if (id.startsWith('#') || id === chars.idOf(p.charName)) { if (id && !id.startsWith('#')) p.charName = name; saveState(); push(i); return; }
+  if (id && state.chars[id]) { pickChar(i, id, null); return; }
+  if (!p.charName) nameSlot(i, name, 0);
+  else if (name && isTypo(p.charName)) { syncProgress(); renameChar(chars.idOf(p.charName), name); p.charName = name; }
+  else { syncProgress(); fillSlot(i, null, slotKey(i), state.setup.players[i].levels); rebuildBuilds(true); if (name) nameSlot(i, name, 0); }
+  saveState(); pushAll();
+}
+let changing = false;
+async function changeBuild(i, urls, fresh) {
+  if (changing) return;
   urls = [...new Set((urls || []).map((u) => String(u).trim()).filter((u) => /^https:\/\/(www\.)?mobalytics\.gg\/poe-2\/(profile\/[^/]+\/)?builds\//i.test(u)))].slice(0, 4);
   if (!urls.length) { send(i, 'toast', { text: 'Paste a mobalytics.gg/poe-2/builds/ link' }); return; }
   changing = true;
+  const who = slotId(i);
   send(i, 'toast', { text: 'Loading the new build...' });
   try {
     for (const u of urls) if (!(PAGES[u] && PAGES[u].page)) await fetchPage(u);
+    if (slotId(i) !== who || !isActive(i)) throw new Error('the character changed while it was loading, try again');
     const b = buildFor(i, { urls, levels: {} });
     if (!b) throw new Error('no build found on that page');
-    saveSnap(i);
-    state.setup.players[i] = { urls, levels: {} };
     rememberLinks(b, urls);
-    const back = loadSnap(i, b.className);
-    saveState();
-    rebuildBuilds();
-    updateTray();
-    pushAll();
-    if (state.filterAuto !== false) writeFilter(false);
-    send(i, 'toast', { text: 'Loaded: ' + b.title + (back ? '. Your progress on it is back.' : '. Level up once in game to link your character.') });
+    useBuild(i, 'urls:' + urls.join('|'), b, fresh);
   } catch (e) {
     send(i, 'toast', { text: 'Could not load that build: ' + e.message });
   }
   changing = false;
 }
 
-// Switch between one build (solo) and two builds (couch co-op split screen).
-// P2's links and progress stay saved, so switching back to 2 restores them.
 // How many players are shown (the build list already matches the 1 or 2 player setting).
 function visibleCount() { return Math.max(1, Math.min(BUILDS.length, state.setup && state.setup.count === 1 ? 1 : 2)); }
 
+// Two players to one keeps P1 as it is, remembers the pair and empties P2. One to two brings that pair back by name.
+// Nothing is ever copied from one slot to the other.
 function setPlayerCount(n) {
   n = n === 1 ? 1 : 2;
-  if (n === BUILDS.length && state.setup.count === n) return;
-  state.setup.count = n;
-  saveState();
-  if (n === 2 && !(((state.setup.players[1] || {}).urls) || []).length) { openSetup(); return; } // P2 needs a build link first
+  if (n === state.setup.count) { if (n === 2 && BUILDS.length < 2) openSetup(2); return; }
+  syncProgress();
+  if (n === 1) {
+    state.duo = state.players.map((_, i) => ({ id: slotId(i), key: slotKey(i) }));
+    state.setup.count = 1;
+    if (charsView(0).length > 1) state.askChar = true;
+    fillSlot(1, null, state.duo[1].key, state.setup.players[1].levels);
+  } else {
+    const now = { id: slotId(0), key: slotKey(0) }, duo = Array.isArray(state.duo) ? state.duo : [];
+    // the build it was on, or another one on its list if that link's page is gone
+    const find = (i, d) => {
+      const rec = d && d.id && state.chars[d.id];
+      const key = (rec ? [rec.cur].concat(rec.builds.map((x) => x.key)) : [d && d.key, slotKey(i)]).find((k) => k && buildFromKey(i, k, levelsFor(d && d.id, k)));
+      return key ? { id: rec ? d.id : null, key } : null;
+    };
+    const one = find(0, duo[0]) || { id: now.id || null, key: now.key }, two = find(1, duo[1]) || find(1, { key: slotKey(1) });
+    if (!two) { openSetup(2); return; } // P2 needs a build first
+    if (two.id && two.id === one.id) two.id = null;
+    delete state.askChar;
+    state.setup.count = 2;
+    [one, two].forEach((s, i) => fillSlot(i, s.id, s.key, s.id ? null : state.setup.players[i].levels));
+  }
   switching = true;
   teardown();
-  rebuildBuilds();
+  rebuildBuilds(true);
   switching = false;
+  saveState();
   buildLayout();
-  startLog();
-  updateTray();
+  pushAll();
+  if (state.filterAuto !== false) writeFilter(false);
 }
 
-function openSetup() {
+let setupCount = 0; // Build setup opened to add a second player
+function openSetup(count) {
+  setupCount = count === 2 ? 2 : 0;
   if (setupWin && !setupWin.isDestroyed()) { setupWin.show(); setupWin.focus(); return; }
   setupWin = new BrowserWindow({
     width: 860, height: 760, title: 'Build setup', backgroundColor: '#121117', autoHideMenuBar: true,
@@ -2280,7 +2442,8 @@ function openSetup() {
   setupWin.on('closed', () => { setupWin = null; if (!BUILDS.length && !switching) app.quit(); });
 }
 
-ipcMain.handle('setup:get', () => ({ setup: state.setup, players: state.players.map((p) => ({ charName: p.charName })), mode: state.mode }));
+ipcMain.handle('setup:get', () => ({ setup: setupCount ? Object.assign({}, state.setup, { count: setupCount }) : state.setup, mode: state.mode,
+  players: state.players.map((p, i) => ({ charName: isActive(i) || !Array.isArray(state.duo) ? p.charName : ((state.chars || {})[(state.duo[i] || {}).id] || {}).name || '' })) }));
 
 ipcMain.handle('setup:preview', async (_e, { urls, levels, index }) => {
   const clean = (urls || []).map((u) => String(u).trim()).filter(Boolean);
@@ -2294,25 +2457,72 @@ ipcMain.handle('setup:preview', async (_e, { urls, levels, index }) => {
 });
 
 ipcMain.handle('setup:save', (_e, { setup, charNames, mode }) => {
-  state.setup = { count: setup.count === 1 ? 1 : 2, players: (setup.players || []).slice(0, 2).map((p, k) => {
-    const urls = (p.urls || []).map((u) => String(u).trim()).filter(Boolean);
-    const prev = (state.setup.players || [])[k] || {};
-    return urls.length ? { urls, levels: p.levels || {} } : { urls, levels: p.levels || {}, preset: prev.preset }; // keep a preset when no link was pasted
-  }) };
-  while (state.setup.players.length < 2) state.setup.players.push({ urls: [], levels: {} });
-  (charNames || []).forEach((n, i) => { if (state.players[i]) state.players[i].charName = String(n || '').trim(); });
+  const count = setup.count === 1 ? 1 : 2;
+  const want = [0, 1].map((k) => {
+    const f = (setup.players || [])[k] || {}, urls = (f.urls || []).map((u) => String(u).trim()).filter(Boolean), prev = (state.setup.players || [])[k] || {};
+    // keep a preset when no link was pasted
+    const sp = urls.length ? { urls, levels: f.levels || {} } : { urls, levels: f.levels || {}, preset: prev.preset };
+    return { sp, key: keyOfSetup(sp), levels: sp.levels };
+  });
+  const built = want.map((w, k) => (k < count ? buildFromKey(k, w.key, w.levels) : null));
+  if (!built[0] || (count === 2 && !built[1])) return { error: (built[0] ? 'Player 2: ' : count === 2 ? 'Player 1: ' : '') + 'no build could be loaded from those links.' };
+  syncProgress();
+  const duo = Array.isArray(state.duo) ? state.duo : [];
+  const used = new Set();
+  want.forEach((w, k) => {
+    // who was here: the slot's character, or the one put away when the overlay went to one player
+    const oldId = isActive(k) || !duo[k] ? slotId(k) : duo[k].id || '', oldRec = state.chars[oldId];
+    const oldName = (oldRec && oldRec.name) || (oldId && !oldId.startsWith('#') ? state.players[k].charName : '') || '';
+    if (k >= count) { w.id = oldId || null; w.name = ''; return; }
+    let name = String((charNames || [])[k] || '').trim().slice(0, 40); if (name.startsWith('#')) name = '';
+    const id = chars.idOf(name), cls = built[k].className, sameCls = (r) => !r || !r.cls || r.cls === cls;
+    if (id === chars.idOf(oldName)) { w.id = oldId || null; w.name = name; if (!sameCls(oldRec)) { w.id = null; w.name = ''; } } // the name box still shows the old character: another class is someone new
+    else if (!name) { w.id = null; w.name = ''; }
+    else if (state.chars[id]) { w.id = sameCls(state.chars[id]) ? id : null; w.name = w.id ? name : ''; }
+    else if (!oldName) { w.id = sameCls(oldRec) ? oldId || null : null; w.name = name; }
+    else if (sameCls(oldRec) && isTypo(oldName) && renameChar(oldId, name)) { w.id = id; w.name = name; }
+    else { w.id = null; w.name = name; }
+    const tag = w.name ? chars.idOf(w.name) : w.id;
+    if (tag && used.has(tag)) { w.id = null; w.name = ''; } // one character can't be in both slots
+    else if (tag) used.add(tag);
+  });
+  state.setup = { count, players: want.map((w) => w.sp) };
   if (mode === 'strips' || mode === 'dashboard') state.mode = mode;
-  saveState();
+  want.forEach((w, k) => {
+    if (k >= count) { fillSlot(k, null, w.key, w.levels); return; }
+    fillSlot(k, w.id && state.chars[w.id] ? w.id : null, w.key, w.levels);
+  });
+  if (count === 1) state.duo = [{ id: want[0].id || '', key: want[0].key }, { id: want[1].id || '', key: want[1].key }]; else delete state.askChar;
   switching = true;
   teardown();
-  rebuildBuilds();
+  rebuildBuilds(true);
   switching = false;
-  if (!BUILDS.length) return { error: 'No builds could be loaded from those links.' };
+  want.forEach((w, k) => { if (k < count && w.name && isActive(k) && !state.players[k].charName) nameSlot(k, w.name, 0); });
+  saveState();
   buildLayout();
   startLog();
+  seedTrees();
   if (setupWin && !setupWin.isDestroyed()) setupWin.close();
   return { ok: true };
 });
+// A character that was just set up has no tree yet: take its points from the recent log, leaving out everyone else's.
+function seedTrees() {
+  let txt = null; let any = false;
+  state.players.forEach((p, i) => {
+    if (!isActive(i) || !p.charName || tracker.taken[i].size) return;
+    try {
+      if (txt == null) { const f = watcher.file, size = fs.statSync(f).size, len = Math.min(size, 4 * 1024 * 1024), b = Buffer.alloc(len), fd = fs.openSync(f, 'r'); try { fs.readSync(fd, b, 0, len, size - len); } finally { fs.closeSync(fd); } txt = b.toString('utf8'); }
+      const others = othersTaken(i), set = new Set(), st = tracker.adj.get(tracker.starts[i]) || new Set();
+      for (const line of txt.split(/\r?\n/)) {
+        const m = line.match(PASSIVE_RE), node = m && tracker.sid[m[2].trim()]; if (node == null) continue;
+        if (m[1] !== 'allocated') { set.delete(node); if (![...st].some((n) => set.has(n))) set.clear(); continue; }
+        if (!others.has(node) && chars.connects(tracker.adj, tracker.starts[i], set, node)) set.add(node);
+      }
+      if (set.size) { tracker.taken[i] = set; any = true; }
+    } catch (_) {}
+  });
+  if (any) { saveState(); pushAll(); }
+}
 
 // Auto-restart: when the app's own files change (an update was copied in), save and relaunch.
 // Windows also reports a "change" when a file is only read and its last-access time moves (an antivirus scan when
@@ -2339,7 +2549,7 @@ function watchForUpdates() {
     seen.set(key, now);
     clearTimeout(timer);
     timer = setTimeout(() => {
-      try { fs.writeFileSync(statePath(), JSON.stringify(state, null, 2)); } catch (_) {}
+      saveStateNow();
       app.relaunch();
       app.exit(0);
     }, 2000);
@@ -2350,8 +2560,27 @@ function watchForUpdates() {
 app.on('will-quit', () => { globalShortcut.unregisterAll(); watcher.stop(); });
 app.on('window-all-closed', () => { if (!switching) app.quit(); });
 
+// Dev only (OVERLAY_SNAP with SNAP_STEPS, a JSON file): act, add log lines, save the state or a picture, in order, then quit.
+async function devSteps(outDir, steps) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await wait(3500);
+  for (const st of steps) {
+    try {
+      if (st.act) ipcMain.emit('action', {}, st.act);
+      if (st.log) fs.appendFileSync(state.logPath, st.log.map((l) => l + '\r\n').join(''));
+      if (st.js) for (const v of isDash() ? views : strips) await v.webContents.executeJavaScript(st.js);
+      if (st.setup) st.got = await setupWin.webContents.executeJavaScript(st.setup);
+      await wait(st.wait || 700);
+      if (st.dump) { syncProgress(); fs.writeFileSync(path.join(outDir, st.dump + '.json'), JSON.stringify({ state, builds: BUILDS.map((b) => b.title), offer: state.players.map((p) => p.switchOffer || null), got: st.got }, null, 1)); }
+      if (st.shot) for (const [i, v] of (isDash() ? views : strips).entries()) fs.writeFileSync(path.join(outDir, st.shot + '-p' + (i + 1) + '.png'), (await v.webContents.capturePage()).toPNG());
+    } catch (e) { console.error('step failed', JSON.stringify(st), e); }
+  }
+  await wait(600);
+  app.exit(0);
+}
 // Dev only: render with a sample item and save PNGs, then quit.
 function devSnapshot(outDir) {
+  if (process.env.SNAP_STEPS) return devSteps(outDir, JSON.parse(fs.readFileSync(process.env.SNAP_STEPS, 'utf8')));
   const sample = fs.readFileSync(process.env.SNAP_ITEM || path.join(__dirname, 'test', 'sample-item.txt'), 'utf8');
   if (!process.env.SNAP_LOG) {
     state.players[0].level = +(process.env.SNAP_L1 || 30);
