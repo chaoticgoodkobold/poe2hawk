@@ -7,8 +7,8 @@
 const TBLQ = QS.get('table') === '1';
 const TB = { more: false, recent: {}, slot: null, pane: 'slot', fitDrop: 0 };
 const SEC_OF = { tree: ['tree', 'passives', 'asc', 'attrs'], ascend: ['ascend'], atlas: ['atlas'], quests: ['synergy', 'quests', 'tips'], setup: [] };
-const SLOT_WORD = { helmet: 'helmet', body: 'body armour', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'shield or focus', quiver: 'quiver', weapon3: 'weapon' };
-const SLOT_ICON = { helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'offhand', quiver: 'quiver', weapon3: 'weapon' };
+const SLOT_WORD = { helmet: 'helmet', body: 'body armour', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'shield or focus', quiver: 'quiver', weapon2: 'second weapon', weapon3: 'weapon' };
+const SLOT_ICON = { helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'offhand', quiver: 'quiver', weapon2: 'weapon', weapon3: 'weapon' };
 
 if (TBLQ) {
   document.body.classList.add('tblmode');
@@ -279,12 +279,12 @@ function renderGear() {
       return '<li class="' + (ok ? 'ok' : 'no') + '">' + ic(ok ? 'ok' : 'no', 24) + '<span>' + esc(shortMod(tx)) + (t.startsWith('!') ? ' <em>must have</em>' : '') + '</span></li>';
     }).join('');
     const r = lastItem && lastItem.results ? lastItem.results[pid] : null;
-    const canEquip = r && r.slot === g.slot && r.kind === 'item' && r.verdict !== 'na';
+    const canEquip = r && (r.slot === g.slot || (r.slot === 'weapon2' && g.slot === 'weapon')) && r.verdict !== 'na' && !r.isWorn;
     det = '<h3>' + esc(SLOT_LABEL[g.slot] || g.slot) + ' <span class="gw ' + st.k + '">' + ic(st.i, 20) + st.w + '</span></h3>' +
       '<p class="cur">' + (g.items && g.items.length ? g.items.map((x) => esc(x.name) + (x.base && x.base !== x.name ? ' <span>(' + esc(x.base) + ')</span>' : '')).join(' and ') : 'Nothing saved as worn.') + '</p>' +
       (pl ? '<p class="why">' + esc(cap(pl.why)) + (pl.want.length ? '. Look for ' + esc(pl.want.join(', ')) + '.' : '.') + '</p>' : '') +
       (wants ? '<ul class="want">' + wants + '</ul>' : '<p class="why">The guide has no target for this slot.</p>') +
-      '<div class="gbtn"><button class="go first" data-act="trade" data-slot="' + esc(g.slot) + '">Find</button>' + (canEquip ? '<button class="go" data-act="equip">I have it on</button>' : '') + '</div>';
+      '<div class="gbtn"><button class="go first" data-act="trade" data-slot="' + esc(g.slot) + '">Find</button>' + (canEquip ? '<button class="go" data-act="equip">' + (r.slot === 'weapon2' ? 'I have ' + esc(lastItem.name) + ' in set 2' : 'I have it on') + '</button>' : '') + '</div>';
   }
   const after = plan.filter((p) => p.slot !== TB.slot && p.score >= 10).slice(0, 3).map((p) => '<li>' + ic(SLOT_ICON[p.slot] || 'helmet', 24) + '<span><b>' + esc(cap(SLOT_WORD[p.slot] || p.slot)) + ':</b> ' + esc(p.why) + '</span></li>').join('') +
     (NOW.flask ? '<li>' + ic('flask', 24) + '<span>' + esc(plainOf(NOW.flask)) + '</span></li>' : '');

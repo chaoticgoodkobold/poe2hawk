@@ -25,4 +25,8 @@
     // Vaal Guard spectres take the skeleton mages' Spirit from Act 3
     'vaal-guard-legion': Object.assign({}, base, Object.fromEntries(['Act 3', 'Act 4', 'Act 5', 'Act 6', 'Early maps', 'Endgame'].map((k, n) => [k, { 'Spectre: Vaal Guard': (n < 1 ? '3' : n < 3 ? '4' : '5') + '+ (as Spirit allows)', 'Raging Spirits': RS(n < 1 ? 10 : n < 3 ? 12 : 14), 'Skeletal Warrior': '2 (sceptre)', 'Summon Infernal Hound': '1', 'Demon Magus': '1' }])))
   };
+  // Vaal Guard endgame stages (Dec 31): one Storm Mage and one Cleric make Muster stronger. Guard counts are estimates from Path of Building Spirit costs.
+  [['Endgame', '5+ (about 10 with the full gear, all your spare Spirit)'], ['High Endgame', '7+ (about 10 with the full gear, all your spare Spirit)'], ['Top Endgame', '8+ (10 or more with the full gear, all your spare Spirit)']].forEach(([k, n]) => {
+    window.ARMY['vaal-guard-legion'][k] = { 'Spectre: Vaal Guard': n, 'Raging Spirits': RS(14), 'Skeletal Storm Mage': '1', 'Skeletal Cleric': '1', 'Skeletal Warrior': '2 (sceptre)', 'Summon Infernal Hound': '1', 'Demon Magus': '1' };
+  });
 })();

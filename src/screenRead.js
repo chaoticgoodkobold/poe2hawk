@@ -31,7 +31,50 @@ function readResistWords(words) {
   return res;
 }
 
-function readCharSheet(text, resistStrip) {
+// Controller panel: LIFE, ENERGY SHIELD, MANA and SPIRIT stand in a row, each number under its label. The reader returns the
+// words in no fixed order and drops short numbers, so a number counts only when it stands right under its label.
+const PANEL = { life: 'LIFE', es: 'SHIELD', mana: 'MANA', spirit: 'SPIRIT' };
+function panelLabel(words, key) { return (words || []).find((w) => w.text === PANEL[key]) || null; }
+function readPanelCells(words) {
+  const out = {}; let labels = 0;
+  for (const key of Object.keys(PANEL)) {
+    const l = panelLabel(words, key); if (!l) continue;
+    labels++;
+    const cx = l.x + l.w / 2;
+    const n = words.find((w) => /^\d{1,5}$/.test(w.text.replace(/[,.]/g, '')) && Math.abs(w.x + w.w / 2 - cx) < l.w * (key === 'es' ? 1.2 : 0.7) && w.y > l.y + l.h * 0.7 && w.y < l.y + l.h * 3);
+    if (n) out[key] = +n.text.replace(/[,.]/g, '');
+  }
+  return labels >= 2 ? out : null;
+}
+// Drops a Spirit that can't be right: far past what gear can give, or the same as life, mana or energy shield (a number taken from the wrong place).
+function saneSheet(sh) {
+  if (!sh || sh.spirit == null) return sh;
+  if (sh.spirit <= 1000 && !(sh.spirit > 0 && [sh.life, sh.mana, sh.es].includes(sh.spirit))) return sh;
+  const c = Object.assign({}, sh); delete c.spirit; return c;
+}
+
+// The attribute circles: each number stands above its own label (120 over DEX).
+function readAttrCells(words) {
+  const out = {};
+  for (const [lab, key] of [['STR', 'str'], ['DEX', 'dex'], ['INT', 'int']]) {
+    const l = (words || []).find((w) => w.text.toUpperCase() === lab); if (!l) continue;
+    const n = words.find((w) => /^\d{1,4}$/.test(w.text) && Math.abs(w.x + w.w / 2 - l.x - l.w / 2) < l.w * 0.6 && w.y < l.y && l.y - w.y < l.h * 3);
+    if (n) out[key] = +n.text;
+  }
+  return out;
+}
+// Each number needs the same value in two reads. All three or none: a missing one would count as zero.
+function agreeAttrs(reads) {
+  const out = {};
+  for (const k of ['str', 'dex', 'int']) {
+    const v = reads.map((r) => r && r[k]).filter((x) => x != null), hit = v.find((x, i) => v.indexOf(x) !== i);
+    if (hit == null) return null;
+    out[k] = hit;
+  }
+  return out;
+}
+
+function readCharSheet(text, resistStrip, cells, panelAttrs) {
   const t = String(text || '');
   const res = {};
   for (const k of ['Fire', 'Cold', 'Lightning', 'Chaos']) {
@@ -51,26 +94,15 @@ function readCharSheet(text, resistStrip) {
   const lines = t.split(/\r?\n/).map((l) => l.trim());
   const isNum = (l) => /^-?\d{1,5}$/.test(l || '');
   const after = (label) => { const i = lines.findIndex((l) => l.toUpperCase() === label); return i >= 0 && isNum(lines[i + 1]) ? +lines[i + 1] : null; };
-  const before = (label) => {
-    for (let i = 0; i < lines.length; i++) {
-      if (lines[i].toUpperCase() === label && isNum(lines[i - 1])) return +lines[i - 1];
-      const m = lines[i].match(new RegExp('^(\\d{1,4})\\s+' + label + '$', 'i')); if (m) return +m[1];
-    }
-    return null;
-  };
-  for (const [lab, key] of [['STR', 'str'], ['DEX', 'dex'], ['INT', 'int']]) if (attrs[key] == null) { const v = before(lab); if (v != null) attrs[key] = v; }
-  if (attrs.str == null && attrs.dex == null && attrs.int == null) {
-    const i = lines.findIndex((l) => /^DEX\s+INT\s+STR$/i.test(l));
-    const nums = i > 0 ? (lines[i - 1].match(/\d{1,4}/g) || []) : [];
-    if (nums.length === 3) { attrs.dex = +nums[0]; attrs.int = +nums[1]; attrs.str = +nums[2]; }
-  }
+  if (panelAttrs) Object.assign(attrs, panelAttrs);
   if (resistStrip) Object.assign(res, resistStrip);
   const okRes = Object.keys(res).length >= 2;      // one stray line is not a character sheet
   const okAttr = Object.keys(attrs).length >= 2;
   const out = {};
   if (okRes) out.res = res;
   if (okAttr) out.attrs = attrs;
-  const lifeC = after('LIFE'), spiritC = after('SPIRIT'), esC = after('ENERGY SHIELD'), manaC = after('MANA');
+  const C = cells || {};
+  const lifeC = C.life || after('LIFE'), spiritC = C.spirit, esC = C.es, manaC = C.mana; // never by reading order: that once saved life as Spirit
   if (lifeC || life) out.life = lifeC || life;
   if (spiritC != null) out.spirit = spiritC;
   if (esC != null) out.es = esC;
@@ -78,7 +110,7 @@ function readCharSheet(text, resistStrip) {
   if (!okRes && !okAttr && !lifeC) return null;
   if (spirit != null && out.spirit == null) out.spirit = spirit;
   if (es && out.es == null) out.es = es;
-  return out;
+  return saneSheet(out);
 }
 
 // Passive tree screen: unspent points, e.g. "3 Passive Skill Points Left" or "Passive Points: 3".
@@ -124,4 +156,4 @@ function readCharName(text) {
   return null;
 }
 
-module.exports = { readCharName, parseBoxes, readResistWords, readCharSheet, readPassivePoints, readQuests };
+module.exports = { readAttrCells, agreeAttrs, panelLabel, readPanelCells, saneSheet, readCharName, parseBoxes, readResistWords, readCharSheet, readPassivePoints, readQuests };

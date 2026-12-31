@@ -14,7 +14,7 @@ const SLOT_BY_CLASS = {
 const SLOT_LABEL = {
   amulet: 'Amulet', ring: 'Ring', belt: 'Belt', gloves: 'Gloves', boots: 'Boots',
   body: 'Body', helmet: 'Helmet', jewel: 'Jewel', quiver: 'Quiver',
-  weapon: 'Weapon', weapon3: 'Weapon set 3', offhand: 'Off-hand'
+  weapon: 'Weapon', weapon2: 'Weapon set 2', weapon3: 'Weapon set 3', offhand: 'Off-hand'
 };
 
 const ARMOUR_SLOTS = new Set(['body', 'helmet', 'gloves', 'boots', 'offhand']);
@@ -144,7 +144,7 @@ function statsFromLine(text) {
   else if ((m = t.match(/^\+([\d.]+)% to Critical Hit Chance/i))) push('crit_chance', +m[1] * 10, true);
   else if ((m = t.match(/^(\d+)% increased Critical (?:Damage Bonus|Strike Multiplier)/i))) push('crit_dmg', +m[1]);
   else if ((m = t.match(/^(\d+)% increased Rarity of Items found/i))) push('rarity', +m[1]);
-  else if ((m = t.match(/^Leeches ([\d.]+)% of Physical (?:Attack )?Damage as Life/i))) push('leech', +m[1] * 10);
+  else if ((m = t.match(/^Leech(?:es)? ([\d.]+)% of Physical (?:Attack )?Damage as Life/i))) push('leech', +m[1] * 10);
   else if ((m = t.match(/^Gain (\d+) Mana per Enemy Killed/i))) push('mana_kill', +m[1] / 3);
   else if ((m = t.match(/^Recover (\d+)% of maximum Mana on Kill/i))) push('mana_kill', +m[1] * 5);
   else if ((m = t.match(/^(\d+)% increased Projectile Speed/i))) push('proj_speed', +m[1]);
@@ -153,7 +153,7 @@ function statsFromLine(text) {
   else if ((m = t.match(/^(\d+)% increased Lightning Damage$/i))) push('lightning_pct', +m[1]);
   else if ((m = t.match(/^(\d+)% increased Physical Damage$/i))) push('phys_pct', +m[1], true);
   else if ((m = t.match(/^Gain Deflection Rating equal to (\d+)% of Evasion Rating/i))) push('deflect', +m[1]);
-  else if ((m = t.match(/^(\d+)% of Armour also applies to Elemental Damage/i))) push('arm_ele', +m[1]);
+  else if ((m = t.match(/^\+?(\d+)% of Armour also applies to Elemental Damage/i))) push('arm_ele', +m[1]);
   else if ((m = t.match(/^\+(\d+) to Accuracy Rating/i))) push('accuracy', +m[1]);
   return out;
 }
@@ -188,7 +188,10 @@ function weaponDps(item, dw) {
 
 // ---------- slot resolution ----------
 
+// Uniques the guides put in weapon set 2 for the skill they grant. Saved in their own slot, so they never replace the main weapon.
+const SET2_UNIQUES = new Set(['the flame of hope']);
 function slotFor(item, build) {
+  if (item.rarity === 'Unique' && build.weaponClasses[item.itemClass] === 'weapon' && SET2_UNIQUES.has(String(item.name).toLowerCase()) && (build.uniques || []).some((u) => u.toLowerCase() === item.name.toLowerCase())) return 'weapon2';
   if (build.weaponClasses[item.itemClass]) return build.weaponClasses[item.itemClass];
   if (SLOT_BY_CLASS[item.itemClass]) {
     const s = SLOT_BY_CLASS[item.itemClass];
@@ -198,7 +201,7 @@ function slotFor(item, build) {
   return null;
 }
 
-function isWeaponSlot(s) { return s === 'weapon' || s === 'weapon3'; }
+function isWeaponSlot(s) { return s === 'weapon' || s === 'weapon2' || s === 'weapon3'; }
 
 // ---------- scoring ----------
 
@@ -335,7 +338,7 @@ function evaluate(item, build, player) {
   }
 
   const sc = scoreItem(item, build);
-  if (!sc && item.rarity === 'Unique' && build.uniques.some((u) => u.toLowerCase() === item.name.toLowerCase())) return { kind: 'unique', verdict: 'unique', title: item.name, lines: ['Build unique'], slot: null };
+  if (!sc && item.rarity === 'Unique' && build.uniques.some((u) => u.toLowerCase() === item.name.toLowerCase())) return { kind: 'unique', verdict: 'unique', title: item.name, lines: ['Build unique'].concat(/Charm|Flask/i.test(item.itemClass) ? ['Charms and flasks are not saved as worn gear'] : []), slot: null };
   if (!sc) return { kind: 'item', verdict: 'na', title: item.name, lines: ['Not for this build'] };
 
   const notes = [];
@@ -356,7 +359,7 @@ function evaluate(item, build, player) {
   else if (sc.defenceFit === 'hybrid') notes.push('Hybrid base');
 
   const weapon = isWeaponSlot(sc.slot);
-  const fit = statFit.fitFor(build, phaseIdx, gearKey(sc.slot), level);
+  const fit = statFit.fitFor(build, phaseIdx, sc.slot === 'weapon2' ? 'weapon' : gearKey(sc.slot), level);
   const dps = (it) => weaponDps(it, build.dpsWeights);
   const versus = (a, b) => statFit.compare(a, b, fit, weapon, dps);
   const eq = player.equipped && player.equipped[sc.slot];
@@ -388,7 +391,7 @@ function evaluate(item, build, player) {
   // When the star count points one way and the ranking the other, the card says what decided it.
   const against = eqItem && (verdict === 'upgrade' ? count.key < countEq.key : verdict === 'skip' ? count.key > countEq.key : false);
   const shown = {
-    gain: cmp.gain, why: !eqItem ? '' : verdict === 'skip' ? statFit.reason(eqItem, item, fit, cmp.by) : statFit.reason(item, eqItem, fit, cmp.by),
+    isWorn: worn.some((w) => w.raw && w.raw === item.raw), gain: cmp.gain, why: !eqItem ? '' : verdict === 'skip' ? statFit.reason(eqItem, item, fit, cmp.by) : statFit.reason(item, eqItem, fit, cmp.by),
     count, countEq, countText: statFit.countText(count, countEq), usefulText: statFit.usefulText(count, countEq)
   };
   shown.but = against ? (verdict === 'skip' ? 'Equipped ranks higher: ' : 'Ranks higher: ') + shown.why : '';
@@ -398,7 +401,7 @@ function evaluate(item, build, player) {
     const nm = item.name.toLowerCase();
     if (build.uniques.some((u) => u.toLowerCase() === nm)) uq = Object.values(phase.gear).some((mods) => mods.some((l) => l.toLowerCase() === ('u:' + nm))) ? 'Guide item for this phase' : 'Build unique';
   }
-  if (uq) return { kind: 'unique', verdict: 'unique', title: item.name, lines: [uq], slot: sc.slot, slotLabel: SLOT_LABEL[sc.slot] || sc.slot, ...shown, rows: statFit.rows(item, eqItem, fit, weapon, dps), hasEquipped: !!eqItem };
+  if (uq) return { kind: 'unique', verdict: 'unique', title: item.name, lines: [uq].concat(sc.slot === 'weapon2' ? ['Goes in weapon set 2. Your main weapon stays saved.'] : []), slot: sc.slot, slotLabel: SLOT_LABEL[sc.slot] || sc.slot, ...shown, rows: statFit.rows(item, eqItem, fit, weapon, dps), hasEquipped: !!eqItem, ringCmp };
   const out = {
     kind: 'item', verdict, title: item.name, slot: sc.slot, slotLabel: SLOT_LABEL[sc.slot] || sc.slot,
     ...shown, rows: statFit.rows(item, eqItem, fit, weapon, dps),

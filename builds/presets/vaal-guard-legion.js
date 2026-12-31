@@ -1,5 +1,6 @@
 // Ready-made preset: Vaal Guard Legion Infernalist. Frost Legion with Vaal Guard spectres in place of skeleton mages (Al's pick, 2026-12-26).
 // Acts 1-2 match Frost Legion. Spirit costs from Path of Building 1.0 data.
+// Three endgame stages added Dec 31 (Vaal Guards to the end). Numbers from Path of Building data, prices from that day.
 
 module.exports = {
   "id": "preset-vaal-guard-legion",
@@ -84,8 +85,10 @@ module.exports = {
   "uniques": [
     "Enfolding Dawn",
     "Bones of Ullr",
+    "Prism Guardian",
     "Deathrattle",
-    "Prism Guardian"
+    "Prism of Belief",
+    "Pale Sovereign's Demand"
   ],
   "charms": [
     [
@@ -107,10 +110,12 @@ module.exports = {
   "tips": [
     "The one button is Flame Wall, cast while walking. Every cast summons Raging Spirits. Bosses: drop Pain Offering and keep walking. The Demon Magus curses for you.",
     "Vaal Guards: bind the grenade-throwing Vaal Guard in Utzaal, Act 3 (not the spear one). They stand back and lob grenades that hit whole packs. Grenades take about 1.5 seconds to land, so fast enemies can escape; your partner's freezes help.",
-    "Gear priority: + levels to all Minion Skills on sceptre, helmet and amulet first, then Spirit, then resistances and life. Your current gear has no minion levels, so those three slots are the big upgrade.",
-    "No passive refunds needed: the minion tree from Frost Legion carries over.",
-    "Spirit: each Vaal Guard costs 32 in game. Expect 4 to 5 Guards plus Raging Spirits and Ravenous Swarm.",
-    "Supports (build review, Dec 28): no Brutality on the Guards, since it halves the fire Fire Attunement adds. Ravenous Swarm takes Armour Demolisher (and Heavy Swing, Minion Mastery later); Feeding Frenzy and Muster cannot support it. Rapid Attacks barely helps the Guards: their grenade has a 2 second cooldown."
+    "Gear priority: + levels to all Minion Skills on sceptre, helmet and amulet first, then Spirit, then resistances and life.",
+    "No passive refunds needed at any stage: each tree only adds to the one before.",
+    "Spirit: each Vaal Guard costs 32 in game. With the level 81 gear expect about 10 Guards, plus Raging Spirits, Ravenous Swarm, one Storm Mage and one Cleric. That number is an estimate.",
+    "Supports (build review, Dec 28): no Brutality on the Guards, since it halves the fire Fire Attunement adds. Ravenous Swarm takes Armour Demolisher (and Heavy Swing, Minion Mastery later); Feeding Frenzy and Muster cannot support it. Rapid Attacks barely helps the Guards: their grenade has a 2 second cooldown.",
+    "Detonate Dead on the Demon Magus: keep that gem at level 12 or lower, because the Magus spends your mana.",
+    "Prices are from Dec 16 to 30 and move daily. Search before you buy."
   ],
   "phases": [
     {
@@ -2212,15 +2217,15 @@ module.exports = {
       }
     },
     {
-      "name": "Endgame (81+)",
+      "name": "Endgame (lvl 81-87)",
       "min": 81,
-      "max": 100,
+      "max": 87,
       "attrs": {
-        "str": 45,
+        "str": 50,
         "dex": 0,
         "int": 150
       },
-      "note": "Vaal Guards lob grenades at packs from behind your Raging Spirits; keep casting Flame Wall and drop Pain Offering on bosses. Add a Guard whenever Spirit allows.",
+      "note": "Same one button: Flame Wall while you walk, Pain Offering on bosses. Buy in this order: Enfolding Dawn (+100 Spirit, under 1 exalted), a +3 minion sceptre, Bones of Ullr, a +2 minion helmet, Prism Guardian (needs 50 Strength), then the amulet. The whole set was about 12 divine on Dec 16. Add one Storm Mage and one Cleric: every different undead makes Muster stronger. The rest of your Spirit goes to Guards. Fix lightning and cold resistance first.",
       "gems": [
         [
           "Flame Wall",
@@ -2246,6 +2251,20 @@ module.exports = {
             "Feeding Frenzy II",
             "Fire Attunement",
             "Minion Mastery"
+          ]
+        ],
+        [
+          "Skeletal Storm Mage",
+          [
+            "Muster",
+            "Elemental Army"
+          ]
+        ],
+        [
+          "Skeletal Cleric",
+          [
+            "Muster",
+            "Last Gasp"
           ]
         ],
         [
@@ -2282,7 +2301,7 @@ module.exports = {
           [
             "Elemental Weakness",
             "Living Bomb",
-            "Bonestorm"
+            "Detonate Dead"
           ]
         ]
       ],
@@ -2309,7 +2328,8 @@ module.exports = {
         "Silent Guardian",
         "Dampening Shield",
         "Glazed Flesh",
-        "Enhanced Barrier"
+        "Enhanced Barrier",
+        "Armed Force"
       ],
       "ascendancy": [
         "Vassal of K'Tash",
@@ -2427,7 +2447,474 @@ module.exports = {
           11672,
           3894,
           13307,
-          58789
+          58789,
+          28544,
+          45530,
+          17394,
+          49088
+        ],
+        "asc": [
+          23880,
+          13174,
+          39470,
+          17754,
+          7793,
+          18348,
+          8854,
+          46644
+        ],
+        "attr": [
+          [
+            22419,
+            "s"
+          ],
+          [
+            18407,
+            "i"
+          ],
+          [
+            47555,
+            "i"
+          ],
+          [
+            39886,
+            "i"
+          ],
+          [
+            56935,
+            "i"
+          ],
+          [
+            34058,
+            "s"
+          ],
+          [
+            57710,
+            "i"
+          ],
+          [
+            40783,
+            "i"
+          ],
+          [
+            59376,
+            "i"
+          ],
+          [
+            46358,
+            "i"
+          ],
+          [
+            30979,
+            "s"
+          ],
+          [
+            44733,
+            "i"
+          ],
+          [
+            1433,
+            "i"
+          ],
+          [
+            31238,
+            "i"
+          ],
+          [
+            48552,
+            "i"
+          ],
+          [
+            44495,
+            "s"
+          ],
+          [
+            23382,
+            "i"
+          ],
+          [
+            59093,
+            "i"
+          ],
+          [
+            4140,
+            "i"
+          ],
+          [
+            33722,
+            "i"
+          ],
+          [
+            47931,
+            "s"
+          ],
+          [
+            32474,
+            "i"
+          ],
+          [
+            39131,
+            "i"
+          ],
+          [
+            11741,
+            "i"
+          ],
+          [
+            30494,
+            "i"
+          ],
+          [
+            49938,
+            "s"
+          ],
+          [
+            4456,
+            "i"
+          ],
+          [
+            50104,
+            "i"
+          ],
+          [
+            15885,
+            "s"
+          ],
+          [
+            11679,
+            "i"
+          ],
+          [
+            29148,
+            "i"
+          ],
+          [
+            34840,
+            "i"
+          ],
+          [
+            15782,
+            "i"
+          ],
+          [
+            39037,
+            "s"
+          ],
+          [
+            59362,
+            "i"
+          ],
+          [
+            45885,
+            "i"
+          ],
+          [
+            54521,
+            "s"
+          ],
+          [
+            47168,
+            "i"
+          ],
+          [
+            46554,
+            "i"
+          ],
+          [
+            62677,
+            "i"
+          ],
+          [
+            11672,
+            "i"
+          ]
+        ]
+      },
+      "gear": {
+        "weapon": [
+          "!+3 to Level of all Minion Skills",
+          "+60 to Spirit",
+          "Minions deal 50% increased Damage"
+        ],
+        "offhand": [
+          "U:Prism Guardian"
+        ],
+        "helmet": [
+          "!+2 to Level of all Minion Skills",
+          "+35% to Lightning Resistance",
+          "+70 to maximum Life",
+          "+90 to maximum Energy Shield"
+        ],
+        "body": [
+          "U:Enfolding Dawn"
+        ],
+        "amulet": [
+          "!+2 to Level of all Minion Skills",
+          "+30 to Spirit",
+          "+60 to maximum Life"
+        ],
+        "gloves": [
+          "+40% to Lightning Resistance",
+          "+35% to Cold Resistance",
+          "+80 to maximum Life"
+        ],
+        "boots": [
+          "U:Bones of Ullr"
+        ],
+        "ring": [
+          "+35% to Fire Resistance",
+          "+35% to Cold Resistance",
+          "+60 to maximum Life"
+        ],
+        "belt": [
+          "+35% to Cold Resistance",
+          "+25% to Chaos Resistance",
+          "+90 to maximum Life"
+        ]
+      }
+    },
+    {
+      "name": "High Endgame (lvl 88-93)",
+      "min": 88,
+      "max": 93,
+      "attrs": {
+        "str": 50,
+        "dex": 0,
+        "int": 150
+      },
+      "note": "The whole set was about 33 divine on Dec 16. Swap Enfolding Dawn for a rare body with 40+ Spirit, life and energy shield. Fortified Aegis doubles what Prism Guardian gives you. Put minion damage on the rings, a Prism of Belief with +1 to Spectre skills in one jewel socket and a Sapphire with minion damage in the other. A fifth link on the Vaal Guard gem comes last.",
+      "gems": [
+        [
+          "Flame Wall",
+          [
+            "Wildfire",
+            "Rapid Casting II",
+            "Efficiency I"
+          ]
+        ],
+        [
+          "Spectre: Vaal Guard",
+          [
+            "Multishot II",
+            "Feeding Frenzy II",
+            "Fire Attunement",
+            "Minion Mastery",
+            "Muster"
+          ]
+        ],
+        [
+          "Raging Spirits",
+          [
+            "Feeding Frenzy II",
+            "Fire Attunement",
+            "Minion Mastery"
+          ]
+        ],
+        [
+          "Skeletal Storm Mage",
+          [
+            "Muster",
+            "Elemental Army"
+          ]
+        ],
+        [
+          "Skeletal Cleric",
+          [
+            "Muster",
+            "Last Gasp"
+          ]
+        ],
+        [
+          "Ravenous Swarm",
+          [
+            "Armour Demolisher II",
+            "Heavy Swing",
+            "Minion Mastery"
+          ]
+        ],
+        [
+          "Skeletal Warrior",
+          [
+            "Meat Shield I"
+          ]
+        ],
+        [
+          "Summon Infernal Hound",
+          [
+            "Searing Flame I",
+            "Fire Exposure",
+            "Elemental Army"
+          ]
+        ],
+        [
+          "Pain Offering",
+          [
+            "Prolonged Duration II",
+            "Magnified Area II"
+          ]
+        ],
+        [
+          "Demon Magus",
+          [
+            "Elemental Weakness",
+            "Living Bomb",
+            "Detonate Dead"
+          ]
+        ]
+      ],
+      "passives": [
+        "Emboldening Lead",
+        "Necrotised Flesh",
+        "Gravedigger",
+        "Expendable Army",
+        "Bringer of Order",
+        "Growing Swarm",
+        "Relentless Fallen",
+        "Restless Dead",
+        "Lord of Horrors",
+        "Vile Mending",
+        "Crystalline Flesh",
+        "Profane Commander",
+        "Dead can Dance",
+        "Living Death",
+        "Heavy Buffer",
+        "Pure Energy",
+        "Melding",
+        "Eldritch Will",
+        "Holy Protector",
+        "Silent Guardian",
+        "Dampening Shield",
+        "Glazed Flesh",
+        "Enhanced Barrier",
+        "Armed Force",
+        "Fortified Aegis"
+      ],
+      "ascendancy": [
+        "Vassal of K'Tash",
+        "Loyal Hellhound",
+        "Altered Flesh",
+        "Beidat's Will"
+      ],
+      "tree": {
+        "main": [
+          4739,
+          22419,
+          18407,
+          47555,
+          39886,
+          56935,
+          34058,
+          36286,
+          14033,
+          34553,
+          57710,
+          40783,
+          15358,
+          10320,
+          14548,
+          59541,
+          41905,
+          59376,
+          46358,
+          30979,
+          44733,
+          1433,
+          31238,
+          48552,
+          44495,
+          23382,
+          9065,
+          752,
+          47420,
+          59093,
+          4140,
+          33722,
+          47931,
+          32474,
+          39131,
+          11741,
+          30494,
+          49938,
+          3443,
+          55180,
+          10742,
+          8357,
+          38972,
+          48565,
+          65328,
+          34493,
+          49593,
+          4725,
+          14945,
+          4456,
+          28458,
+          22393,
+          1447,
+          33240,
+          61842,
+          40200,
+          22331,
+          8983,
+          37594,
+          50104,
+          36507,
+          54632,
+          56956,
+          15885,
+          11679,
+          29148,
+          34840,
+          61026,
+          41991,
+          54814,
+          59498,
+          53675,
+          15782,
+          23078,
+          54964,
+          17229,
+          27491,
+          4061,
+          29432,
+          9642,
+          517,
+          39037,
+          2254,
+          14666,
+          30523,
+          50720,
+          59362,
+          45885,
+          54521,
+          47168,
+          62887,
+          4271,
+          48611,
+          46554,
+          62677,
+          23939,
+          51797,
+          22141,
+          44299,
+          49455,
+          13537,
+          44871,
+          3215,
+          62436,
+          48030,
+          11672,
+          3894,
+          13307,
+          58789,
+          28544,
+          45530,
+          17394,
+          49088,
+          55888,
+          49256,
+          14342,
+          23940,
+          7960
         ],
         "asc": [
           23880,
@@ -2610,46 +3097,518 @@ module.exports = {
         "weapon": [
           "!+4 to Level of all Minion Skills",
           "+60 to Spirit",
-          "Minions deal 50% increased Damage"
+          "Allies in your Presence deal 60% increased Damage"
         ],
         "offhand": [
-          "+35% to Fire Resistance",
-          "+70 to maximum Life",
-          "+80 to maximum Energy Shield"
+          "U:Prism Guardian"
         ],
         "helmet": [
           "!+2 to Level of all Minion Skills",
-          "+70 to maximum Life",
-          "+90 to maximum Energy Shield"
+          "+40% to Lightning Resistance",
+          "+90 to maximum Life",
+          "+130 to maximum Energy Shield"
         ],
         "body": [
-          "!+50 to Spirit",
-          "+80 to maximum Life",
-          "+140 to maximum Energy Shield"
+          "!+40 to Spirit",
+          "+120 to maximum Life",
+          "+300 to maximum Energy Shield",
+          "+35% to Cold Resistance"
         ],
         "amulet": [
-          "!+1 to Level of all Minion Skills",
-          "+25% to Chaos Resistance",
-          "+60 to maximum Life",
-          "+40 to Spirit"
+          "!+3 to Level of all Minion Skills",
+          "+40 to Spirit",
+          "+80 to maximum Life"
         ],
         "gloves": [
-          "+35% to Lightning Resistance",
-          "+60 to maximum Life"
-        ],
-        "boots": [
-          "+35% to Fire Resistance",
-          "30% increased Movement Speed"
-        ],
-        "ring": [
-          "+35% to Fire Resistance",
-          "+60 to maximum Life",
-          "Minions deal 15% increased Damage"
-        ],
-        "belt": [
-          "+25% to Chaos Resistance",
+          "+40% to Lightning Resistance",
           "+35% to Cold Resistance",
           "+80 to maximum Life"
+        ],
+        "boots": [
+          "U:Bones of Ullr"
+        ],
+        "ring": [
+          "Minions deal 25% increased Damage",
+          "+40% to Fire Resistance",
+          "+40% to Lightning Resistance",
+          "+80 to maximum Life"
+        ],
+        "belt": [
+          "+35% to Cold Resistance",
+          "+25% to Chaos Resistance",
+          "+90 to maximum Life"
+        ]
+      }
+    },
+    {
+      "name": "Top Endgame (lvl 94+)",
+      "min": 94,
+      "max": 100,
+      "attrs": {
+        "str": 50,
+        "dex": 0,
+        "int": 150
+      },
+      "note": "One upgrade at a time, cheapest first: Primate Idol, Amanamu's Gaze, Idol of Ralakesh, then Pale Sovereign's Demand. Once your energy shield nears 5,000 you can trade Loyal Hellhound for Beidat's Hand. A +4 sceptre is a late buy. Later option, not needed: Plague Harvesters (84 Spirit each) hit harder at close range, but only with at least 3 of them.",
+      "gems": [
+        [
+          "Flame Wall",
+          [
+            "Wildfire",
+            "Rapid Casting II",
+            "Efficiency I"
+          ]
+        ],
+        [
+          "Spectre: Vaal Guard",
+          [
+            "Multishot II",
+            "Feeding Frenzy II",
+            "Fire Attunement",
+            "Minion Mastery",
+            "Muster"
+          ]
+        ],
+        [
+          "Raging Spirits",
+          [
+            "Feeding Frenzy II",
+            "Fire Attunement",
+            "Minion Mastery"
+          ]
+        ],
+        [
+          "Skeletal Storm Mage",
+          [
+            "Muster",
+            "Elemental Army"
+          ]
+        ],
+        [
+          "Skeletal Cleric",
+          [
+            "Muster",
+            "Last Gasp"
+          ]
+        ],
+        [
+          "Ravenous Swarm",
+          [
+            "Armour Demolisher II",
+            "Heavy Swing",
+            "Minion Mastery"
+          ]
+        ],
+        [
+          "Skeletal Warrior",
+          [
+            "Meat Shield I"
+          ]
+        ],
+        [
+          "Summon Infernal Hound",
+          [
+            "Searing Flame I",
+            "Fire Exposure",
+            "Elemental Army"
+          ]
+        ],
+        [
+          "Pain Offering",
+          [
+            "Prolonged Duration II",
+            "Magnified Area II"
+          ]
+        ],
+        [
+          "Demon Magus",
+          [
+            "Elemental Weakness",
+            "Living Bomb",
+            "Detonate Dead"
+          ]
+        ]
+      ],
+      "passives": [
+        "Emboldening Lead",
+        "Necrotised Flesh",
+        "Gravedigger",
+        "Expendable Army",
+        "Bringer of Order",
+        "Growing Swarm",
+        "Relentless Fallen",
+        "Restless Dead",
+        "Lord of Horrors",
+        "Vile Mending",
+        "Crystalline Flesh",
+        "Profane Commander",
+        "Dead can Dance",
+        "Living Death",
+        "Heavy Buffer",
+        "Pure Energy",
+        "Melding",
+        "Eldritch Will",
+        "Holy Protector",
+        "Silent Guardian",
+        "Dampening Shield",
+        "Glazed Flesh",
+        "Enhanced Barrier",
+        "Armed Force",
+        "Fortified Aegis",
+        "Entropic Incarnation"
+      ],
+      "ascendancy": [
+        "Vassal of K'Tash",
+        "Loyal Hellhound",
+        "Altered Flesh",
+        "Beidat's Will"
+      ],
+      "tree": {
+        "main": [
+          4739,
+          22419,
+          18407,
+          47555,
+          39886,
+          56935,
+          34058,
+          36286,
+          14033,
+          34553,
+          57710,
+          40783,
+          15358,
+          10320,
+          14548,
+          59541,
+          41905,
+          59376,
+          46358,
+          30979,
+          44733,
+          1433,
+          31238,
+          48552,
+          44495,
+          23382,
+          9065,
+          752,
+          47420,
+          59093,
+          4140,
+          33722,
+          47931,
+          32474,
+          39131,
+          11741,
+          30494,
+          49938,
+          3443,
+          55180,
+          10742,
+          8357,
+          38972,
+          48565,
+          65328,
+          34493,
+          49593,
+          4725,
+          14945,
+          4456,
+          28458,
+          22393,
+          1447,
+          33240,
+          61842,
+          40200,
+          22331,
+          8983,
+          37594,
+          50104,
+          36507,
+          54632,
+          56956,
+          15885,
+          11679,
+          29148,
+          34840,
+          61026,
+          41991,
+          54814,
+          59498,
+          53675,
+          15782,
+          23078,
+          54964,
+          17229,
+          27491,
+          4061,
+          29432,
+          9642,
+          517,
+          39037,
+          2254,
+          14666,
+          30523,
+          50720,
+          59362,
+          45885,
+          54521,
+          47168,
+          62887,
+          4271,
+          48611,
+          46554,
+          62677,
+          23939,
+          51797,
+          22141,
+          44299,
+          49455,
+          13537,
+          44871,
+          3215,
+          62436,
+          48030,
+          11672,
+          3894,
+          13307,
+          58789,
+          28544,
+          45530,
+          17394,
+          49088,
+          55888,
+          49256,
+          14342,
+          23940,
+          7960,
+          22783,
+          17501,
+          54036,
+          30720
+        ],
+        "asc": [
+          23880,
+          13174,
+          39470,
+          17754,
+          7793,
+          18348,
+          8854,
+          46644
+        ],
+        "attr": [
+          [
+            22419,
+            "s"
+          ],
+          [
+            18407,
+            "i"
+          ],
+          [
+            47555,
+            "i"
+          ],
+          [
+            39886,
+            "i"
+          ],
+          [
+            56935,
+            "i"
+          ],
+          [
+            34058,
+            "s"
+          ],
+          [
+            57710,
+            "i"
+          ],
+          [
+            40783,
+            "i"
+          ],
+          [
+            59376,
+            "i"
+          ],
+          [
+            46358,
+            "i"
+          ],
+          [
+            30979,
+            "s"
+          ],
+          [
+            44733,
+            "i"
+          ],
+          [
+            1433,
+            "i"
+          ],
+          [
+            31238,
+            "i"
+          ],
+          [
+            48552,
+            "i"
+          ],
+          [
+            44495,
+            "s"
+          ],
+          [
+            23382,
+            "i"
+          ],
+          [
+            59093,
+            "i"
+          ],
+          [
+            4140,
+            "i"
+          ],
+          [
+            33722,
+            "i"
+          ],
+          [
+            47931,
+            "s"
+          ],
+          [
+            32474,
+            "i"
+          ],
+          [
+            39131,
+            "i"
+          ],
+          [
+            11741,
+            "i"
+          ],
+          [
+            30494,
+            "i"
+          ],
+          [
+            49938,
+            "s"
+          ],
+          [
+            4456,
+            "i"
+          ],
+          [
+            50104,
+            "i"
+          ],
+          [
+            15885,
+            "s"
+          ],
+          [
+            11679,
+            "i"
+          ],
+          [
+            29148,
+            "i"
+          ],
+          [
+            34840,
+            "i"
+          ],
+          [
+            15782,
+            "i"
+          ],
+          [
+            39037,
+            "s"
+          ],
+          [
+            59362,
+            "i"
+          ],
+          [
+            45885,
+            "i"
+          ],
+          [
+            54521,
+            "s"
+          ],
+          [
+            47168,
+            "i"
+          ],
+          [
+            46554,
+            "i"
+          ],
+          [
+            62677,
+            "i"
+          ],
+          [
+            11672,
+            "i"
+          ]
+        ]
+      },
+      "gear": {
+        "weapon": [
+          "!+4 to Level of all Minion Skills",
+          "+60 to Spirit",
+          "Allies in your Presence deal 60% increased Damage"
+        ],
+        "offhand": [
+          "U:Prism Guardian"
+        ],
+        "helmet": [
+          "!+2 to Level of all Minion Skills",
+          "+40% to Lightning Resistance",
+          "+90 to maximum Life",
+          "+130 to maximum Energy Shield"
+        ],
+        "body": [
+          "!+40 to Spirit",
+          "+120 to maximum Life",
+          "+300 to maximum Energy Shield",
+          "+35% to Cold Resistance"
+        ],
+        "amulet": [
+          "!+3 to Level of all Minion Skills",
+          "+40 to Spirit",
+          "+80 to maximum Life"
+        ],
+        "gloves": [
+          "+40% to Lightning Resistance",
+          "+35% to Cold Resistance",
+          "+80 to maximum Life"
+        ],
+        "boots": [
+          "U:Bones of Ullr"
+        ],
+        "ring": [
+          "Minions deal 25% increased Damage",
+          "+40% to Fire Resistance",
+          "+40% to Lightning Resistance",
+          "+80 to maximum Life"
+        ],
+        "belt": [
+          "+40% to Cold Resistance",
+          "+35% to Chaos Resistance",
+          "+120 to maximum Life"
         ]
       }
     }

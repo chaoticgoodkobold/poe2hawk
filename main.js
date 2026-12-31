@@ -226,9 +226,15 @@ async function readPointsStrip(file, piece, tmp) {
   const words = screenRead.parseBoxes(out);
   const lab = words.filter((w) => /^points:?$/i.test(w.text) && !words.some((v) => v.line === w.line && /ascend/i.test(v.text))).sort((p, q) => p.y - q.y)[0]; // the skill points row is the top one
   if (!lab) return null;
+  const n = await readLoneNumber(piece, { x0: lab.x + lab.w + lab.h * 0.6, x1: lab.x + lab.w * 4.5, y0: lab.y - lab.h * 0.4, y1: lab.y + lab.h * 2.2 }, file.replace(/\.png$/, '-pts.png'), tmp, 100,
+    (t) => { try { fs.writeFileSync(path.join(__dirname, 'logs', 'last-scan-points.txt'), new Date().toISOString() + '\n' + (t || '(nothing)')); } catch (_) {} });
+  return n;
+}
+// One number in a box of the screenshot, read behind a printed word. null when it can't be read.
+async function readLoneNumber(piece, box, f2, tmp, TH, log) {
   const sz = piece.getSize();
-  const x0 = Math.max(0, Math.round(lab.x + lab.w + lab.h * 0.6)), x1 = Math.min(sz.width, Math.round(lab.x + lab.w * 4.5));
-  const y0 = Math.max(0, Math.round(lab.y - lab.h * 0.4)), y1 = Math.min(sz.height, Math.round(lab.y + lab.h * 2.2));
+  const x0 = Math.max(0, Math.round(box.x0)), x1 = Math.min(sz.width, Math.round(box.x1));
+  const y0 = Math.max(0, Math.round(box.y0)), y1 = Math.min(sz.height, Math.round(box.y1));
   if (x1 - x0 < 10 || y1 - y0 < 6) return null;
   // Windows OCR skips a lone digit, so: scale the strip to 300 px tall, make it dark text on white,
   // and put a printed word ("Points") in front of it. Then it reads "Points 4".
@@ -247,17 +253,16 @@ async function readPointsStrip(file, piece, tmp) {
   for (let y = 2; y < H - 2; y++) for (let x = 0; x < W; x++) if (ink(x, y)) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
   if (bx1 < 0) return null;
   // scale the number to the printed word's height (about 100 px, from y 95) so OCR reads them as one line
-  const TH = 100, TY = 95, sc = TH / (by1 - by0 + 1), IW = Math.max(1, Math.round((bx1 - bx0 + 1) * sc)), gap = 45;
+  const TY = 95, sc = TH / (by1 - by0 + 1), IW = Math.max(1, Math.round((bx1 - bx0 + 1) * sc)), gap = 45;
   const outW = LW + gap + IW + 60, buf = Buffer.alloc(outW * H * 4, 255);
   for (let y = 0; y < H; y++) lb.copy(buf, y * outW * 4, y * LW * 4, (y + 1) * LW * 4);
   for (let y = 0; y < TH; y++) for (let x = 0; x < IW; x++) {
     if (!ink(bx0 + Math.floor(x / sc), by0 + Math.floor(y / sc))) continue;
     const di = ((TY + y) * outW + LW + gap + x) * 4; buf[di] = buf[di + 1] = buf[di + 2] = 0;
   }
-  const f2 = file.replace(/\.png$/, '-pts.png');
   fs.writeFileSync(f2, nativeImage.createFromBitmap(buf, { width: outW, height: H }).toPNG()); tmp.push(f2);
   const t = await runOcr(f2, false);
-  try { fs.writeFileSync(path.join(__dirname, 'logs', 'last-scan-points.txt'), new Date().toISOString() + '\n' + (t || '(nothing)')); } catch (_) {}
+  if (log) log(t);
   const n = String(t || '').replace(/points/ig, ' ').replace(/[Oo]/g, '0').replace(/[lI|]/g, '1').match(/\b(\d{1,3})\b/);
   return n ? +n[1] : null;
 }
@@ -309,20 +314,30 @@ async function readResistStrip(file, piece, tmp) {
   const sz = piece.getSize();
   const cx = lab.x + lab.w / 2;
   const nums = await readResistNumbers(piece, words, file, tmp);
-  // the attribute circles sit to the right of the resists on the same row
-  let out3 = null;
-  const ax0 = Math.min(sz.width - 10, Math.round(cx + lab.w * 1.1)), ax1 = Math.min(sz.width, Math.round(cx + lab.w * 4.2));
-  const ay0 = Math.max(0, Math.round(lab.y - lab.h * 0.6)), ay1 = Math.min(sz.height, Math.round(lab.y + lab.h * 4.2));
-  if (ax1 - ax0 > 20) {
-    let c2 = piece.crop({ x: ax0, y: ay0, width: ax1 - ax0, height: ay1 - ay0 });
-    const k2 = Math.min(4, 2400 / Math.max(ax1 - ax0, ay1 - ay0));
-    c2 = c2.resize({ width: Math.round((ax1 - ax0) * k2), height: Math.round((ay1 - ay0) * k2), quality: 'best' });
-    const f3 = file.replace(/\.png$/, '-attr.png');
-    fs.writeFileSync(f3, c2.toPNG()); tmp.push(f3);
-    out3 = await runOcr(f3, false);
+  // Life, Energy Shield, Mana and Spirit: only the number standing under its own label counts. The reader often drops a short
+  // one, so Spirit gets a second, enlarged look, read at three sizes of which two must agree. Otherwise it stays blank.
+  const cells = screenRead.readPanelCells(words);
+  if (cells && cells.spirit == null) {
+    const l = screenRead.panelLabel(words, 'spirit');
+    if (l) { try { const v = await Promise.all([100, 90, 115].map((th) => readLoneNumber(piece, { x0: l.x - l.w * 0.3, x1: l.x + l.w * 1.3, y0: l.y + l.h * 1.15, y1: l.y + l.h * 2.75 }, file.replace(/\.png$/, '-spirit' + th + '.png'), tmp, th))); const hit = v.find((x, k) => x != null && v.indexOf(x) !== k); if (hit != null) cells.spirit = hit; } catch (_) {} }
   }
-  try { fs.writeFileSync(path.join(__dirname, 'logs', 'last-scan-resists.txt'), new Date().toISOString() + '\n' + JSON.stringify(nums) + '\n--- attributes ---\n' + (out3 || '(nothing)')); } catch (_) {}
-  return { res: nums, attrText: out3 || '' };
+  // the attribute circles sit to the right of the resists on the same row
+  // (they reach almost six label widths out; a shorter crop used to cut the third one off). Read at three sizes; two must agree.
+  let attrs = null, seen = [];
+  const ax0 = Math.min(sz.width - 10, Math.round(cx + lab.w * 1.8)), ax1 = Math.min(sz.width, Math.round(cx + lab.w * 5.9));
+  const ay0 = Math.max(0, Math.round(lab.y - lab.h * 0.6)), ay1 = Math.min(sz.height, Math.round(lab.y + lab.h * 5.2));
+  if (ax1 - ax0 > 20) {
+    const c2 = piece.crop({ x: ax0, y: ay0, width: ax1 - ax0, height: ay1 - ay0 });
+    seen = await Promise.all([1200, 1500, 1700].map(async (W) => {
+      const k2 = Math.min(4, W / Math.max(ax1 - ax0, ay1 - ay0));
+      const f3 = file.replace(/\.png$/, '-attr' + W + '.png');
+      fs.writeFileSync(f3, c2.resize({ width: Math.round((ax1 - ax0) * k2), height: Math.round((ay1 - ay0) * k2), quality: 'best' }).toPNG()); tmp.push(f3);
+      return screenRead.readAttrCells(screenRead.parseBoxes(await runOcr(f3, true)));
+    }));
+    attrs = screenRead.agreeAttrs(seen);
+  }
+  try { fs.writeFileSync(path.join(__dirname, 'logs', 'last-scan-resists.txt'), new Date().toISOString() + '\n' + JSON.stringify(nums) + '\n' + JSON.stringify(cells) + '\n--- attributes ---\n' + JSON.stringify(seen)); } catch (_) {}
+  return { res: nums, attrs, cells };
 }
 
 async function scanGems() {
@@ -385,7 +400,7 @@ async function scanGems() {
       // the same picture also feeds the character panel, the passive point counter and the quest list
       const p = state.players[i];
       const extra = [];
-      const sheet = screenRead.readCharSheet(text + (resist && resist.attrText ? '\n' + resist.attrText : ''), resist && resist.res);
+      const sheet = screenRead.readCharSheet(text, resist && resist.res, resist && resist.cells, resist && resist.attrs);
       const who = screenRead.readCharName(text);
       // four numbers or none: a half-read row would mix the sheet with a guess
       if (sheet && sheet.res && !resists.ALL.every((k) => sheet.res[k] != null)) delete sheet.res;
@@ -470,7 +485,7 @@ function resView(i) {
   const p = state.players[i], level = p.level || 1;
   const lines = []; let gearItems = 0, oldItems = 0;
   for (const [slot, val] of Object.entries(p.equipped || {})) {
-    if (slot === 'weapon3') continue; // the other weapon set isn't worn at the same time
+    if (slot === 'weapon2' || slot === 'weapon3') continue; // the other weapon set isn't worn at the same time
     for (const it of [].concat(val).filter(Boolean)) {
       gearItems++;
       const savedAt = (p.wornAt || {})[slot];
@@ -492,7 +507,7 @@ function resView(i) {
 }
 // Keep a scan with the character whose name is on the panel. Returns the name when that character isn't on screen.
 // Numbers this scan didn't see are kept only from a recent scan: a new date on an old Spirit or life would pass it off as fresh.
-const earlier = (sh, level) => (sh && sh.level >= level - 1 && Date.now() - (sh.at || 0) < 12 * 3600e3 ? sh : {});
+const earlier = (sh, level) => (sh && sh.level >= level - 1 && Date.now() - (sh.at || 0) < 12 * 3600e3 ? screenRead.saneSheet(sh) : {});
 function keepSheet(i, sheet, who) {
   let k = i;
   if (who && !resists.sameName(who.name, state.players[i].charName) && state.players[i].charName) {
@@ -564,7 +579,7 @@ function send(i, ch, payload) { const w = wc(i); if (w) w.send(ch, payload); }
 function gearSpirit(p) {
   let v = 0;
   for (const [slot, val] of Object.entries(p.equipped || {})) {
-    if (slot === 'weapon3') continue;
+    if (slot === 'weapon2' || slot === 'weapon3') continue;
     for (const it of [].concat(val || [])) {
       if (!it) continue;
       const pv = it.props && it.props.Spirit; if (pv) { v += parseInt(pv, 10) || 0; continue; }
@@ -582,7 +597,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq, gearSpirit: gearSpirit(p),
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemSlots: p.gemSlots || {}, swapTicks: p.swapTicks || {}, gemIcons: gemIconsFor(i), pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: p.sheet || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemSlots: p.gemSlots || {}, swapTicks: p.swapTicks || {}, gemIcons: gemIconsFor(i), pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: screenRead.saneSheet(p.sheet) || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
 
@@ -630,7 +645,7 @@ function popupForItem(results) {
   const lines = [];
   results.slice(0, n).forEach((r, i) => {
     const who = BUILDS[i] ? BUILDS[i].label : 'P' + (i + 1);
-    if (r.verdict === 'unique') lines.push({ kind: 'unique', tag: 'BUILD UNIQUE', text: r.slotLabel || '', who });
+    if (r.verdict === 'unique') lines.push({ kind: 'unique', tag: 'BUILD UNIQUE', text: r.slot ? r.slotLabel + ' · equip, then Ctrl+V' : '', who });
     else if (r.verdict === 'upgrade') lines.push({ kind: 'upgrade', tag: engine.statFit.countText(r.count), text: (r.countEq ? 'equipped has ' + r.countEq.key + ' · ' : '') + (r.but ? r.why + ' · ' : '') + (r.slotLabel || '') + ' · equip, then Ctrl+V', who });
     else if (r.verdict === 'good') lines.push({ kind: 'good', tag: engine.statFit.countText(r.count), text: r.slotLabel || '', who });
   });
@@ -1144,6 +1159,7 @@ function captureItem(item) {
   const done = need.filter((s) => capture.slots.has(s)).length;
   saveState();
   pushAll(); // refresh the checklist and gear rows right away
+  if (lastItem && lastItem.raw === item.raw) resendItem(); // the card says it is saved
   if (done >= need.length) { captureStop('All gear saved for ' + b.label + '. Build check and upgrade advice now use it.'); return; }
   send(i, 'toast', { text: 'Saved as worn: ' + (engine.SLOT_LABEL[slot] || slot) + ' (' + done + ' of ' + need.length + ')' });
 }
@@ -1169,9 +1185,13 @@ function equipLast(i) {
   } else p.equipped[r.slot] = lastItem;
   p.wornAt = Object.assign({}, p.wornAt || {}, { [r.slot]: p.level });
   // Re-evaluate the shown item against the new baseline for both players.
+  resendItem();
+  return r.slot;
+}
+function resendItem() {
+  if (!lastItem || !lastEval) return;
   lastEval.results = BUILDS.map((b, k) => engine.evaluate(lastItem, b, state.players[k]));
   BUILDS.forEach((_, k) => send(k, 'item', lastEval));
-  return r.slot;
 }
 // Ctrl+V / Ctrl+Shift+V. Only acts when the clipboard still holds the item you just compared, so pasting in other apps is left alone.
 // Ctrl+V: save the item you just compared as worn, for whoever it suits. Ctrl+Shift+V: for the other player instead.
@@ -1521,7 +1541,7 @@ ipcMain.on('action', (e, a) => {
       const url = 'https://www.pathofexile.com/trade2/search/poe2/' + encodeURIComponent(uiState().league) + '?q=' + encodeURIComponent(JSON.stringify(q));
       shell.openExternal(url); return;
     }
-    case 'openLink': if (/^https:\/\/(www\.)?mobalytics\.gg\//.test(String(a.url))) shell.openExternal(String(a.url)); return;
+    case 'openLink': if (/^https:\/\/(www\.)?(mobalytics|maxroll)\.gg\//.test(String(a.url))) shell.openExternal(String(a.url)); return;
     case 'copy': lastClip = String(a.text || ''); clipboard.writeText(lastClip); send(i, 'toast', { kind: 'copy', text: 'Copied: ' + (a.label || 'text') }); return;
     case 'readClip': readClipboardOnce(true); return;
     case 'filter': writeFilter(true); return;
@@ -1781,7 +1801,7 @@ const PRESETS = {
   'frost-legion': { file: './builds/presets/frost-legion', name: 'Frost Legion Infernalist (Flame Wall Legion tuned for a cold partner, 1 button)' },
   'sandblast-master-at-arms': { file: './builds/presets/sandblast-master-at-arms', name: 'Sandblast Master at Arms (Phylaris, Duelist endgame)' },
   'squire-knight': { file: './builds/presets/squire-knight', name: 'Whirling Assault Squire Knight (Ruetoo, Duelist)' },
-  'walking-calamity-shaman': { file: './builds/presets/walking-calamity-shaman', name: 'Walking Calamity Shaman (Pohx, Druid)' },
+  'walking-calamity-shaman': { file: './builds/presets/walking-calamity-shaman', name: 'Walking Calamity Shaman (Cptn Garbage, Maxroll, Druid)' },
   'vaal-guard-legion': { file: './builds/presets/vaal-guard-legion', name: 'Vaal Guard Legion Infernalist (Flame Wall, Vaal Guard spectres, 1 button)' },
   'bone-cage-infernalist': { file: './builds/presets/bone-cage-infernalist', name: 'Bone Cage Infernalist (MazBro, 1 button spell)' },
   'ice-shot-deadeye': { file: './builds/presets/ice-shot-deadeye', name: 'Ice Shot Deadeye (Fubgun 1.0 leveling + endgame)' }

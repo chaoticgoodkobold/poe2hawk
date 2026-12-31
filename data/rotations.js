@@ -86,6 +86,22 @@ window.ROTATIONS = [
     ]
   },
   {
+    match: /walking-calamity-shaman|walking calamity/i,
+    stages: [
+      { from: 1, basic: 'Maul to 30 Rage · Furious Slam to spend', full: [
+        'Mapping: Pounce to move, Maul to build Rage, Furious Slam to clear the pack.',
+        'Rares and bosses: Shockwave Totem down, then Maul until 30 Rage and Furious Slam.',
+        'From Act 2, open with Ferocious Roar for instant Rage. Volcano and Frost Bomb are optional on bosses.'
+      ] },
+      { from: 52, basic: 'Ferocious Roar, Walking Calamity, then walk · Rampage on bosses', full: [
+        'Keep Savage Fury and your herald on.',
+        'Mapping: Ferocious Roar for Rage, Walking Calamity, then walk or Rampage through packs while meteors fall.',
+        'Rares and bosses: Ferocious Roar, Walking Calamity, then Rampage around the boss.',
+        'From maps: Lunar Assault before every second Walking Calamity, for Bhatair\'s Vengeance.'
+      ] }
+    ]
+  },
+  {
     match: /bear druid|bear-druid/i,
     stages: [
       { from: 1, basic: 'Maul to build · Furious Slam to spend', full: [

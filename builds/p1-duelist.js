@@ -35,7 +35,8 @@ module.exports = {
   dpsWeights: { phys: 1.0, lightning: 0.8, cold: 0.7, fire: 0.6, chaos: 0.6, ele: 0.7 },
   uniques: [
     "Hiltless", "Wake of Destruction", "Blood Price", "Berek's Grip",
-    "Ryslatha's Coil", "Berek's Pass", "Berek's Respite", "The Taming"
+    "Ryslatha's Coil", "Berek's Pass", "Berek's Respite", "The Taming",
+    "Uhtred's Chalice", "Beira's Anguish", "Greentusk", "The Fallen Formation", "Constricting Command", "Mageblood"
   ],
   // Paste into a vendor's search box to highlight items worth buying (from the guide).
   vendor: [
@@ -147,7 +148,7 @@ module.exports = {
       }
     },
     {
-      name: 'Endgame', min: 85, max: 100,
+      name: 'Endgame', min: 85, max: 89,
       attrs: { str: 60, dex: 65, int: 15 },
       note: 'Full setup. Blood Price + Berek\'s Grip. Two 2H swords with Giant\'s Blood.',
       gems: [
@@ -171,6 +172,86 @@ module.exports = {
         gloves: ['+200 to maximum Life', '+26% to Cold Resistance', 'Adds 10 to 18 Physical Damage to Attacks', '11% increased Attack Speed', '+2 to Level of all Melee Skills'],
         helmet: ['U:Blood Price'],
         ring: ['!+21 to all Attributes', '+16% to Chaos Resistance', '+120 to maximum Life', 'Adds 10 to 18 Physical Damage to Attacks']
+      }
+    },
+    {
+      name: "Late Endgame", min: 90, max: 93,
+      attrs: {"str":80,"dex":30,"int":10},
+      note: "Full screen Cyclone. The guide gives no levels for its last three stages, so follow the gear, not the number.",
+      gems: [
+        ["Cyclone",["Burgeon II","Heavy Swing","Medved's Felling","Heft","Vorana's Siege"]],
+        ["Engage",["Rapid Attacks II","Rage III","Ancestral Call II","Charge Profusion II","Maim"]],
+        ["Berserk",["Vitality II","Cannibalism I"]],
+        ["Gladiator's Prowess",["Uruk's Smelting","Eroding Sands","Ancestral Advantage","Rapid Attacks II","Rage III"]],
+        ["Herald of Blood",["Magnified Area II","Life Leech III","Sevira's Devotion","Maim","Stun II"]],
+        ["Intimidate",["Tireless","Cooldown Recovery II","Echoing Cry","Brutality II"]],
+        ["Blood of the Arena",[]]
+      ],
+      passives: ["Guts and Glory","Armed to the Teeth","Battle Dance","Perpetual Motion","Greatsword","Tempered Defences","Battle Trance","Iron Reflexes","Gem Enthusiast","Momentum","Defiance","Blazing Arms","Cruel Methods","Adrenaline Rush","Saqawal's Talon","Saqawal's Hide","Authority","Unerring Impact","Blurred Motion","Combatant","Reverberating Parry","Sanguine Rite","Vampiric Embrace","Off-Balancing Retort","Reprisal","Voracious","Giantslayer","Heavy Blade","Ripping Blade"],
+      ascendancy: ["Formative Years","Defensive Styles","Traditions of Combat","Manifold Master","Weapon Mastery: Conviction","Weapon Mastery: Determination"],
+      gear: {
+        amulet: ["+103 to maximum Life","+3 to Level of all Melee Skills","18% increased Cast Speed","+14 to all Attributes","50% increased Armour from Equipped Body Armour","23% increased Global Armour, Evasion and Energy Shield"],
+        belt: ["U:Ryslatha's Coil"],
+        body: ["+44% to Lightning Resistance","+308 to Armour","+238 to maximum Life","+38% to Cold Resistance","75% increased Armour","+33% to Fire Resistance"],
+        boots: ["35% increased Movement Speed","96% increased Evasion Rating","+33% to Fire Resistance","+43% to Cold Resistance","+38% to Lightning Resistance","+145 to maximum Life"],
+        gloves: ["Adds 1 to 24 Lightning damage to Attacks","+135 to maximum Life","+2 to Level of all Melee Skills","11% increased Attack Speed","+23% to Fire Resistance","Adds 6 to 11 Physical Damage to Attacks"],
+        helmet: ["U:Blood Price"],
+        ring: ["12% increased Skill Speed while in Storm Skills you use yourself","Adds 11 to 14 Physical Damage to Attacks","+229 to Evasion Rating","+133 to maximum Life","+35% to Fire Resistance","Leech 7.56% of Physical Attack Damage as Life"],
+        weapon: ["Causes 80% increased Stun Buildup","162% increased Physical Damage","Adds 38 to 52 Physical Damage","46% increased Physical Damage","+103 to Accuracy Rating","25% increased Attack Speed","+3 to Level of all Attack Skills"]
+      }
+    },
+    {
+      name: "Speed", min: 94, max: 96,
+      attrs: {"str":85,"dex":25,"int":10},
+      note: "Speed version without the costly jewels. Needs The Fallen Formation, Constricting Command and Ryslatha's Coil.",
+      gems: [
+        ["Cyclone",["Burgeon II","Brutality II","Medved's Felling","Heft","Vorana's Siege"],"set1"],
+        ["Gladiator's Prowess",["Uruk's Smelting","Eroding Sands","Ancestral Advantage","Open Wound II","Rage III"],"set3"],
+        ["Engage",["Rapid Attacks II","Rage III","Ancestral Call II","Charge Profusion II","Maim"],"set3"],
+        ["Herald of Blood",["Magnified Area II","Life Leech III","Brutality II","Amanamu's Tithe","Culling Strike II"]],
+        ["Intimidate",["Tireless","Cooldown Recovery II","Echoing Cry","Brutality II"]],
+        ["Enduring Legacy",["Defiance Banner","War Banner"]],
+        ["Blood of the Arena",[]],
+        ["Berserk",["Vitality I","Cannibalism I"]]
+      ],
+      passives: ["Guts and Glory","Armed to the Teeth","Battle Dance","Perpetual Motion","Greatsword","Inspiring Leader","Tactical Retreat","Vengeful Fury","Blood Magic","Tempered Defences","Battle Trance","Iron Reflexes","Giantslayer","Heavy Blade","Momentum","Ripping Blade","Combatant","Reprisal","Off-Balancing Retort","Reverberating Parry","Sanguine Rite","Vampiric Embrace","Paranoia","Thrill of Battle","Adrenaline Rush","In the Thick of It","Frantic Fighter","Saqawal's Talon","Saqawal's Hide"],
+      ascendancy: ["Formative Years","Defensive Styles","Traditions of Combat","Manifold Master","Weapon Mastery: Determination","Weapon Mastery: Conviction"],
+      gear: {
+        amulet: ["+120 to maximum Life","+38 to Spirit","Recover 2% of maximum Life on Kill","20% increased Global Armour, Evasion and Energy Shield","+3 to Level of all Melee Skills"],
+        belt: ["U:Ryslatha's Coil"],
+        body: ["U:The Fallen Formation"],
+        boots: ["+140 to maximum Life","+31% to Fire Resistance","+41% to Cold Resistance","+36% to Lightning Resistance","35% increased Movement Speed","92% increased Evasion Rating"],
+        gloves: ["42% increased Evasion Rating","100% increased Evasion Rating","+49 to maximum Life","+159 to maximum Life","+2 to Level of all Melee Skills","16% increased Attack Speed","+40% to Lightning Resistance"],
+        helmet: ["U:Constricting Command"],
+        ring: ["Adds 10 to 25 Physical Damage to Attacks","+346 to Accuracy Rating","+139 to maximum Life","+40% to Fire Resistance","Leech 7.9% of Physical Attack Damage as Life","+19% to Chaos Resistance"],
+        weapon: ["Causes 80% increased Stun Buildup","54% increased Physical Damage","169% increased Physical Damage","Adds 38 to 52 Physical Damage","+123 to Accuracy Rating","25% increased Attack Speed","+3 to Level of all Attack Skills"]
+      }
+    },
+    {
+      name: "Speed High-end", min: 97, max: 100,
+      attrs: {"str":85,"dex":25,"int":10},
+      note: "Same speed setup with Mageblood. Stay on Speed until you own one.",
+      gems: [
+        ["Cyclone",["Burgeon II","Brutality II","Medved's Felling","Heft","Vorana's Siege"],"set1"],
+        ["Engage",["Rapid Attacks II","Rage III","Ancestral Call II","Charge Profusion II","Maim"],"set3"],
+        ["Herald of Blood",["Magnified Area II","Life Leech III","Brutality II","Amanamu's Tithe","Culling Strike II"]],
+        ["Gladiator's Prowess",["Uruk's Smelting","Eroding Sands","Ancestral Advantage","Open Wound II","Rage III"],"set3"],
+        ["Intimidate",["Tireless","Cooldown Recovery II","Echoing Cry","Brutality II"]],
+        ["Berserk",["Vitality I","Cannibalism I"]],
+        ["Blood of the Arena",[]],
+        ["Enduring Legacy",["Defiance Banner","War Banner"]]
+      ],
+      passives: ["Guts and Glory","Armed to the Teeth","Battle Dance","Perpetual Motion","Greatsword","Inspiring Leader","Tactical Retreat","Tempered Defences","Iron Reflexes","Gem Enthusiast","Defiance","Blazing Arms","Paranoia","Cruel Methods","Giantslayer","Thrill of Battle","Heavy Blade","In the Thick of It","Blurred Motion","Momentum","Frantic Fighter","Ripping Blade","Combatant","Sanguine Rite","Vampiric Embrace","Off-Balancing Retort","Reprisal","Reverberating Parry","Battle Trance","Adrenaline Rush"],
+      ascendancy: ["Formative Years","Defensive Styles","Traditions of Combat","Manifold Master","Weapon Mastery: Pinpoint","Weapon Mastery: Determination"],
+      gear: {
+        amulet: ["+120 to maximum Life","+38 to Spirit","Recover 2% of maximum Life on Kill","20% increased Global Armour, Evasion and Energy Shield","+3 to Level of all Melee Skills"],
+        belt: ["U:Mageblood"],
+        body: ["U:The Fallen Formation"],
+        boots: ["+140 to maximum Life","+31% to Fire Resistance","+41% to Cold Resistance","+36% to Lightning Resistance","35% increased Movement Speed","92% increased Evasion Rating"],
+        gloves: ["42% increased Evasion Rating","100% increased Evasion Rating","+49 to maximum Life","+159 to maximum Life","+2 to Level of all Melee Skills","16% increased Attack Speed","+40% to Lightning Resistance"],
+        helmet: ["U:Constricting Command"],
+        ring: ["Adds 10 to 25 Physical Damage to Attacks","+346 to Accuracy Rating","+139 to maximum Life","+40% to Fire Resistance","Leech 7.9% of Physical Attack Damage as Life","+19% to Chaos Resistance"],
+        weapon: ["Causes 80% increased Stun Buildup","54% increased Physical Damage","169% increased Physical Damage","Adds 38 to 52 Physical Damage","+123 to Accuracy Rating","25% increased Attack Speed","+3 to Level of all Attack Skills"]
       }
     }
   ]

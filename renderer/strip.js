@@ -17,8 +17,8 @@ let itemTimer = null;
 // The item card says how many stats the build uses, never a percentage or a one-word verdict (Al, Dec 31).
 function countLine(r) { return !r ? '' : r.verdict === 'unique' ? 'Build unique' + (r.countText ? ': ' + r.countText : '') : r.verdict === 'na' ? (r.lines && r.lines[0]) || 'Not for this build' : r.countText || (r.kind === 'gem' ? 'In this build' : ''); }
 const TIER_MARK = { key: ['\u2605', 'the guide wants this here'], useful: ['+', 'your build uses this'], unsure: ['\u00b7', 'not sure'], unused: ['\u2715', 'not used by your build'], plain: ['', ''] };
-const SLOT_ORDER = ['weapon', 'offhand', 'weapon3', 'quiver', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring'];
-const SLOT_LABEL = { weapon: 'Weapon', weapon3: 'Set 3', offhand: 'Off-hand', quiver: 'Quiver', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', belt: 'Belt', amulet: 'Amulet', ring: 'Rings', jewel: 'Jewel' };
+const SLOT_ORDER = ['weapon', 'offhand', 'weapon2', 'weapon3', 'quiver', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring'];
+const SLOT_LABEL = { weapon: 'Weapon', weapon2: 'Set 2', weapon3: 'Set 3', offhand: 'Off-hand', quiver: 'Quiver', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', belt: 'Belt', amulet: 'Amulet', ring: 'Rings', jewel: 'Jewel' };
 
 // ---------- collapsible sections (remembered per strip) ----------
 const secKey = (n) => (DASH ? 'dsec:' : 'sec:') + pid + ':' + n;
@@ -219,7 +219,7 @@ function gemReq(name, charLv) {
 // Best guess at your attributes: the scanned character panel if fresh, else tree plus saved gear.
 function haveAttrs(b, ph) {
   const sh = S.player.sheet;
-  if (sh && sh.attrs && sh.level >= S.player.level - 1 && sh.attrs.str != null) return { v: sh.attrs, real: true };
+  if (sh && sh.attrs && sh.level >= S.player.level - 1 && ['str', 'dex', 'int'].every((k) => sh.attrs[k] != null)) return { v: sh.attrs, real: true };
   const { tot } = treeAttributes(b.className, ph);
   const v = Object.assign({}, tot);
   for (const g of S.gearCheck || []) for (const k of ['str', 'dex', 'int']) v[k] += (g.has && g.has[k]) || 0;
@@ -2437,8 +2437,9 @@ function renderItem(ev) {
     more += '<div class="craft' + (r.craft.worth ? '' : ' no') + '"><span class="k">Craft</span><ul>' + r.craft.lines.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul></div>';
   }
   if (more) html += '<details class="carddet"' + (CARD_OPEN ? ' open' : '') + '><summary>Details</summary>' + more + '</details>';
-  if (r.slot && r.kind === 'item' && ['upgrade', 'unique', 'good'].includes(r.verdict)) html += '<div class="equiphint">Equipped it? Press <b>Ctrl+V</b> so later comparisons use it.</div>';
-  if (r.slot && r.kind === 'item' && r.verdict !== 'na') html += '<button class="edit-only" data-act="equip">I\'m wearing this</button>';
+  if (r.isWorn) html += '<div class="equiphint">\u2713 Saved as worn' + (r.slot === 'weapon2' ? ' in weapon set 2' : '') + '</div>';
+  else if (r.slot && ['upgrade', 'unique', 'good'].includes(r.verdict)) html += '<div class="equiphint">Equipped it? Press <b>Ctrl+V</b> ' + (r.slot === 'weapon2' ? 'to save it in weapon set 2. Your main weapon stays saved.' : 'so later comparisons use it.') + '</div>';
+  if (r.slot && r.verdict !== 'na' && !r.isWorn) html += '<button class="edit-only" data-act="equip">I\'m wearing this</button>';
 
   card.innerHTML = html;
   const det = card.querySelector('details.carddet');
@@ -2468,13 +2469,14 @@ window.overlay.onItem((ev) => {
   renderItem(ev);
   if (S && S.ui && S.ui.tv) drawTv();
   const r = ev.results[pid];
-  if (r && (r.verdict === 'upgrade' || r.verdict === 'unique')) {
+  if (r && r.isWorn && NOW.upgrade && NOW.upgrade.includes('<b>' + esc(ev.name) + '</b>')) { NOW.upgrade = null; renderNow(); } // saved: that step is done
+  if (r && !r.isWorn && (r.verdict === 'upgrade' || r.verdict === 'unique')) {
     NOW.upgrade = (r.verdict === 'unique' ? 'Build unique: ' : 'Equip ') + '<b>' + esc(ev.name) + '</b>' + (r.verdict === 'upgrade' ? ': ' + esc(r.why ? shortMod(r.why) : r.countText) : '') + (r.slotLabel ? ' <span class="dim">' + esc(r.slotLabel) + '</span>' : '');
     NOW.upgradeAt = Date.now();
     renderNow();
   }
   const strip = $('strip');
-  if (r && (r.verdict === 'upgrade' || r.verdict === 'unique')) {
+  if (r && !r.isWorn && (r.verdict === 'upgrade' || r.verdict === 'unique')) {
     const cls = r.verdict === 'unique' ? 'flash-unique' : 'flash';
     strip.classList.add(cls);
     setTimeout(() => strip.classList.remove(cls), 3500);

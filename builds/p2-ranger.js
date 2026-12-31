@@ -35,7 +35,8 @@ module.exports = {
   uniques: [
     'Headhunter', 'Heart of the Well', "Lavianga's Spirits", "Thief's Torment",
     'Surefooted Sigil', "Meginord's Girdle", 'Foxshade', 'Wanderlust',
-    "Painter's Servant", 'Thrillsteel', 'Blackheart'
+    "Painter's Servant", 'Thrillsteel', 'Blackheart',
+    "Pragmatism", "The Fall of the Axe", "Nascent Hope", "Rite of Passage", "The Flame of Hope"
   ],
   // Optional additions the player can switch on in the overlay.
   optional: {
@@ -245,7 +246,7 @@ module.exports = {
       }
     },
     {
-      name: 'Hybrid Endgame', min: 85, max: 100,
+      name: 'Hybrid Endgame', min: 85, max: 91,
       attrs: { str: 35, dex: 110, int: 20 },
       note: 'Needs a good ES helmet and a high evasion chest. Ghost Dance joins.',
       gems: [
@@ -270,6 +271,36 @@ module.exports = {
         gloves: ['Adds 10 to 18 Physical Damage to Attacks', '14% increased Attack Speed', 'Adds 1 to 48 Lightning damage to Attacks', 'Adds 16 to 25 Cold damage to Attacks'],
         helmet: ['+20% to Chaos Resistance', '+26% to Fire Resistance', '+31 to Intelligence', '+71 to maximum Energy Shield', '101% increased Energy Shield'],
         ring: ['+12% to Chaos Resistance', 'Adds 7 to 14 Physical Damage to Attacks', 'Adds 1 to 41 Lightning damage to Attacks', 'Adds 21 to 32 Cold damage to Attacks']
+      }
+    },
+    {
+      name: "Uber Endgame", min: 92, max: 100,
+      attrs: {"str":45,"dex":115,"int":35},
+      note: "The guide's last stage. Expensive: Headhunter and Pragmatism. The guide gives no level for it, so stay on Hybrid until you have the gear.",
+      gems: [
+        ["Lightning Arrow",["Rapid Attacks II","Innervate","Dominus' Grasp","Elemental Armament II","Heavy Projectiles II"],"set1"],
+        ["Lightning Rod",["Concentrated Area","Elemental Armament II","Hyrri's Draw","Deliberation","Heavy Projectiles II"],"set1"],
+        ["Blazing Vortex",["Multishot II","Cooldown Recovery II","Durability II","Concentrated Area","Rapid Attacks II"],"set2"],
+        ["Frost Bomb",["Potent Exposure","Prolonged Duration II","Magnified Area II","Efficiency II"],"set2"],
+        ["Voltaic Mark",["Prolonged Duration II","Eternal Mark","Charged Mark","Innervate"],"set2"],
+        ["Electrocuting Arrow",["Rapid Attacks II"],"set2"],
+        ["Ghost Dance",["Cooldown Recovery II"]],
+        ["Herald of Thunder",["Elemental Armament II","Lightning Attunement","Concentrated Area","Elemental Focus","Longshot II"]],
+        ["Projected Mirage",["Lightning Arrow","Elemental Armament II","Deliberation","Heavy Projectiles II","Cooldown Recovery II"]],
+        ["Mirage Deadeye",["Lightning Arrow","Elemental Armament II","Deliberation","Heavy Projectiles II","Cooldown Recovery II"]],
+        ["Wind Dancer",["Knockback"]]
+      ],
+      passives: ["Honed Instincts","Vile Wounds","Escape Velocity","Acceleration","Feathered Fletching","Shimmering","Flow State","Flow Like Water","Mindful Awareness","Step Like Mist","Harness the Elements","Immaterial","Subterfuge Mask","Conservative Casting","Blinding Strike","Agile Succession","Concussive Attack","Maiming Strike","Frazzled","Disorientation","Spectral Ward","Kite Runner","Altered Brain Chemistry","Tenfold Attacks","Stripped Defences","Overexposure","Electrocution","Coming Calamity","Catalysis","Sniper","Crashing Wave","Distracted Target","Killer Instinct"],
+      ascendancy: ['Projectile Proximity Specialisation', 'Endless Munitions', 'Gathering Winds', 'Mirage Deadeye'],
+      gear: {
+        amulet: ["+21 to all Attributes","!+30 to Spirit","45% increased maximum Energy Shield","!+3 to Level of all Projectile Skills"],
+        belt: ["U:Headhunter"],
+        body: ["U:Pragmatism"],
+        boots: ["15% increased Rarity of Items found","+36% to Cold Resistance","+36% to Lightning Resistance","35% increased Movement Speed","+48 to maximum Energy Shield","92% increased Energy Shield"],
+        gloves: ["15% increased Rarity of Items found","+36% to Fire Resistance","Adds 10 to 18 Physical Damage to Attacks","14% increased Attack Speed","Adds 1 to 48 Lightning damage to Attacks","Adds 16 to 25 Cold damage to Attacks"],
+        helmet: ["+20% to Chaos Resistance","+42 to maximum Life","+36% to Fire Resistance","+31 to Intelligence","+48 to maximum Energy Shield","140% increased Energy Shield"],
+        ring: ["15% increased Rarity of Items found","+6% to Fire Resistance","+6% to Lightning Resistance","Adds 10 to 18 Physical Damage to Attacks","Adds 1 to 41 Lightning damage to Attacks","Adds 16 to 25 Cold damage to Attacks"],
+        weapon: ["Adds 1 to 48 Lightning damage to Attacks","170% increased Physical Damage","14% increased Attack Speed","Adds 26 to 44 Physical Damage","+2 to Level of all Attack Skills"]
       }
     }
   ]

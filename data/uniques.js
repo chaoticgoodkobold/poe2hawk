@@ -23,5 +23,6 @@ window.UNIQUES = {
   "Enfolding Dawn": { slot: "Body Armour", base: "Pilgrim Vestments", level: 1 },
   "Bones of Ullr": { slot: "Boots", base: "Lattice Sandals", level: 16 },
   "Prism Guardian": { slot: "Shield", base: "Intricate Crest Shield", level: 65 },
-  "Deathrattle": { slot: "Focus", base: "Twig Focus", level: 1 }
+  "Deathrattle": { slot: "Focus", base: "Twig Focus", level: 1 },
+  "Prism of Belief": { slot: "Jewel", base: "Diamond", level: null }
 };

@@ -7,9 +7,9 @@
   const WORDS = {
     'ice-shot-deadeye': { order: ['Projectile Proximity Specialisation', 'Endless Munitions', 'Gathering Winds', 'Mirage Deadeye'], pick: { 'Projectile Proximity Specialisation': 'Point Blank' }, said: 'Order as the guide states it.' },
     'bone-cage-infernalist': { order: ['Demonic Possession', "Vassal of K'Tash", 'Infernal Covenant', 'Mastered Darkness'], pick: { 'Infernal Covenant': 'Surrender to Beidat' }, said: 'Order from the guide\'s stage notes.' },
-    'walking-calamity-shaman': { order: ['Reactive Growth', 'Avatar of Evolution'], said: 'Order from the guide\'s stage notes.', noLv: true, short: 'The guide names only these two. It doesn\'t say where the other 4 points go.' },
+    'walking-calamity-shaman': { order: ['Reactive Growth', 'Sacred Flow', 'Avatar of Evolution', 'Wisdom of the Maji'], said: 'Order as the Maxroll guide states it.' },
   };
-  WORDS['pohx-walking-calamity-shaman'] = WORDS['walking-calamity-shaman'];
+  WORDS['pohx-walking-calamity-shaman'] = { order: ['Reactive Growth', 'Avatar of Evolution'], said: 'Order from the guide\'s stage notes.', noLv: true, short: 'The guide names only these two. It doesn\'t say where the other 4 points go.' };
   WORDS['d638d2ab-775e-4b6d-92ac-1d3a108ec09e'] = WORDS['bone-cage-infernalist'];
   function wordsFor(b) {
     const k = [b.presetId, b.url].concat(b.urls || []).filter(Boolean).map((x) => String(x).split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop());

@@ -8,13 +8,13 @@
 const SOURCES = {
   p1: [
     { url: 'https://mobalytics.gg/poe-2/builds/cyclone-duelist-build-leveling-starter',
-      map: { 'Lvl 1-23': 'Lvl 1-23', 'Lvl 23-46': 'Lvl 23-46', 'Lvl 46-65': 'Lvl 46-65', 'Early Endgame': 'Early Endgame', 'Endgame': 'Endgame' } }
+      map: { 'Lvl 1-23': 'Lvl 1-23', 'Lvl 23-46': 'Lvl 23-46', 'Lvl 46-65': 'Lvl 46-65', 'Early Endgame': 'Early Endgame', 'Endgame': 'Endgame', 'Late Endgame': 'Late Endgame (Full screen)', 'Speed': 'Speed (NO JEWEL)', 'Speed High-end': 'Speed (High-end)' } }
   ],
   p2: [
     { url: 'https://mobalytics.gg/poe-2/builds/fubgun-deadeye-leveling',
       map: { 'Lvl 1-14': 'lvl 1-14', 'Lvl 15-27': 'lvl 15-27', 'Lvl 28-40': 'lvl 28-40', 'Lvl 41-52': 'lvl 40-52', 'Lvl 53-64': 'lvl 53+' } },
     { url: 'https://mobalytics.gg/poe-2/builds/lightning-arrow-farmer-fubgun',
-      map: { 'Early maps': 'Early', 'Midgame': 'midgame', 'Hybrid Endgame': 'Hybrid Endgame' } }
+      map: { 'Early maps': 'Early', 'Midgame': 'midgame', 'Hybrid Endgame': 'Hybrid Endgame', 'Uber Endgame': 'Uber Endgame' } }
   ]
 };
 
