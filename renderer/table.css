@@ -23,6 +23,7 @@
 .tbl-mid .item h1 { font-size: 2.26rem; line-height: 1.1; margin-bottom: 0.2rem; }
 .tbl-mid .item .ist { color: var(--dim); }
 .tbl-mid .item .ver { font: 700 1.74rem/1.2 var(--h), Georgia, serif; margin: 0.45rem 0 0.7rem; }
+.tbl-mid .item .whyl { margin: -0.4rem 0 0.7rem; color: var(--ink); }
 .tbl-mid .item .ver.p1 { color: var(--p1); } .item .ver.p2 { color: var(--p2); } .item .ver.none { color: var(--ink); }
 .tbl-mid .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.18rem; }
 .tbl-mid .vs > div { min-height: 4.5rem; display: flex; align-items: center; gap: 0.8rem; padding: 0.4rem 1rem; background: var(--well); font-size: 1.04rem; text-align: left; line-height: 1.2; }

@@ -14,9 +14,9 @@ let viewIdx = null;      // phase being shown (null = follow level)
 let lastItem = null;
 let itemTimer = null;
 
-const VERDICT_TEXT = { base: 'CRAFTING BASE',
-  upgrade: 'UPGRADE', good: 'GOOD FIT', side: 'SIDEGRADE', skip: 'SKIP', na: '', unique: 'BUILD UNIQUE'
-};
+// The item card says how many stats the build uses, never a percentage or a one-word verdict (Al, Dec 31).
+function countLine(r) { return !r ? '' : r.verdict === 'unique' ? 'Build unique' + (r.countText ? ': ' + r.countText : '') : r.verdict === 'na' ? (r.lines && r.lines[0]) || 'Not for this build' : r.countText || (r.kind === 'gem' ? 'In this build' : ''); }
+const TIER_MARK = { key: ['\u2605', 'the guide wants this here'], useful: ['+', 'your build uses this'], unsure: ['\u00b7', 'not sure'], unused: ['\u2715', 'not used by your build'], plain: ['', ''] };
 const SLOT_ORDER = ['weapon', 'offhand', 'weapon3', 'quiver', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring'];
 const SLOT_LABEL = { weapon: 'Weapon', weapon3: 'Set 3', offhand: 'Off-hand', quiver: 'Quiver', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', belt: 'Belt', amulet: 'Amulet', ring: 'Rings', jewel: 'Jewel' };
 
@@ -1587,7 +1587,7 @@ function renderCurBuild() {
   renderChoices(L);
 }
 let CHANGE_FILTER = ''; // class to show first in Change build (set by a "Pick a build" offer)
-// what an entry in Change build holds: "NovaClaw Lv 49, 58 passives" or "no saved progress"
+// what an entry in Change build holds: "MyRanger Lv 49, 58 passives" or "no saved progress"
 function saveTag(c) {
   const s = c.save;
   if (!s || (!s.who && !s.passives)) return ' \u00b7 no saved progress';
@@ -2100,7 +2100,7 @@ function renderZone() {
 }
 
 // ---------- loot mode ----------
-const LOOT_WORD = { unique: 'Build unique', upgrade: 'Upgrade', good: 'Good fit', side: 'Sidegrade', base: 'Craft base' };
+const lootWord = (r) => !r ? '' : r.verdict === 'unique' ? 'Build unique' : r.verdict === 'base' ? 'Crafting base' : r.countText || r.verdict;
 function renderLoot() {
   const L = S.loot || { on: false, items: [] };
   const btn = $('lootBtn');
@@ -2111,12 +2111,11 @@ function renderLoot() {
   const tag = (i) => '<span class="ltag p' + (i + 1) + '">P' + (i + 1) + '</span>';
   const rows = L.items.map((x, idx) => {
     const me = x.per.find((r) => r.i === pid);
-    const pct = (r) => (r && r.pct != null && (r.verdict === 'upgrade' || r.verdict === 'side') ? ' ' + (r.pct >= 0 ? '+' : '') + r.pct + '%' : '');
-    const dest = x.to == null ? '<span class="lsell">Sell / salvage</span>' : tag(x.to) + ' <b>' + (LOOT_WORD[x.why] || x.why) + '</b>' + pct(x.per.find((r) => r.i === x.to));
+    const dest = x.to == null ? '<span class="lsell">Sell / salvage</span>' : tag(x.to) + ' <b>' + esc(lootWord(x.per.find((r) => r.i === x.to))) + '</b>';
     const mine = x.to === pid ? ' mine' : '';
     return '<div class="lrow' + mine + '"><span class="lname ' + esc(x.rarity || '') + '">' + esc(x.name) + '</span><span class="ldest">' + dest + '</span>' +
       '<span class="lx" data-act="lootDrop" data-idx="' + idx + '" title="Remove">\u00d7</span>' +
-      (me && x.to !== pid && me.verdict !== 'na' && me.verdict !== 'skip' ? '<div class="lme dim">You: ' + (LOOT_WORD[me.verdict] || me.verdict) + pct(me) + (me.slot ? ' · ' + esc(me.slot) : '') + '</div>' : '') + '</div>';
+      (me && x.to !== pid && me.verdict !== 'na' && me.verdict !== 'skip' ? '<div class="lme dim">You: ' + esc(lootWord(me)) + (me.slot ? ' · ' + esc(me.slot) : '') + '</div>' : '') + '</div>';
   }).join('');
   const mineCount = L.items.filter((x) => x.to === pid).length;
   el.innerHTML = '<div class="lhead"><span>Loot split</span><span class="dim">' + (L.on ? 'Ctrl+C then Ctrl+Shift+C on each drop' : 'loot mode off') + '</span>' +
@@ -2145,7 +2144,7 @@ function drawTv() {
   let html = '';
   const r = lastItem && lastItem.results ? lastItem.results[pid] : null;
   if (r && r.kind === 'item' && Date.now() - lastItem.at < 60000) {
-    html += '<div class="tvitem v-' + r.verdict + '"><span class="tvn">' + esc(lastItem.name) + '</span><span class="tvv">' + (VERDICT_TEXT[r.verdict] || '') + (r.pctEq != null && r.verdict === 'upgrade' ? ' +' + r.pctEq + '%' : '') + '</span></div>';
+    html += '<div class="tvitem v-' + r.verdict + '"><span class="tvn">' + esc(lastItem.name) + '</span><span class="tvv">' + esc(countLine(r)) + '</span></div>';
   }
   html += show.map((x) => '<div class="tvrow ' + (x.cls || '') + '"><div class="tvk">' + icon(x.label) + x.label + '</div><div class="tvt">' + x.html + '</div></div>').join('') || '<div class="tvrow"><div class="tvt dim">Nothing pressing right now.</div></div>';
   if (pages > 1) html += '<div class="tvdots">' + Array.from({ length: pages }, (_, k) => '<i class="' + (k === pg ? 'on' : '') + '"></i>').join('') + '</div>';
@@ -2436,23 +2435,17 @@ function renderItem(ev) {
   if (ev.base && ev.base !== ev.name) html += '<div class="meta">' + esc(ev.base) + (r.slotLabel ? ' · ' + esc(r.slotLabel) : '') + '</div>';
   else if (r.slotLabel) html += '<div class="meta">' + esc(r.slotLabel) + '</div>';
 
-  let vt = VERDICT_TEXT[r.verdict] || '';
-  if (r.verdict === 'upgrade' && r.pctEq != null) vt += ' +' + r.pctEq + '%';
-  if (r.verdict === 'skip' && r.pctEq != null && r.pctEq < 0) vt += ' ' + r.pctEq + '%';
-  if (r.verdict === 'side' && r.pctEq != null) vt += ' ' + (r.pctEq >= 0 ? '+' : '') + r.pctEq + '%';
-  if (r.verdict === 'na') vt = (r.lines && r.lines[0]) || 'Not for this build';
-  html += '<div class="verdict v-' + r.verdict + '">' + esc(vt) + '</div>';
+  html += '<div class="verdict cnt v-' + r.verdict + '">' + esc(countLine(r)) + (r.usefulText ? '<small>' + esc(r.usefulText) + '</small>' : '') + (r.but ? '<small class="but">' + esc(r.but) + '</small>' : '') + '</div>';
+  if (r.rows && r.rows.length) html += '<ul class="cmp">' + r.rows.map((x) => { const [mk, tip] = TIER_MARK[x.tier] || TIER_MARK.unsure; return '<li class="c-' + x.tier + '"' + (tip ? ' title="' + tip + '"' : '') + '><i>' + mk + '</i><span>' + esc(x.text) + '</span></li>'; }).join('') + '</ul>';
 
   const info = [];
   if (r.notes) info.push(...r.notes);
-  if (r.pctTarget != null && r.verdict !== 'skip') info.push(r.pctTarget >= 150 ? 'Beats the guide target' : r.pctTarget + '% of guide target');
   if (!r.hasEquipped && r.kind === 'item' && r.verdict !== 'na') info.push('No worn item saved for this slot');
   if (r.lines && r.verdict !== 'na') info.push(...r.lines);
   if (r.ringCmp && r.ringCmp.length) {
-    html += '<div class="ringcmp">' + r.ringCmp.map((c) => '<span class="' + (c.replace ? 'rep' : '') + '">vs <b>' + c.tag + '</b> ' + esc(c.name) + ' <i>Lv ' + (c.lv || '?') + '</i> ' +
-      (c.pct == null ? '' : '<b class="' + (c.pct >= 0 ? 'up' : 'down') + '">' + (c.pct >= 0 ? '+' : '') + c.pct + '%</b>') + (c.replace ? ' <em>replaces this one</em>' : '') + '</span>').join('') + '</div>';
+    html += '<div class="ringcmp">' + r.ringCmp.map((c) => '<span class="' + (c.replace ? 'rep' : '') + '">vs <b>' + c.tag + '</b> ' + esc(c.name) + ' <i>\u2605 ' + c.count.key + ', + ' + c.count.useful + '</i>' + (c.replace ? ' <em>compared above</em>' : '') + '</span>').join('') + '</div>';
   }
-  const li = (t) => '<li class="' + (/^(Lower|Higher) level|A bit low/.test(t) ? 'lvl' : /^Wrong base|Missing a must/.test(t) ? 'warnl' : '') + '">' + esc(t) + '</li>';
+  const li = (t) => '<li class="' + (/^Low item level/.test(t) ? 'lvl' : /^Wrong base|Missing a must/.test(t) ? 'warnl' : '') + '">' + esc(t) + '</li>';
   if (info.length) html += '<ul class="notes">' + info.slice(0, 3).map(li).join('') + '</ul>';
   let more = '';
   if (info.length > 3) more += '<ul class="notes">' + info.slice(3).map(li).join('') + '</ul>';
@@ -2462,10 +2455,7 @@ function renderItem(ev) {
 
   if (o && o.verdict && o.verdict !== 'na') {
     const otherName = pid === 0 ? 'P2' : 'P1';
-    let ot = VERDICT_TEXT[o.verdict] || o.verdict;
-    if (o.pctEq != null && o.verdict === 'upgrade') ot += ' +' + o.pctEq + '%';
-    else if (o.pctTarget != null && o.verdict !== 'skip') ot += o.pctTarget >= 150 ? ' (beats target)' : ' (' + o.pctTarget + '% of target)';
-    html += '<div class="other">' + otherName + ': <b>' + esc(ot) + '</b></div>';
+    html += '<div class="other">' + otherName + ': <b>' + esc(countLine(o)) + '</b>' + (o.usefulText ? ' <span class="dim">' + esc(o.usefulText) + '</span>' : '') + (o.but ? '<div class="dim">' + esc(o.but) + '</div>' : '') + '</div>';
   }
 
   if (r.craft && r.craft.lines && r.craft.lines.length) {
@@ -2504,7 +2494,7 @@ window.overlay.onItem((ev) => {
   if (S && S.ui && S.ui.tv) drawTv();
   const r = ev.results[pid];
   if (r && (r.verdict === 'upgrade' || r.verdict === 'unique')) {
-    NOW.upgrade = (r.verdict === 'unique' ? 'Build unique: ' : 'Upgrade: ') + '<b>' + esc(ev.name) + '</b>' + (r.pctEq != null && r.verdict === 'upgrade' ? ' +' + r.pctEq + '%' : '') + (r.slotLabel ? ' <span class="dim">' + esc(r.slotLabel) + '</span>' : '');
+    NOW.upgrade = (r.verdict === 'unique' ? 'Build unique: ' : 'Equip ') + '<b>' + esc(ev.name) + '</b>' + (r.verdict === 'upgrade' ? ': ' + esc(r.why ? shortMod(r.why) : r.countText) : '') + (r.slotLabel ? ' <span class="dim">' + esc(r.slotLabel) + '</span>' : '');
     NOW.upgradeAt = Date.now();
     renderNow();
   }
@@ -2513,7 +2503,7 @@ window.overlay.onItem((ev) => {
     const cls = r.verdict === 'unique' ? 'flash-unique' : 'flash';
     strip.classList.add(cls);
     setTimeout(() => strip.classList.remove(cls), 3500);
-    toast(r.verdict === 'unique' ? 'Build unique' : 'Upgrade: ' + (r.slotLabel || ''));
+    toast(r.verdict === 'unique' ? 'Build unique' : (r.slotLabel || 'Item') + ': ' + r.countText);
   }
 });
 

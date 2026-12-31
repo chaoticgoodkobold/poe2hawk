@@ -210,3 +210,21 @@ body:not(.dash) .nowrow.top .nv { font-size: 13px; }
 body:not(.dash) .card { font-size: 11px; }
 body:not(.dash) .card .verdict { font-size: 12px; padding: 1px 8px; margin: 6px 8px 4px; }
 body:not(.dash) .card .craft, body:not(.dash) .card ul li:nth-child(n+3) { display: none; }
+
+/* ---------- item card: one combined list, scanned value first, worn value in brackets (Al, Dec 31) ----------
+   Marks differ by symbol and weight as well as colour. */
+.card .verdict.cnt, body.dash .card .verdict.cnt, body.dash.tabbed .card .verdict.cnt { letter-spacing: 0.02em !important; text-transform: none; font-size: 16px !important; }
+.card .verdict.cnt:not(.v-unique):not(.v-na) { background: rgba(0, 0, 0, 0.32) !important; color: var(--text) !important; border: 1px solid var(--gold); box-shadow: none; } /* a count, not a verdict: no green or red */
+.card .verdict.cnt small { display: block; font: 500 12.5px/1.35 'Hanken Grotesk', 'Segoe UI', sans-serif; letter-spacing: 0; }
+.card .verdict.cnt small.but { font-weight: 700; }
+body[data-look="vellum"] .card .verdict.cnt:not(.v-na) { background: rgba(255, 250, 235, 0.45) !important; color: #2b1d10 !important; }
+.card ul.cmp, body.dash .card ul.cmp { --ckey: #ffe27a; --cno: #ff8f86; list-style: none; margin: 2px 0 6px; padding: 0 10px; font-size: 12.5px; line-height: 1.32; }
+body.dash .card ul.cmp { font-size: 14px; }
+.card ul.cmp li { display: grid; grid-template-columns: 1.15em 1fr; gap: 0.3em; padding: 1px 0; color: var(--text); }
+.card ul.cmp li::before { content: none; }
+.card ul.cmp i { font-style: normal; font-weight: 700; text-align: center; }
+.card ul.cmp .c-plain { font-weight: 600; }
+.card ul.cmp .c-key, .card ul.cmp .c-key > * { color: var(--ckey) !important; font-weight: 700; }
+.card ul.cmp .c-unused, .card ul.cmp .c-unused > * { color: var(--cno) !important; }
+body[data-look="vellum"] .card ul.cmp { --ckey: #0b3f73; --cno: #96190a; }
+body[data-look="vellum"] .card ul.cmp .c-key span { background: rgba(255, 214, 92, 0.6); box-shadow: 0 0 0 2px rgba(255, 214, 92, 0.6); }

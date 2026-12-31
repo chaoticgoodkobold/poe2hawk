@@ -106,11 +106,19 @@ function gearFrom(eq) {
   const set1 = (v) => v && (v.set1 || v.set2 || v.set3);
   const mh = item(set1(eq.mainHand)); const oh = item(set1(eq.offHand));
   if (mh && !mh.isUnique) { const l = lines(mh); if (l.length) out.weapon = l; }
+  // Weapons, quivers and off-hands of every set, for marking stats on the item card. Kept apart from gear, which Build check reads.
+  const more = {};
+  for (const [v, main] of [[eq.mainHand, true], [eq.offHand, false]]) for (const k of ['set1', 'set2', 'set3']) {
+    const c = item(v && v[k]); if (!c || c.isUnique) continue;
+    const s = c.itemClassSlug === 'quiver' ? 'quiver' : main || /sword|axe|mace|dagger|claw|flail/.test(c.itemClassSlug) ? 'weapon' : 'offhand';
+    if (s === 'weapon' && out.weapon) continue;
+    const l = lines(c); if (l.length) more[s] = [...new Set((more[s] || []).concat(l))];
+  }
   // which gear piece each unique is, so the uniques list can say it (Al, Dec 29)
   const PRETTY = { utilityflask: 'Charm', lifeflask: 'Life flask', manaflask: 'Mana flask', 'body-armour': 'Body armour', warstaff: 'Quarterstaff', towershield: 'Tower shield' };
   const uniqueSlots = {};
   for (const v of Object.values(eq)) for (const c of [item(v), item(v && v.set1), item(v && v.set2), item(v && v.set3)]) if (c && c.isUnique && c.name && c.itemClassSlug) uniqueSlots[c.name] = PRETTY[c.itemClassSlug] || (c.itemClassSlug[0].toUpperCase() + c.itemClassSlug.slice(1)).replace(/-/g, ' ');
-  return { gear: out, uniqueSlots, mainClass: mh && mh.itemClassSlug, offClass: oh && oh.itemClassSlug, uniques: Object.values(eq).flatMap((v) => {
+  return { gear: out, more, uniqueSlots, mainClass: mh && mh.itemClassSlug, offClass: oh && oh.itemClassSlug, uniques: Object.values(eq).flatMap((v) => {
     const r = [];
     for (const c of [item(v), item(v && v.set1), item(v && v.set2), item(v && v.set3)]) if (c && c.isUnique && c.name) r.push(c.name);
     return r;
@@ -148,7 +156,7 @@ function parseVariant(v) {
     passives: pri('mainTree'),
     ascendancy: pri('ascendancyTree'),
     attrs: { str: req.str || 0, dex: req.dex || 0, int: req.int || 0 },
-    gear: g.gear, companion: companionFrom(v.squireEquipment), mainClass: g.mainClass, offClass: g.offClass, uniques: g.uniques, uniqueSlots: g.uniqueSlots,
+    gear: g.gear, gearMore: g.more, companion: companionFrom(v.squireEquipment), mainClass: g.mainClass, offClass: g.offClass, uniques: g.uniques, uniqueSlots: g.uniqueSlots,
     tree: {
       main: nodeIds(pt.mainTree && pt.mainTree.selectedSlugs),
       asc: nodeIds(pt.ascendancyTree && pt.ascendancyTree.selectedSlugs),
@@ -309,7 +317,7 @@ function buildFromPages(pages, opts) {
     phases: all.map((s) => ({
       key: s.key, name: s.name, min: s.min, max: s.max, guessed: s.guessed,
       attrs: s.attrs, note: s.note, gems: s.gems, passives: s.passives,
-      ascendancy: s.ascendancy, gear: s.gear, tree: s.tree.main.length ? s.tree : null
+      ascendancy: s.ascendancy, gear: s.gear, gearMore: s.gearMore, tree: s.tree.main.length ? s.tree : null
     }))
   };
 }

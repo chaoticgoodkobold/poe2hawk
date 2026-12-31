@@ -49,7 +49,7 @@ function tblSteps() {
     j.rank = Math.max(j.rank, rank); if (part && !j.parts.includes(part)) first ? j.parts.unshift(part) : j.parts.push(part);
   };
   const r = lastItem && lastItem.results ? lastItem.results[pid] : null;
-  if (NOW.upgrade && r && r.slot) job(r.slot, 100, 'You copied ' + lastItem.name + (r.pctEq != null && r.verdict === 'upgrade' ? ' (+' + r.pctEq + '%)' : ''), true);
+  if (NOW.upgrade && r && r.slot) job(r.slot, 100, 'You copied ' + lastItem.name + (r.verdict === 'upgrade' ? ' (' + r.countText + ')' : ''), true);
   const RF = S.player.resFix;
   if (RF && RF.slot) job(RF.slot, RF.val < 30 ? 80 : 30, '+' + RF.add + '% ' + RF.el + ' resistance', true);
   const savedAny = G.some((g) => g.worn.length);
@@ -291,10 +291,10 @@ function renderGear() {
   let bottom = '';
   if (lastItem && lastItem.results && Date.now() - lastItem.at < 15 * 60 * 1000 && !/Gem/i.test(lastItem.itemClass || '')) {
     const R = lastItem.results; const mine = R[pid] || {};
-    const pct = (x) => x && x.verdict === 'upgrade' && x.pctEq != null ? x.pctEq : x && x.verdict === 'unique' ? 999 : null;
+    const pct = (x) => x && x.verdict === 'upgrade' ? x.gain || 0 : x && x.verdict === 'unique' ? 999 : null;
     const me = pct(mine), them = R.length > 1 ? pct(R[pid ? 0 : 1]) : null;
     const who = me == null && them == null ? 'Neither of you needs it.' : them == null || (me != null && me >= them) ? 'You gain more.' : (S.partner ? S.partner.name : 'Your partner') + ' gains more.';
-    bottom = '<div class="gbot">' + ic('arr', 26) + '<span><b>' + esc(lastItem.name) + '</b> ' + (mine.verdict === 'unique' ? 'is a build unique for you' : me != null ? '+' + me + '% for you' : 'is no upgrade for you') + '. ' + esc(who) + '</span></div>';
+    bottom = '<div class="gbot">' + ic('arr', 26) + '<span><b>' + esc(lastItem.name) + '</b> ' + (mine.verdict === 'unique' ? 'is a build unique for you' : mine.countText ? 'has ' + mine.countText : 'is not for your build') + '. ' + esc(who) + '</span></div>';
   }
   el.innerHTML = '<div class="nm"><b>' + esc(S.player.charName || 'P' + (pid + 1)) + '</b><span>' + esc(S.build.ascendancy || S.build.className) + '</span><span class="lvl">Level ' + (S.player.level || 1) + '</span></div>' +
     '<div class="gmain"><div class="gl"><div class="sheet">' + sheet + '</div>' + (extraBtns ? '<div class="gxs">' + extraBtns + '</div>' : '') + '</div><div class="gd">' + det + '<div class="gres">' + resBlock(3.6) + '</div>' + (after ? '<h4>After that</h4><ul class="after">' + after + '</ul>' : '') + '</div></div>' + bottom;

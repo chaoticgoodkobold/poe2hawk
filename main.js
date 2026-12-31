@@ -558,7 +558,7 @@ function showGamePopup(lines) {
   try {
     const pt = screen.getCursorScreenPoint();
     const d = screen.getDisplayNearestPoint(pt);
-    const W = 340, H = 22 + lines.length * 26;
+    const W = 620, H = 22 + lines.length * 26;
     const x = Math.min(d.bounds.x + d.bounds.width - W - 8, pt.x + 28), y = Math.min(d.bounds.y + d.bounds.height - H - 8, pt.y + 28);
     if (!popWin || popWin.isDestroyed()) {
       popWin = new BrowserWindow({ width: W, height: H, x, y, frame: false, transparent: true, resizable: false, movable: false, alwaysOnTop: true,
@@ -586,8 +586,8 @@ function popupForItem(results) {
   results.slice(0, n).forEach((r, i) => {
     const who = BUILDS[i] ? BUILDS[i].label : 'P' + (i + 1);
     if (r.verdict === 'unique') lines.push({ kind: 'unique', tag: 'BUILD UNIQUE', text: r.slotLabel || '', who });
-    else if (r.verdict === 'upgrade') lines.push({ kind: 'upgrade', tag: 'UPGRADE' + (r.pctEq != null ? ' +' + r.pctEq + '%' : ''), text: (r.slotLabel || '') + ' · equip, then Ctrl+V', who });
-    else if (r.verdict === 'good') lines.push({ kind: 'good', tag: 'GOOD FIT', text: r.slotLabel || '', who });
+    else if (r.verdict === 'upgrade') lines.push({ kind: 'upgrade', tag: engine.statFit.countText(r.count), text: (r.countEq ? 'equipped has ' + r.countEq.key + ' · ' : '') + (r.but ? r.why + ' · ' : '') + (r.slotLabel || '') + ' · equip, then Ctrl+V', who });
+    else if (r.verdict === 'good') lines.push({ kind: 'good', tag: engine.statFit.countText(r.count), text: r.slotLabel || '', who });
   });
   showGamePopup(lines);
 }
@@ -681,7 +681,7 @@ function midState() {
   let item = null;
   if (lastEval && lastItem && Date.now() - lastEval.at < 15 * 60 * 1000 && !/Gem/i.test(lastEval.itemClass || '')) {
     const mods = (lastItem.mods || []).filter((m) => m && m.text && !m.implicit && !m.socketed).map((m) => m.text).slice(0, 3);
-    item = { name: lastEval.name, base: lastEval.base, rarity: lastEval.rarity, ilvl: (lastItem.req && (lastItem.req.level || lastItem.req.Level)) || null, mods, results: lastEval.results.slice(0, n) };
+    item = { name: lastEval.name, base: lastEval.base, rarity: lastEval.rarity, ilvl: lastItem.itemLevel || null, mods, results: lastEval.results.slice(0, n) };
   }
   let st = null; try { st = statsView(0); } catch (_) {}
   const deaths = players.reduce((a, pl) => { try { return a + statsView(pl.pid).deathsSession; } catch (_) { return a; } }, 0);
@@ -994,7 +994,7 @@ const VERDICT_RANK = { unique: 5, upgrade: 4, good: 3, side: 2, base: 1, skip: 0
 function lootAdd(item, results) {
   if (loot.items.some((x) => x.raw === item.raw)) return;
   const vis = visibleCount();
-  const per = results.slice(0, vis).map((r, i) => ({ i, verdict: r.verdict, pct: r.pctEq, slot: r.slotLabel || '', score: (VERDICT_RANK[r.verdict] != null ? VERDICT_RANK[r.verdict] : -1) * 1000 + (r.pctEq || 0) }));
+  const per = results.slice(0, vis).map((r, i) => ({ i, verdict: r.verdict, countText: r.countText || '', slot: r.slotLabel || '', score: (VERDICT_RANK[r.verdict] != null ? VERDICT_RANK[r.verdict] : -1) * 1000 + Math.max(-499, Math.min(499, r.gain || 0)) }));
   const best = per.slice().sort((a, b) => b.score - a.score)[0];
   const keep = best && VERDICT_RANK[best.verdict] >= 2;
   loot.items.unshift({ raw: item.raw, at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, per, to: keep ? best.i : null, why: keep ? best.verdict : 'sell' });
@@ -1138,8 +1138,8 @@ function wornTarget(item) {
   // a weapon class only one build uses decides it (bows and quivers, sceptres and foci, ...)
   const own = ok.filter((i) => Object.keys(BUILDS[i].weaponClasses || {}).includes(item.itemClass));
   if (own.length === 1) return own[0];
-  // otherwise whoever it fits better: base type, then verdict, then % of their guide target
-  const score = (i) => { const r = lastEval.results[i]; const wrong = (r.notes || []).some((x) => /Wrong base type/.test(x)); return (wrong ? 0 : 1000) + (VERDICT_PICK[r.verdict] || 0) * 100 + Math.min(99, r.pctTarget || 0); };
+  // otherwise whoever it fits better: base type, then verdict, then how much they gain on their guide's stats
+  const score = (i) => { const r = lastEval.results[i]; const wrong = (r.notes || []).some((x) => /Wrong base type/.test(x)); return (wrong ? 0 : 10000) + (VERDICT_PICK[r.verdict] || 0) * 1000 + Math.max(-499, Math.min(499, r.gain || 0)); };
   return ok.slice().sort((a, b) => score(b) - score(a))[0];
 }
 function saveWornKey(other) {
@@ -1174,6 +1174,9 @@ function readClipboardInner(manual) {
     const lm = String(item.raw || text).match(/^Level:\s*(\d{1,2})/m);
     if (lm) BUILDS.forEach((b, k) => { if (b.phases.some((ph) => ph.gems.some(([sk]) => sk === item.name))) { const q = state.players[k]; q.gemLevels = Object.assign({}, q.gemLevels || {}, { [item.name]: +lm[1] }); } });
   }
+  showCopied(item);
+}
+function showCopied(item) {
   lastItem = item;
   const results = BUILDS.map((b, i) => engine.evaluate(item, b, state.players[i]));
   lastEval = { at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, itemClass: item.itemClass, results };
@@ -2279,7 +2282,7 @@ app.on('window-all-closed', () => { if (!switching) app.quit(); });
 
 // Dev only: render with a sample item and save PNGs, then quit.
 function devSnapshot(outDir) {
-  const sample = fs.readFileSync(path.join(__dirname, 'test', 'sample-item.txt'), 'utf8');
+  const sample = fs.readFileSync(process.env.SNAP_ITEM || path.join(__dirname, 'test', 'sample-item.txt'), 'utf8');
   if (!process.env.SNAP_LOG) {
     state.players[0].level = +(process.env.SNAP_L1 || 30);
     state.players[1].level = +(process.env.SNAP_L2 || 30);
@@ -2291,9 +2294,12 @@ function devSnapshot(outDir) {
     if (process.env.SNAP_TAB && isTable()) { tableUi.tab = process.env.SNAP_TAB; layoutViews(); }
     if (process.env.SNAP_WH && dashWin && !HEADLESS) { const [ww, hh] = process.env.SNAP_WH.split('x').map(Number); dashWin.unmaximize(); dashWin.setContentSize(ww, hh); layoutViews(); }
     if (process.env.SNAP_EDIT) setInteract(true); else pushAll();
-    clipboard.writeText(sample);
-    setTimeout(readClipboardOnce, 300);
-    if (process.env.SNAP_GEM) setTimeout(() => { clipboard.writeText('Item Class: Support Gems\nRarity: Gem\n' + process.env.SNAP_GEM + '\n--------\nLevel: 1'); setTimeout(readClipboardOnce, 300); }, 900);
+    // The item goes straight in: the clipboard is shared with the player's own overlay and game.
+    if (process.env.SNAP_PRESETS) process.env.SNAP_PRESETS.split(',').forEach((id, k) => { const pb = id && presetBuild(k, id); if (pb) BUILDS[k] = pb; });
+    if (process.env.SNAP_WORN) for (const [k, list] of Object.entries(JSON.parse(fs.readFileSync(process.env.SNAP_WORN, 'utf8')))) state.players[+k].equipped = list.map((t) => engine.parseItem(t)).filter(Boolean).reduce((o, it) => { const s = engine.slotFor(it, BUILDS[+k]); if (s === 'ring') o.ring = (o.ring || []).concat(it); else if (s) o[s] = it; return o; }, {});
+    pushAll();
+    setTimeout(() => showCopied(engine.parseItem(sample)), 300);
+    if (process.env.SNAP_GEM) setTimeout(() => { onGemCopied(process.env.SNAP_GEM); showCopied(engine.parseItem('Item Class: Support Gems\nRarity: Gem\n' + process.env.SNAP_GEM + '\n--------\nLevel: 1')); }, 1200);
   }, 1500);
   setTimeout(async () => {
     const tag = process.env.SNAP_TAG || '';

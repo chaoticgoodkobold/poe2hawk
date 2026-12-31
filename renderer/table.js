@@ -38,28 +38,28 @@ function sessionLine() {
   return parts.join(', ');
 }
 
-// The copied item: who should take it. Larger upgrade wins unless that player can't use it; within 10 points it's close.
+// The copied item: who should take it. Whoever gains more on their guide's stats wins; close when neither gains a guide stat the other doesn't.
 function itemBlock() {
   const it = M.item; if (!it) return '';
   const P = M.players;
-  const gain = (r) => r && (r.verdict === 'upgrade' || r.verdict === 'unique' || (r.verdict === 'good' && r.pctEq > 0)) ? (r.verdict === 'unique' ? 999 : (r.pctEq != null ? r.pctEq : 1)) : null; // upgrade, build unique, or a good fit that is better than what's worn
+  const gain = (r) => r && (r.verdict === 'upgrade' || r.verdict === 'unique' || r.verdict === 'good') ? (r.verdict === 'unique' ? 999 : r.gain || 0) : null; // better than what's worn, a build unique, or a good fit with nothing saved
   const g = P.map((p, k) => gain(it.results[k]));
   const ok = g.map((x) => x != null);
   let ver = 'Neither of you needs this', cls = 'none', win = -1;
   if (ok.some(Boolean)) {
     win = ok[0] && ok[1] ? (g[0] >= g[1] ? 0 : 1) : ok[0] ? 0 : 1;
-    const close = ok[0] && ok[1] && Math.abs(g[0] - g[1]) <= 10;
+    const close = ok[0] && ok[1] && Math.abs(g[0] - g[1]) <= 5;
     ver = close ? 'Close: keep both options, ' + esc(P[win].name) + ' gains a bit more' : 'Give it to ' + esc(P[win].name);
     cls = 'p' + (win + 1);
   }
   const box = (k) => {
     const r = it.results[k] || {}; const p = P[k];
-    const big = r.verdict === 'unique' ? 'Unique' : r.pctEq != null ? (r.pctEq >= 0 ? '+' : '') + r.pctEq + '%' : r.verdict === 'skip' ? 'Skip' : '\u2013';
-    const sub = r.verdict === 'unique' ? 'their build uses it' : r.pctTarget != null ? (r.pctTarget >= 100 ? 'beats guide target' : r.pctTarget + '% of guide target') : (r.slotLabel || 'no target');
+    const big = r.verdict === 'unique' ? 'Unique' : r.count ? '\u2605 ' + r.count.key : '\u2013';
+    const sub = r.verdict === 'unique' ? 'their build uses it' : r.count ? (r.count.key === 1 ? 'key stat' : 'key stats') + (r.countEq ? ', equipped has ' + r.countEq.key : ', nothing saved as worn') : 'not for this build';
     return '<div class="p' + (k + 1) + (k === win ? ' win' : '') + '"><b>' + esc(big) + '</b><span><span class="nm">' + esc(p.name) + '</span>' + esc(sub) + '</span></div>';
   };
   return '<section class="item" aria-label="Last copied item"><h1>' + esc(it.name) + '</h1><div class="ist">' + esc([it.base && it.base !== it.name ? it.base : '', it.ilvl ? 'level ' + it.ilvl : ''].filter(Boolean).join(', ')) + (it.mods.length ? '. ' + esc(it.mods.join(', ')) : '') + '</div>' +
-    '<div class="ver ' + cls + '">' + ver + '</div><div class="vs">' + P.map((_, k) => box(k)).join('') + '</div></section>';
+    '<div class="ver ' + cls + '">' + ver + '</div>' + (win >= 0 && it.results[win].why ? '<div class="ist whyl">for ' + esc(it.results[win].why) + '</div>' : '') + '<div class="vs">' + P.map((_, k) => box(k)).join('') + '</div></section>';
 }
 
 // How you help each other: one arrow per synergy, in the giver's colour, from the Give and get data.
