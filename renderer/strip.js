@@ -1467,62 +1467,37 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- resistances ----------
-function treeRes(cls) {
-  const r = { fire: 0, cold: 0, lightning: 0, chaos: 0 };
-  if (!TREE) return r;
-  for (const id of S.player.taken || []) {
-    if (!TREE.nodes[id]) continue;
-    for (const st of nodeStats(id, cls)) {
-      let m;
-      if ((m = st.match(/^\+(\d+)% to all Elemental Resistances/i))) { r.fire += +m[1]; r.cold += +m[1]; r.lightning += +m[1]; }
-      else if ((m = st.match(/^\+(\d+)% to (Fire|Cold|Lightning|Chaos) Resistance$/i))) r[m[2].toLowerCase()] += +m[1];
-    }
-  }
-  return r;
-}
-function renderResSheet(sh) {
-  const v = (k) => (sh.res[k] != null ? sh.res[k] : null);
-  const ele = ['fire', 'cold', 'lightning'].filter((k) => v(k) != null).map((k) => ({ k, v: v(k) })).sort((x, y) => x.v - y.v);
-  NOW.resVals = Object.fromEntries(ele.map((x) => [x.k, x.v])); NOW.resVals.chaos = v('chaos') || 0;
-  NOW.resGear = 1;
-  if (ele.length && ele[0].v < 75) {
-    NOW.res = 'Lowest: <b>' + (ele[0].k[0].toUpperCase() + ele[0].k.slice(1)) + ' ' + ele[0].v + '%</b> <span class="dim">of 75, from your character panel</span>';
-    NOW.resCls = ele[0].v < 30 ? 'warn' : '';
-  }
-  const cell = (k, label) => {
-    const x = v(k); if (x == null) return '';
-    const cls = k === 'chaos' ? (x < 0 ? 'short' : '') : x >= 75 ? 'capped' : x < 30 ? 'short' : 'mid';
-    return '<span class="' + cls + '">' + label + ' <b>' + x + '%</b>' + (k !== 'chaos' ? '<span class="dim">/75</span>' : '') + '</span>';
-  };
-  $('res').innerHTML = '<div class="attrs res">' + cell('fire', 'Fire') + cell('cold', 'Cold') + cell('lightning', 'Light') + cell('chaos', 'Chaos') + '</div>' +
-    '<div class="attrnote dim">Read from your character panel ' + ago(sh.at) + (sh.life ? ' · Life ' + sh.life : '') + (sh.spirit != null ? ' · Spirit ' + sh.spirit : '') + '. Open it (C) and press Ctrl+Shift+C to refresh.</div>';
-}
-function renderRes(b, idx) {
+function renderRes() {
   const R = S.res;
   NOW.res = null;
   if (!R) { $('res').innerHTML = ''; return; }
-  const t = treeRes(b.className);
-  const sh = S.player.sheet;
-  if (sh && sh.res && sh.level >= S.player.level - 1) return renderResSheet(sh);
-  const ele = ['fire', 'cold', 'lightning'].map((k) => ({ k, v: R.gear[k] + R.quest[k] + t[k] + R.penalty })).sort((x, y) => x.v - y.v);
-  NOW.resVals = Object.fromEntries(ele.map((x) => [x.k, x.v]));
-  NOW.resVals.chaos = R.gear.chaos + R.quest.chaos + t.chaos;
-  NOW.resGear = R.gearItems;
-  if (ele[0].v < 75) {
-    NOW.res = 'Lowest: <b>' + (ele[0].k === 'lightning' ? 'Lightning' : ele[0].k[0].toUpperCase() + ele[0].k.slice(1)) + ' ' + ele[0].v + '%</b> <span class="dim">of 75' + (R.gearItems ? '' : ', gear not saved') + '</span>';
-    NOW.resCls = ele[0].v < 30 && R.gearItems ? 'warn' : '';
+  const F = R.final, v = F.now;
+  NOW.resVals = Object.assign({}, v);     // what the sheet shows where you stand
+  NOW.resPlan = Object.assign({}, F.plan); // the same in maps: what to gear for
+  NOW.resGear = F.from !== 'estimate' ? 1 : R.gearItems;
+  const guess = F.from === 'estimate', name = (k) => k[0].toUpperCase() + k.slice(1);
+  const low = ['fire', 'cold', 'lightning'].sort((x, y) => F.plan[x] - F.plan[y])[0];
+  if (F.plan[low] < 75) {
+    NOW.res = 'Lowest: <b>' + name(low) + ' ' + F.plan[low] + '%</b> <span class="dim">of 75' + (guess ? (R.gearItems ? ', estimate' : ', gear not saved') : ', from your character sheet') + '</span>';
+    NOW.resCls = F.plan[low] < 30 && NOW.resGear ? 'warn' : '';
   }
   const cell = (k, label) => {
-    const pen = k === 'chaos' ? 0 : R.penalty;
-    const v = R.gear[k] + R.quest[k] + t[k] + pen;
-    const cls = k === 'chaos' ? (v < 0 ? 'short' : '') : v >= 75 ? 'capped' : v < 30 ? 'short' : 'mid';
-    return '<span class="' + cls + '">' + label + ' <b>' + v + '%</b>' + (k !== 'chaos' ? '<span class="dim">/75</span>' : '') + '</span>';
+    const cls = k === 'chaos' ? (v[k] < 0 ? 'short' : '') : v[k] >= 75 ? 'capped' : v[k] < 30 ? 'short' : 'mid';
+    return '<span class="' + cls + '"' + (F.over[k] ? ' title="' + F.over[k] + '% over the cap"' : '') + '>' + label + ' <b>' + v[k] + '%</b>' + (k !== 'chaos' ? '<span class="dim">/75</span>' : '') + '</span>';
   };
-  let html = '<div class="attrs res">' + cell('fire', 'Fire') + cell('cold', 'Cold') + cell('lightning', 'Light') + cell('chaos', 'Chaos') + '</div>';
-  const sum = (o) => o.fire + o.cold + o.lightning + o.chaos;
-  html += '<div class="attrnote dim">Gear +' + sum(R.gear) + ', quests +' + sum(R.quest) + ', tree +' + sum(t) + ' (all resists added up), act penalty ' + R.penalty + '% (estimate, ' + esc(R.act || 'no act yet') + ').' +
-    (R.gearItems ? '' : ' <span class="short">No gear saved yet: Ctrl+C a worn item, then Ctrl+V to save it.</span>') + ' Your character sheet is the final word.</div>';
-  $('res').innerHTML = html;
+  const scan = 'open the character sheet (C) and press Ctrl+Shift+C';
+  let note;
+  if (F.from === 'sheet') note = 'From your character sheet, ' + ago(F.at) + '.';
+  else if (F.from === 'moved') note = 'From your character sheet, ' + ago(F.at) + ', adjusted for this area.';
+  else if (F.from === 'old') note = '<span class="short">May be out of date.</span> From your character sheet, ' + ago(F.at) + ', and your ' + (F.changed ? 'saved gear or tree' : 'level') + ' changed since. To refresh, ' + scan + '.';
+  else {
+    const sum = (o) => ['fire', 'cold', 'lightning', 'chaos'].map((k) => o[k]).join('/');
+    note = '<span class="short">Estimate, not your sheet.</span> For the exact numbers, ' + scan + '.<br>Fire/cold/lightning/chaos: gear ' + sum(R.gear) + ', campaign ' + sum(R.quest) + ', tree ' + sum(R.tree) + '. Jewels and charms are not counted.' +
+      (R.tattoos ? ' Assumes you took the resists in Halls of the Dead.' : '') +
+      (!R.gearItems ? ' <span class="short">No gear saved yet: Ctrl+C a worn item, then Ctrl+V to save it.</span>' : R.oldItems ? ' <span class="short">' + R.oldItems + ' of ' + R.gearItems + ' saved pieces look old.</span>' : '');
+  }
+  note += ' Area penalty ' + R.penalty + '%' + (R.worst < R.penalty ? ' here, ' + R.worst + '% in maps' : '') + '.';
+  $('res').innerHTML = '<div class="attrs res">' + cell('fire', 'Fire') + cell('cold', 'Cold') + cell('lightning', 'Light') + cell('chaos', 'Chaos') + '</div><div class="attrnote dim">' + note + '</div>';
 }
 
 // Resist visual for the looks: orbs (Stone), rulers (Vellum), number and bar (Glass). Read from the numbers already shown.
@@ -1548,7 +1523,7 @@ function renderFlasks(b, lv) {
   const life = best('life'), mana = best('mana'), nl = next('life');
   const charm = (n) => F.find((f) => f.name === n);
   const ranged = Object.keys(b.weaponClasses || {}).some((c) => /Bows|Crossbows|Wands|Staves|Sceptres|Quivers/i.test(c));
-  const rv = NOW.resVals || {};
+  const rv = NOW.resPlan || {};
   const lowEl = ['fire', 'cold', 'lightning'].sort((x, y) => (rv[x] ?? 0) - (rv[y] ?? 0))[0];
   const elCharm = { fire: 'Ruby Charm', cold: 'Sapphire Charm', lightning: 'Topaz Charm' }[lowEl];
   const plan = (b.charms || []).concat([
@@ -1636,7 +1611,7 @@ const SHORT = { fire: 'fire res', cold: 'cold res', lightning: 'lightning res', 
 function upgradePlan() {
   if (!S) return [];
   const G = S.gearCheck || [];
-  const rv = NOW.resVals || {};
+  const rv = NOW.resPlan || {};
   const lv = S.player.level || 1;
   const resGap = {};
   for (const k of ['fire', 'cold', 'lightning']) resGap[k] = Math.max(0, 75 - (rv[k] ?? 0));
@@ -1700,7 +1675,7 @@ function renderCheck() {
   if (G.some((g) => !g.worn.length)) fixes.push([30, 'Save your worn gear with Capture gear (in the Gear section of this page)']);
   blocks.push(['Gear ' + CAPTURE_BTN, gRows.join('') || '<span class="dim">No gear targets for this stage.</span>']);
   // resists
-  const rv = NOW.resVals || {};
+  const rv = NOW.resPlan || {};
   const rRows = ['fire', 'cold', 'lightning'].map((k) => {
     const v = rv[k] ?? 0;
     if (v < 75) fixes.push([v < 30 ? 90 : 50, 'Raise ' + k + ' resistance (' + v + '% of 75)']);
@@ -2057,7 +2032,7 @@ function renderBosses() {
   // visual cards (Al's "Dodge tiles"): a colored tile per attack with its dodge word, element chips with your resists,
   // and a risk meter from your own resists only (proposed rule: any under 40 high, any under 75 medium, else low)
   const T = window.BOSS_TILES || { moves: [], icons: {}, dodges: {} };
-  const RV = NOW.resVals || null;
+  const RV = NOW.resPlan || null;
   const EL = [['fire', 'Fire'], ['cold', 'Cold'], ['lightning', 'Lightning'], ['chaos', 'Chaos']];
   const icon = (k) => '<svg class="ic" viewBox="' + (T.viewBox || '0 0 40 40') + '" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">' + (T.icons[k] || '') + '</svg>';
   el.innerHTML = B.map((x) => {
@@ -2236,13 +2211,13 @@ setInterval(() => { if (S) renderStats(); }, 60000);
 // ---------- endgame checklist (replaces the quest list once the campaign is behind you) ----------
 function isEndgame() { return (S.player.level || 1) >= 65; }
 function resShortNow() {
-  const rv = NOW.resVals || {};
+  const rv = NOW.resPlan || {};
   const o = {};
   for (const k of ['fire', 'cold', 'lightning']) o[k] = Math.max(0, 75 - (rv[k] ?? 0));
   return o;
 }
 function endgameItems() {
-  const rv = NOW.resVals || {};
+  const rv = NOW.resPlan || {};
   const G = S.gearCheck || [];
   const b = S.build;
   const capped = ['fire', 'cold', 'lightning'].every((k) => (rv[k] ?? 0) >= 75);

@@ -10,6 +10,8 @@ const { execFile } = require('child_process');
 const os = require('os');
 const gemScan = require('./src/gemScan');
 const screenRead = require('./src/screenRead');
+const resStrip = require('./src/resStrip');
+const resists = require('./src/resists');
 const tradeLink = require('./src/tradeLink');
 const { shell } = require('electron');
 const { app, BrowserWindow, WebContentsView, globalShortcut, clipboard, desktopCapturer, ipcMain, screen, Tray, Menu, nativeImage, net } = require('electron');
@@ -130,7 +132,6 @@ function onZone(z) {
   return true;
 }
 // ---------- session stats (from the log) ----------
-let resistWarnPending = false;
 const stats = { sessionStart: null, deaths: {}, actTime: {}, curAct: null, lastTs: null };
 function resetStats() { stats.sessionStart = null; stats.deaths = {}; stats.actTime = {}; stats.curAct = null; stats.lastTs = null; }
 // ---------- session recap ----------
@@ -168,9 +169,7 @@ function statsZone(z, ts) {
   stats.lastTs = ts;
   const q = QUESTS.find((x) => x.area.toLowerCase() === String(z).toLowerCase());
   if (q && q.act !== stats.curAct) {
-    const was = stats.curAct;
     stats.curAct = q.act;
-    if (was && RES_PENALTY[q.act] != null && RES_PENALTY[q.act] !== RES_PENALTY[was]) resistWarnPending = true;
   }
 }
 function statsView(i) {
@@ -263,6 +262,44 @@ async function readPointsStrip(file, piece, tmp) {
   return n ? +n[1] : null;
 }
 
+// Cuts the four numbers out of the panel, prints them large behind the word "Points" and reads that. null = could not read all four.
+async function readResistNumbers(piece, words, file, tmp) {
+  const sz = piece.getSize();
+  const a = resStrip.area(words, sz.width, sz.height);
+  if (!a) return null;
+  const crop = piece.crop({ x: a.x, y: a.y, width: a.width, height: a.height });
+  const c = resStrip.cells(crop.toBitmap(), a.width, a.height, a);
+  const ds = c && c.list.map((x) => resStrip.digits(x, c.bh));
+  if (!ds || ds.some((d) => !d)) return null;
+  const label = nativeImage.createFromPath(path.join(__dirname, 'assets', 'ocr-label.png')), ls = label.getSize();
+  const { ROW, SIZES } = resStrip, W = 900, H = ROW * 4 * SIZES.length, buf = Buffer.alloc(W * H * 4, 255);
+  SIZES.forEach((size, n) => {
+    // the printed word is about a third of its picture high, from 95 to 195 of 300
+    const LH = size * 3, LW = Math.round(ls.width * LH / ls.height), lb = label.resize({ width: LW, height: LH }).toBitmap();
+    let end = 0; // where the printed word stops: the digits must follow closely to be read as one line
+    for (let i = 0; i < lb.length; i += 4) if (lb[i] < 128) end = Math.max(end, (i / 4) % LW);
+    ds.forEach((d, k) => {
+      const row = (n * 4 + k) * ROW, ty = Math.round((ROW - size) / 2), off = ty - Math.round(LH * 95 / 300);
+      for (let y = 0; y < ROW; y++) { const sy = y - off; if (sy >= 0 && sy < LH) for (let x = 0; x < LW; x++) lb.copy(buf, ((row + y) * W + x) * 4, (sy * LW + x) * 4, (sy * LW + x) * 4 + 4); }
+      const y0 = n ? d.y0 : c.by0, h = n ? d.y1 - d.y0 + 1 : c.bh;
+      const w = d.x1 - d.x0 + 1, sc = size / h, iw = Math.max(1, Math.round(w * sc));
+      const big = crop.crop({ x: d.x0, y: y0, width: w, height: h }).resize({ width: iw, height: size, quality: 'best' }).toBitmap();
+      let top = 1; for (let i = 0; i < big.length; i += 4) top = Math.max(top, big[i], big[i + 1], big[i + 2]);
+      for (let y = 0; y < size; y++) for (let x = 0; x < iw; x++) {
+        const i = (y * iw + x) * 4, v = Math.max(big[i], big[i + 1], big[i + 2]) / top;
+        const g = Math.round(255 * (1 - Math.min(1, Math.max(0, (v - 0.22) / 0.3))));
+        const o = ((row + ty + y) * W + end + Math.round(size * 0.45) + x) * 4; buf[o] = buf[o + 1] = buf[o + 2] = g;
+      }
+    });
+  });
+  const f = file.replace(/\.png$/, '-nums.png');
+  fs.writeFileSync(f, nativeImage.createFromBitmap(buf, { width: W, height: H }).toPNG()); tmp.push(f);
+  const got = resStrip.readSheet(screenRead.parseBoxes(await runOcr(f, true)));
+  const res = {};
+  got.forEach((v, k) => { if (v != null) res[resStrip.KEYS[k]] = ds[k].minus ? -v : v; });
+  return res;
+}
+
 async function readResistStrip(file, piece, tmp) {
   const out = await runOcr(file, true);
   if (!out) return null;
@@ -271,15 +308,7 @@ async function readResistStrip(file, piece, tmp) {
   if (!lab) return null;
   const sz = piece.getSize();
   const cx = lab.x + lab.w / 2;
-  const x0 = Math.max(0, Math.round(cx - lab.w * 1.15)), x1 = Math.min(sz.width, Math.round(cx + lab.w * 1.15));
-  const y0 = Math.max(0, Math.round(lab.y + lab.h * 0.9)), y1 = Math.min(sz.height, Math.round(lab.y + lab.h * 3.4));
-  if (x1 - x0 < 20 || y1 - y0 < 8) return null;
-  let crop = piece.crop({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
-  const k = Math.min(4, 2400 / Math.max(x1 - x0, y1 - y0));
-  crop = crop.resize({ width: Math.round((x1 - x0) * k), height: Math.round((y1 - y0) * k), quality: 'best' });
-  const f2 = file.replace(/\.png$/, '-res.png');
-  fs.writeFileSync(f2, crop.toPNG()); tmp.push(f2);
-  const out2 = await runOcr(f2, true);
+  const nums = await readResistNumbers(piece, words, file, tmp);
   // the attribute circles sit to the right of the resists on the same row
   let out3 = null;
   const ax0 = Math.min(sz.width - 10, Math.round(cx + lab.w * 1.1)), ax1 = Math.min(sz.width, Math.round(cx + lab.w * 4.2));
@@ -292,9 +321,8 @@ async function readResistStrip(file, piece, tmp) {
     fs.writeFileSync(f3, c2.toPNG()); tmp.push(f3);
     out3 = await runOcr(f3, false);
   }
-  try { fs.writeFileSync(path.join(__dirname, 'logs', 'last-scan-resists.txt'), new Date().toISOString() + '\n' + (out2 || '(nothing)') + '\n--- attributes ---\n' + (out3 || '(nothing)')); } catch (_) {}
-  const res = out2 ? screenRead.readResistWords(screenRead.parseBoxes(out2)) : null;
-  return { res, attrText: out3 || '' };
+  try { fs.writeFileSync(path.join(__dirname, 'logs', 'last-scan-resists.txt'), new Date().toISOString() + '\n' + JSON.stringify(nums) + '\n--- attributes ---\n' + (out3 || '(nothing)')); } catch (_) {}
+  return { res: nums, attrText: out3 || '' };
 }
 
 async function scanGems() {
@@ -358,9 +386,15 @@ async function scanGems() {
       const p = state.players[i];
       const extra = [];
       const sheet = screenRead.readCharSheet(text + (resist && resist.attrText ? '\n' + resist.attrText : ''), resist && resist.res);
-      if (sheet) { p.sheet = Object.assign({}, p.sheet || {}, sheet, { at: Date.now(), level: p.level }); extra.push(sheet.res ? 'resists' : null, sheet.attrs ? 'attributes' : null, sheet.life ? 'life' : null); }
       const who = screenRead.readCharName(text);
-      if (who && (!p.charName || who.name.toLowerCase() !== p.charName.toLowerCase())) offerFollow(i, { name: who.name, cls: null, level: who.level });
+      // four numbers or none: a half-read row would mix the sheet with a guess
+      if (sheet && sheet.res && !resists.ALL.every((k) => sheet.res[k] != null)) delete sheet.res;
+      if (sheet) {
+        const other = keepSheet(i, sheet, who);
+        if (other) extra.push('nothing from the panel: it belongs to ' + other);
+        else extra.push(sheet.res ? 'resists' : resist ? 'but could not read the resists, try once more' : null, sheet.attrs ? 'attributes' : null, sheet.life ? 'life' : null);
+      }
+      if (who && !resists.sameName(who.name, p.charName)) offerFollow(i, { name: who.name, cls: null, level: who.level });
       const pts = screenRead.readPassivePoints(text + (ptsZoom != null ? '\nSKILL POINTS: ' + ptsZoom : ''));
       if (pts) { p.treePoints = Object.assign({ at: Date.now(), level: p.level }, pts); extra.push(pts.unspent + ' unspent point' + (pts.unspent === 1 ? '' : 's')); }
       const qkeys = screenRead.readQuests(text, QUESTS).filter((k) => !questView().find((q) => q.key === k && q.done));
@@ -420,32 +454,55 @@ function onGemCopied(name) {
   }
 }
 
-// ---------- resistances (saved gear + quest rewards; tree is added in the panel) ----------
-// Campaign penalty per act is an estimate for 1.0; the in-game character sheet is the final word.
-const RES_PENALTY = { 'Act 1': 0, 'Act 2': -10, 'Act 3': -20, 'Act 4': -30, 'Interlude': -30, 'Act 5': -40, 'Act 6': -50 };
+// ---------- resistances: a scan of the character sheet, or an estimate (see src/resists.js) ----------
+// Level each reward's area has, so a new character isn't given rewards another one earned (quest ticks are shared).
+const RES_REWARD_LEVEL = { 'Clearfell': 2, 'The Spires of Deshar': 30, "Jiquani's Machinarium": 37, 'Halls of the Dead': 51 };
+let treeNodes = null;
+function treeResLines(i) {
+  if (!treeNodes) { try { const t = fs.readFileSync(path.join(__dirname, 'data', 'tree.js'), 'utf8'); treeNodes = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)).nodes; } catch (_) { treeNodes = {}; } }
+  const cls = BUILDS[i] && BUILDS[i].className, out = [];
+  for (const id of (tracker.taken[i] || [])) { const n = treeNodes[id]; if (n) for (const st of (n[7] && n[7][cls] && n[7][cls][1]) || n[4] || []) out.push(...String(st).split('\n')); }
+  return out;
+}
+// The area you stand in sets the penalty. Before the log has named one, your level stands in for it.
+const areaLevelOf = (p) => state.areaLevel || p.level || 1;
 function resView(i) {
-  const p = state.players[i];
-  const gear = { fire: 0, cold: 0, lightning: 0, chaos: 0 };
-  let gearItems = 0;
-  for (const val of Object.values(p.equipped || {})) {
-    for (const it of (Array.isArray(val) ? val : [val]).filter(Boolean)) {
+  const p = state.players[i], level = p.level || 1;
+  const lines = []; let gearItems = 0, oldItems = 0;
+  for (const [slot, val] of Object.entries(p.equipped || {})) {
+    if (slot === 'weapon3') continue; // the other weapon set isn't worn at the same time
+    for (const it of [].concat(val).filter(Boolean)) {
       gearItems++;
-      for (const m of it.mods || []) for (const st of engine.statsFromLine(m.text)) {
-        const k = st.key.replace(/^res_/, '');
-        if (st.key.startsWith('res_') && k in gear) gear[k] += st.value;
-      }
+      const savedAt = (p.wornAt || {})[slot];
+      if (level - (savedAt != null ? savedAt : (it.req && it.req.level) || level) >= 8) oldItems++;
+      for (const m of it.mods || []) lines.push(m.text);
     }
   }
-  const quest = { fire: 0, cold: 0, lightning: 0, chaos: 0 };
-  for (const q of questView()) {
-    if (!q.done) continue;
-    let m;
-    if ((m = String(q.reward).match(/\+(\d+)% to all Elemental Resistances/i))) { quest.fire += +m[1]; quest.cold += +m[1]; quest.lightning += +m[1]; }
-    else if ((m = String(q.reward).match(/\+(\d+)% to (Fire|Cold|Lightning|Chaos) Resistance/i))) quest[m[2].toLowerCase()] += +m[1];
+  const gear = resists.sum(lines), tree = resists.sum(treeResLines(i));
+  const done = questView().filter((q) => q.done && !(level < (RES_REWARD_LEVEL[q.area] || 0) - 8));
+  const quest = resists.sum(done.map((q) => q.reward));
+  const base = {}, max = {};
+  for (const k of resists.ALL) { base[k] = gear.res[k] + tree.res[k] + quest.res[k]; max[k] = gear.max[k] + tree.max[k] + quest.max[k]; }
+  const areaLevel = areaLevelOf(p), penalty = resists.penaltyAt(areaLevel);
+  const worst = level >= 65 ? -60 : penalty;
+  // a slot can move on to another character: a scan only counts for the one it was made for
+  const mine = p.sheet && (!p.sheet.resWho || resists.sameName(p.sheet.resWho, p.charName)) ? p.sheet : null;
+  return Object.assign({ gear: gear.res, tree: tree.res, quest: quest.res, base, penalty, worst, areaLevel, gearItems, oldItems, tattoos: done.some((q) => q.area === 'Halls of the Dead' && /Resistance/.test(q.reward)) },
+    { final: resists.combine({ base, max, penalty, worst, level, sheet: mine }) });
+}
+// Keep a scan with the character whose name is on the panel. Returns the name when that character isn't on screen.
+// Numbers this scan didn't see are kept only from a recent scan: a new date on an old Spirit or life would pass it off as fresh.
+const earlier = (sh, level) => (sh && sh.level >= level - 1 && Date.now() - (sh.at || 0) < 12 * 3600e3 ? sh : {});
+function keepSheet(i, sheet, who) {
+  let k = i;
+  if (who && !resists.sameName(who.name, state.players[i].charName) && state.players[i].charName) {
+    k = state.players.findIndex((q, j) => j < visibleCount() && resists.sameName(who.name, q.charName));
+    if (k < 0) return who.name;
   }
-  let penalty = RES_PENALTY[stats.curAct] != null ? RES_PENALTY[stats.curAct] : 0;
-  if (p.level >= 65 && !stats.curAct) penalty = -60;
-  return { gear, quest, penalty, gearItems, act: stats.curAct };
+  const p = state.players[k];
+  p.sheet = Object.assign({}, earlier(p.sheet, p.level), sheet, { at: Date.now(), level: p.level });
+  if (sheet.res) { const R = resView(k); Object.assign(p.sheet, { resAt: Date.now(), resLevel: p.level, resPen: R.penalty, resBase: R.base, resWho: p.charName || '' }); }
+  return null;
 }
 
 // ---------- resist fix finder: which worn piece to replace to fix your lowest resist ----------
@@ -453,25 +510,13 @@ const RES_SLOTS = ['helmet', 'body', 'gloves', 'boots', 'belt', 'ring', 'amulet'
 const SLOT_NAME = { helmet: 'helmet', body: 'body armour', gloves: 'gloves', boots: 'boots', belt: 'belt', ring: 'ring', amulet: 'amulet', offhand: 'shield or focus' };
 // Best single resist roll a drop can have around your level (rough PoE2 tiers).
 function resRollAt(level) { return level >= 74 ? 40 : level >= 63 ? 35 : level >= 50 ? 30 : level >= 37 ? 25 : level >= 26 ? 20 : level >= 14 ? 15 : 10; }
-function itemRes(it) {
-  const r = { fire: 0, cold: 0, lightning: 0, chaos: 0 };
-  for (const m of (it && it.mods) || []) for (const st of engine.statsFromLine(m.text)) {
-    if (st.key === 'res_all' || st.key === 'res_ele') { r.fire += st.value; r.cold += st.value; r.lightning += st.value; if (st.key === 'res_all') r.chaos += st.value; }
-    else if (/^res_(fire|cold|lightning|chaos)$/.test(st.key)) r[st.key.slice(4)] += st.value;
-  }
-  return r;
-}
+const itemRes = (it) => resists.sum(((it && it.mods) || []).map((m) => m.text)).res;
 function resFix(i) {
   const p = state.players[i];
   const b = BUILDS[i];
-  let cur, from;
-  if (p.sheet && p.sheet.res && p.sheet.level >= p.level - 1) { cur = p.sheet.res; from = 'panel'; }
-  else {
-    const R = resView(i);
-    if (!R.gearItems) return null;
-    cur = {}; for (const k of ['fire', 'cold', 'lightning']) cur[k] = R.gear[k] + R.quest[k] + R.penalty;
-    from = 'estimate';
-  }
+  const R = resView(i), from = R.final.from;
+  if (from === 'estimate' && !R.gearItems) return null;
+  const cur = R.final.plan;
   const ele = ['fire', 'cold', 'lightning'].filter((k) => cur[k] != null).sort((x, y) => cur[x] - cur[y]);
   if (!ele.length || cur[ele[0]] >= 75) return null;
   const el = ele[0], val = cur[el], short = 75 - val;
@@ -1363,11 +1408,16 @@ function startLog() {
     if (!onZone(z.zone)) return;
     zone = z.zone; compactForce = null; // a new area goes back to the automatic size
     if (trackingLive) statsZone(z.zone, z.ts);
-    if (resistWarnPending && !z.backfill) {
-      resistWarnPending = false;
-      BUILDS.forEach((_, i) => send(i, 'toast', { text: stats.curAct + ': resist penalty now about ' + RES_PENALTY[stats.curAct] + '%. Check Resistances.' }));
-    }
     if (!z.backfill) { pushAll(); saveState(); }
+  });
+  // The area's own level sets the resist penalty. Say so once, the first time it gets worse than it has ever been.
+  watcher.on('area', (ev) => {
+    const pen = resists.penaltyAt(ev.level), was = state.worstPenalty;
+    state.areaLevel = ev.level;
+    if (was == null || pen < was) state.worstPenalty = pen;
+    if (ev.backfill) return;
+    if (was != null && pen < was) BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Resist penalty is now ' + pen + '% here. Check Resistances.' }));
+    pushAll(); saveState();
   });
   watcher.on('backfilled', () => { offerNewerCharacters(); if (!state.questsRebuilt) rebuildQuestsFromLog(); saveState(); });
   // First run with saved progress: read the whole log once to recover everything; after that, resume where we left off.

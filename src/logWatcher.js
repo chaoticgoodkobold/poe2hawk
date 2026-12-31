@@ -12,6 +12,7 @@ const OPEN_RE = /\*\*\*\*\* LOG FILE OPENING \*\*\*\*\*/;
 const TS_RE = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2})/;
 const LEVEL_RE = /\] : (.+?) \(([^)]+)\) is now level (\d+)/;
 // PoE1 style "You have entered X." and the PoE2 1.0 scene line "[SCENE] Set Source [X]".
+const AREA_RE = /\] Generating level (\d+) area "([^"]+)"/;
 const PASSIVE_RE = /Successfully (allocated|unallocated) passive skill id: ([^,]+), name: (.+?)\s*$/;
 const ZONE_RE = /(?:\] : You have entered (.+?)\.?\s*$|\[SCENE\] Set Source \[(?!\(null\))(.+?)\])/;
 
@@ -101,6 +102,8 @@ class LogWatcher extends EventEmitter {
     if (m) { this.emit('party', { name: m[1], ts, backfill }); return; }
     m = line.match(LEVEL_RE);
     if (m) { this.emit('level', { name: m[1], cls: m[2], level: +m[3], ts, backfill }); return; }
+    m = line.match(AREA_RE);
+    if (m) { this.emit('area', { level: +m[1], code: m[2], ts, backfill }); return; }
     m = line.match(ZONE_RE);
     if (m) this.emit('zone', { zone: m[1] || m[2], ts, backfill });
   }
