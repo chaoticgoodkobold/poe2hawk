@@ -17,6 +17,7 @@ const path = require('path');
 const fs = require('fs');
 const engine = require('./src/engine');
 const { LogWatcher } = require('./src/logWatcher');
+const { isUpdateRestart, showDash } = require('./src/quietShow');
 const { PassiveTracker } = require('./src/passiveTracker');
 const importer = require('./src/importer');
 
@@ -777,6 +778,7 @@ function layoutViews() {
   views.forEach((v, i) => v && v.setBounds({ x: i * part, y: 0, width: i === n - 1 ? w - i * part : part, height: h }));
 }
 
+let quietStart = isUpdateRestart(__dirname); // first window after an update: shown without taking focus
 function createDashboard() {
   const d = pickDashDisplay();
   const saved = state.bounds.dash;
@@ -811,17 +813,15 @@ function createDashboard() {
   layoutViews();
   dashWin.on('resize', layoutViews);
   if (HEADLESS) { dashWin.setSkipTaskbar(true); dashWin.setFocusable(false); dashWin.setContentSize(b.width, b.height); dashWin.setPosition(-30000, -30000); dashWin.showInactive(); dashWin.setPosition(-30000, -30000); }
-  dashWin.once('ready-to-show', () => {
-    if (HEADLESS) return;
-    if (!saved || saved.maximized) dashWin.maximize();
-    dashWin.show();
-    layoutViews();
-  });
+  const quiet = quietStart; quietStart = false;
+  let shown = null; // { pendingMax } once shown
+  const showIt = () => { if (HEADLESS || shown || !dashWin || dashWin.isDestroyed()) return; shown = showDash(dashWin, { max: !saved || saved.maximized, quiet, area: d.workArea }); layoutViews(); };
+  dashWin.once('ready-to-show', showIt);
   // ready-to-show may not fire for a window whose own page is empty; show anyway.
-  setTimeout(() => { if (!HEADLESS && dashWin && !dashWin.isDestroyed() && !dashWin.isVisible()) { if (!saved || saved.maximized) dashWin.maximize(); dashWin.show(); layoutViews(); } }, 800);
+  setTimeout(showIt, 800);
   const remember = () => {
     if (!dashWin || dashWin.isDestroyed()) return;
-    state.bounds.dash = Object.assign(dashWin.getNormalBounds(), { maximized: dashWin.isMaximized() });
+    state.bounds.dash = Object.assign(dashWin.getNormalBounds(), { maximized: dashWin.isMaximized() || !!(shown && shown.pendingMax()) });
     saveState();
   };
   dashWin.on('moved', remember);
