@@ -1964,7 +1964,7 @@ function egPicture(t, done) {
     if (k === nx) g += '<circle cx="' + x + '" cy="' + y + '" r="' + (R * 1.9) + '" fill="none" stroke="#fff3c4" stroke-width="' + Math.round(R / 4) + '" class="egpulse"/>';
     g += '<circle cx="' + x + '" cy="' + y + '" r="' + (R * 1.45) + '" fill="none" stroke="' + t.color + '" stroke-width="' + Math.round(R / 5) + '"/>';
     g += '<circle cx="' + bx + '" cy="' + by + '" r="' + R + '" fill="' + (on ? t.color : '#15110c') + '" stroke="' + t.color + '" stroke-width="' + Math.round(R / 6) + '"/>';
-    g += '<text x="' + bx + '" y="' + (by + R * 0.38) + '" text-anchor="middle" font-size="' + Math.round(R * 1.1) + '" class="egnum' + (on ? ' on' : '') + '">' + (k + 1) + '</text>';
+    g += '<text x="' + bx + '" y="' + (by + R * 0.38) + '" text-anchor="middle" class="egbig' + (on ? ' on' : '') + '">' + (k + 1) + '</text>';
   }
   const rest = all.filter((k) => !marked.includes(k));
   return '<svg class="egsvg egshot" viewBox="0 0 ' + im.w + ' ' + im.h + '" preserveAspectRatio="xMidYMin meet">' + g + '</svg>' +

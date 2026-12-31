@@ -337,3 +337,6 @@ body #atlas .eglegend { color: #cfc2a6 !important; }
 
 body #atlas .egrest { font-size: 12px; color: #e3b860 !important; margin: 10px 0 2px; text-align: center; letter-spacing: 0.04em; }
 #atlas .egshot { border-radius: 6px; }
+
+#atlas .egbig { font: 700 46px Georgia, serif; fill: #e8dcc4; }
+#atlas .egbig.on { fill: #15110c; }
