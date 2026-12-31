@@ -1612,6 +1612,7 @@ async function installUpdate() {
   updateStatus.busy = true; updateStatus.error = null; pushAll();
   try {
     await updater.install((u, o) => net.fetch(u, o), info, __dirname);
+    try { const t = new Date(); fs.utimesSync(path.join(__dirname, 'main.js'), t, t); } catch (_) {} // unpacked files keep old dates: marks this as an update restart (src/quietShow.js)
     saveStateNow();
     app.relaunch();
     app.exit(0);

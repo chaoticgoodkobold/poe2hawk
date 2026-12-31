@@ -1,6 +1,6 @@
-// An update restart must never take the keyboard from the game (Al, Dec 31: "so it doesn't tab me out").
+// An update restart must never take the keyboard from the game.
 // Showing a window the normal way, or maximizing it, makes it the active one. After an update the dashboard comes back
-// filling the same screen without being activated, and only becomes truly maximized once Al clicks it.
+// filling the same screen without being activated, and only becomes truly maximized once the user clicks it.
 const fs = require('fs'); const path = require('path');
 
 // True when one of the app's own files changed in the last 30 seconds: this start is the restart after an update.
