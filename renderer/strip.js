@@ -1929,27 +1929,47 @@ function renderSynergy(b, idx) {
 // list for both players, kept by the overlay (the game doesn't log Atlas points). Data: data/atlas.js (window.ENDGAME).
 let egTree = localStorageSafe('egTree:' + pid) || 'atlas';
 function egDone(id) { return new Set(((S.egTicks || {})[id]) || []); }
-function egPicture(t, done) {
-  if (t.image) return '<img class="egimg" src="' + esc(t.image) + '" alt="' + esc(t.name) + ' tree">';
-  const N = t.nodes, cols = 4, gx = 110, gy = 92, ox = 58, oy = 46;
+// Drawn path for the picks at positions idxs (all of them, or the ones not on a screenshot yet)
+function egDrawn(t, done, idxs) {
+  const N = idxs.map((k) => t.nodes[k]), cols = 4, gx = 110, gy = 92, ox = 58, oy = 46;
   const pos = N.map((_, k) => { const r = Math.floor(k / cols), c = k % cols; return [ox + (r % 2 && t.ordered ? cols - 1 - c : c) * gx, oy + r * gy]; });
   const W = ox * 2 + (cols - 1) * gx, H = oy * 2 + (Math.ceil(N.length / cols) - 1) * gy + 18;
-  const nx = t.ordered ? N.findIndex((x) => !done.has(x.n)) : -1;
+  const nx = t.ordered ? t.nodes.findIndex((x) => !done.has(x.n)) : -1;
   let g = '';
   if (t.ordered) g += '<polyline points="' + pos.map((p) => p.join(',')).join(' ') + '" fill="none" stroke="' + t.color + '" stroke-opacity="0.45" stroke-width="3"/>';
   N.forEach((x, k) => {
-    const [cx, cy] = pos[k], on = done.has(x.n), r = x.kind === 'k' ? 21 : 16;
+    const [cx, cy] = pos[k], on = done.has(x.n), r = x.kind === 'k' ? 21 : 16, num = idxs[k];
     const fill = on ? t.color : '#15110c', stroke = t.color, dash = x.gate ? ' stroke-dasharray="4 3"' : '';
     const shape = x.kind === 'c' ? '<polygon points="' + [[cx, cy - r - 3], [cx + r + 3, cy], [cx, cy + r + 3], [cx - r - 3, cy]].map((p) => p.join(',')).join(' ') + '"'
       : x.kind === 'k' ? '<polygon points="' + [0, 1, 2, 3, 4, 5].map((a) => [cx + r * Math.cos(Math.PI / 3 * a + Math.PI / 6), cy + r * Math.sin(Math.PI / 3 * a + Math.PI / 6)].map((v) => v.toFixed(1)).join(',')).join(' ') + '"'
       : '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '"';
-    if (k === nx) g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 8) + '" fill="none" stroke="#fff3c4" stroke-width="2" class="egpulse"/>';
+    if (num === nx) g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 8) + '" fill="none" stroke="#fff3c4" stroke-width="2" class="egpulse"/>';
     g += shape + ' fill="' + fill + '" stroke="' + stroke + '" stroke-width="3"' + dash + '/>';
-    g += '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" class="egnum' + (on ? ' on' : '') + '">' + (t.ordered ? k + 1 : '\u2022') + '</text>';
+    g += '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" class="egnum' + (on ? ' on' : '') + '">' + (t.ordered ? num + 1 : '\u2022') + '</text>';
     const lab = x.n.length > 24 ? x.n.slice(0, 23) + '\u2026' : x.n;
     g += '<text x="' + cx + '" y="' + (cy + r + 17) + '" text-anchor="middle" class="eglab' + (on ? ' on' : '') + '">' + esc(lab) + '</text>';
   });
   return '<svg class="egsvg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMin meet">' + g + '</svg>';
+}
+// Al's in-game screenshot with the picks it shows marked (same numbers and "next" glow as the list); the rest stay drawn
+function egPicture(t, done) {
+  const all = t.nodes.map((_, k) => k);
+  const im = t.image; if (!im || !im.src) return egDrawn(t, done, all);
+  const nx = t.ordered ? t.nodes.findIndex((x) => !done.has(x.n)) : -1;
+  const R = Math.round(im.w / 30);
+  let g = '<image href="' + esc(im.src) + '" x="0" y="0" width="' + im.w + '" height="' + im.h + '"/>';
+  const marked = all.filter((k) => (im.marks || {})[t.nodes[k].n]);
+  for (const k of marked) {
+    const [x, y] = im.marks[t.nodes[k].n], on = done.has(t.nodes[k].n), bx = x + R * 1.3, by = y - R * 1.3;
+    if (k === nx) g += '<circle cx="' + x + '" cy="' + y + '" r="' + (R * 1.9) + '" fill="none" stroke="#fff3c4" stroke-width="' + Math.round(R / 4) + '" class="egpulse"/>';
+    g += '<circle cx="' + x + '" cy="' + y + '" r="' + (R * 1.45) + '" fill="none" stroke="' + t.color + '" stroke-width="' + Math.round(R / 5) + '"/>';
+    g += '<circle cx="' + bx + '" cy="' + by + '" r="' + R + '" fill="' + (on ? t.color : '#15110c') + '" stroke="' + t.color + '" stroke-width="' + Math.round(R / 6) + '"/>';
+    g += '<text x="' + bx + '" y="' + (by + R * 0.38) + '" text-anchor="middle" font-size="' + Math.round(R * 1.1) + '" class="egnum' + (on ? ' on' : '') + '">' + (k + 1) + '</text>';
+  }
+  const rest = all.filter((k) => !marked.includes(k));
+  return '<svg class="egsvg egshot" viewBox="0 0 ' + im.w + ' ' + im.h + '" preserveAspectRatio="xMidYMin meet">' + g + '</svg>' +
+    (im.caption ? '<div class="eglegend dim">' + esc(im.caption) + '</div>' : '') +
+    (rest.length ? '<div class="egrest">Not on your screenshot yet</div>' + egDrawn(t, done, rest) : '');
 }
 function renderAtlas() {
   const el = $('atlas'), E = window.ENDGAME; const sec = el && el.closest('section');

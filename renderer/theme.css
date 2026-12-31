@@ -334,3 +334,6 @@ body #atlas .egtab.on { background: #e3a54a !important; color: #1a1208 !importan
 body #atlas .egtab.on .dim { color: #3a2a10 !important; }
 body #atlas .egnote { background: #221a12 !important; color: #e8dcc4 !important; border-left-color: #e3a54a !important; }
 body #atlas .eglegend { color: #cfc2a6 !important; }
+
+body #atlas .egrest { font-size: 12px; color: #e3b860 !important; margin: 10px 0 2px; text-align: center; letter-spacing: 0.04em; }
+#atlas .egshot { border-radius: 6px; }
