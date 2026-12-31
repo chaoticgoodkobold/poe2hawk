@@ -44,6 +44,8 @@ To update, download the newest release and unzip it over the old folder. Your se
 - **Pin a goal**: pin a notable passive or a gem so it stays at the top until you have it.
 - **Find upgrade**: in Build check, opens the official PoE2 trade site with your weakest slot's guide mods and the resistances you need. Set your league under Settings.
 - **Endgame checklist**: after level 65 the quest list turns into an endgame checklist (maps, resist caps, trials, Waystone tiers).
+- **Ascendancy tab**: the whole ascendancy with your build's picks lit and numbered. Ticks belong to each character.
+- **Endgame Maps tab**: the Atlas tree, the three Atlas masters and the league trees, with picks to tick off.
 - **Flasks and charms**: the best flask bases for your level and which charms to use.
 - **Levels, passives, zones and deaths** come from the game's log file. Steam installs are found automatically.
 - **Tray icon**: Build setup, dashboard or slim strips, refresh builds, quit. **Ctrl+Home** shows or hides the overlay.
