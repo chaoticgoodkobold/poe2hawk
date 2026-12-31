@@ -24,6 +24,62 @@ window.ENDGAME = {
         { n: 'Nemesis Rising', kind: 'c', pick: 'Rarity', why: 'safe pick' },
       ],
     },
+    // The three Atlas masters (Al, Dec 31): 12 options each in 4 rows, 4 points each, one master per map, free to swap.
+    // grid = every option in game order (row by row); nodes = the picks in order. Names match in all four sources.
+    {
+      id: 'hilda', name: 'Hilda\'s Hunting', color: '#7fc46b', points: 4, ordered: true,
+      how: 'Visit Hilda\'s Campsite, a little south-west of the Atlas start, then kill the 4 Great Beasts she marks: 1 point each. Each point opens the next row. Only one master works per map, and swapping is free.',
+      source: [['RankedBoost 1.0.1', 'https://rankedboost.com/path-of-exile-2/atlas-masters/', 'Dec 31'], ['games.gg', 'https://games.gg/path-of-exile-2/guides/path-of-exile-2-all-atlas-masters-passives/', 'Dec 24'], ['allthings.how', 'https://allthings.how/path-of-exile-2-atlas-masters-every-passive-and-best-picks-for-jado-doryani-and-hilda/', 'Dec 28'], ['poe2db', 'https://poe2db.tw/us/Atlas_Masters', 'Dec 31']],
+      note: 'Best for everyday mapping. These picks make maps harder. For pinnacle bosses, swap Ancient Inscriptions for Gutting and Skinning.',
+      nodes: [
+        { n: 'Mighty Prey', why: '25% chance the map boss becomes a Powerful Map Boss' },
+        { n: 'Breeding Season', why: '15% increased rare monsters, with more modifiers' },
+        { n: 'Ancient Inscriptions', gate: 'with your 3rd point', why: 'tablets 8% stronger per tablet type, 24% with three types' },
+        { n: 'Patient Battue', gate: 'with your 4th point', why: 'rares can turn into map bosses; take it once you kill bosses easily' },
+      ],
+      grid: [
+        ['Breeding Season', '15% increased rare monsters; rares have 25% increased chance of modifiers'], ['Mighty Prey', '25% chance to upgrade map bosses to Powerful Map Bosses'], ['Contagious Carrion', 'Essences have a 25% chance to move to a random unique monster when the essence monster dies'],
+        ['Dangerous Game', 'Rogue Exiles have a 20% chance to flee to a nearby map and upgrade their gear'], ['Soul Eaters', 'Map bosses get 2% more effectiveness per 100 power of monsters killed in the map'], ['Will of the Draíocht', 'Azmeri Spirits cannot possess rare monsters'],
+        ['Call of the Spirits', 'Possessed unique monsters have a 0.5% chance per empowerment to release spirits on death'], ['Ancient Inscriptions', 'Tablet modifiers are 8% stronger for each type of tablet on the map'], ['Lethal Adaptation', 'Unique monsters with modifiers have 40% increased effectiveness'],
+        ['Patient Battue', '25% chance one rare monster becomes a map boss; 5% chance three more do'], ['Gutting and Skinning', 'Pinnacle bosses have a 5% chance of an extra unique, other unique monsters 1%'], ['Claimed Territories', 'Overlord\'s Influence and Overlord\'s Domain have a 45% chance to add twice as much'],
+      ],
+    },
+    {
+      id: 'doryani', name: 'Doryani\'s Science', color: '#6fd0d6', points: 4, ordered: true,
+      how: 'Clear 3 Corrupted Nexuses on the Atlas, then kill the Immured Fury: 1 point each. Each point opens the next row. Only one master works per map, and swapping is free.',
+      source: [['RankedBoost 1.0.1', 'https://rankedboost.com/path-of-exile-2/atlas-masters/', 'Dec 31'], ['games.gg', 'https://games.gg/path-of-exile-2/guides/path-of-exile-2-all-atlas-masters-passives/', 'Dec 24'], ['allthings.how', 'https://allthings.how/path-of-exile-2-atlas-masters-every-passive-and-best-picks-for-jado-doryani-and-hilda/', 'Dec 28'], ['poe2db', 'https://poe2db.tw/us/Atlas_Masters', 'Dec 31']],
+      note: 'Best for Waystones with many modifiers. If you rarely die, start with Evolutionary Pressure and Improved Calibration. For Citadels and pinnacle uniques, use Hidden Patterns and Head of the Snake, but that one blocks revives in pinnacle fights.',
+      nodes: [
+        { n: 'Stitch the Flesh', why: 'one more revive per map, up to 6' },
+        { n: 'Evolutionary Pressure', why: 'more rarity and stronger monsters per map modifier' },
+        { n: 'Improved Calibration', gate: 'with your 2nd point', pick: 'Prefix or Suffix, your call', why: 'that half of the Waystone is 25% stronger' },
+        { n: 'Disengaged Safeties', gate: 'with your 2nd point', why: 'maps are Irradiated: +1 monster level' },
+      ],
+      grid: [
+        ['Stitch the Flesh', 'Maps have one more revive, up to 6'], ['Archaic Corruption', '13% chance to corrupt an essence an extra time; monsters released from essences are corrupted'], ['Evolutionary Pressure', 'Per map modifier: 1% item rarity, 2% monster effectiveness, 3% chance of rare monster modifiers'],
+        ['Improved Calibration', 'Waystones have 25% more effect of prefixes, or of suffixes'], ['Disengaged Safeties', 'Maps are Irradiated: +1 monster level'], ['Careful Procurement', 'Magic packs have a 35% chance of an extra modifier'],
+        ['Volatile Connection', '15% chance maps are Cleansed or Corrupted'], ['Mechanical Guardians', 'Non-unique strongboxes are guarded by a Construct; 2% more items per modifier'], ['Hidden Patterns', '10% chance that finishing a map opens up nearby maps'],
+        ['Dam the River', 'Azmeri Spirits only possess after full empowerment, and may influence rare monsters'], ['Remnants of Greatness', 'Map bosses have a 20% chance to guard a Precursor Terraformer that changes nearby biomes'], ['Head of the Snake', 'Pinnacle bosses have a 25% chance of an extra unique, but no revives there; Powerful Map Bosses have a 5% chance to reveal a Citadel'],
+      ],
+    },
+    {
+      id: 'jado', name: 'Jado\'s Spycraft', color: '#d79be0', points: 4, ordered: true,
+      how: 'Clear the Sealed Vault near the Atlas start, then the Jade Isles, Sacred Reservoir and Derelict Mansion: 1 point each. Dying fails those maps. Each point opens the next row. Only one master works per map, and swapping is free.',
+      source: [['RankedBoost 1.0.1', 'https://rankedboost.com/path-of-exile-2/atlas-masters/', 'Dec 31'], ['games.gg', 'https://games.gg/path-of-exile-2/guides/path-of-exile-2-all-atlas-masters-passives/', 'Dec 24'], ['allthings.how', 'https://allthings.how/path-of-exile-2-atlas-masters-every-passive-and-best-picks-for-jado-doryani-and-hilda/', 'Dec 28'], ['poe2db', 'https://poe2db.tw/us/Atlas_Masters', 'Dec 31']],
+      note: 'Best with three tablets of the same kind. For strongboxes: Trove Seekers, Mysterious Gifts, Stolen Relics, Keen Appraisal. For Lineage Supports: Unforeseen Threats, then Untold Histories. Guides don\'t say what to do with point 2 before row 3 opens; any open pick is fine, since swapping is free.',
+      nodes: [
+        { n: 'In The Wrong Hands', why: 'Powerful Map Bosses drop one more unique' },
+        { n: 'Partial Translations', gate: 'with your 3rd point', why: 'tablets up to 40% stronger, random each map' },
+        { n: 'Long Days', gate: 'with your 3rd point', why: '20% more chance of extra content' },
+        { n: 'Keen Appraisal', gate: 'with your 4th point', why: '50% more exceptional items' },
+      ],
+      grid: [
+        ['Trove Seekers', '100% increased rare chests; strongboxes are 100% more likely to be unique'], ['In The Wrong Hands', 'Powerful Map Bosses drop one more unique item'], ['Unexpected Missions', 'Corrupted Waystones add one random modifier, and open a random area on basic maps'],
+        ['Unforeseen Threats', '5% chance that finishing a map reveals a nearby Anomaly Map'], ['Mysterious Gifts', 'Rare strongbox monsters have a 5% chance to drop a Cryptic Key, unique monsters 1%'], ['Secrets of the Azmeri', 'Killing a possessed monster lets its spirit possess you for a while; spirits get 50% less maximum empowerment'],
+        ['Partial Translations', 'Tablet modifiers are 0 to 40% stronger, at random'], ['Stolen Relics', 'Unique strongboxes may be the Legacy of the Order, which drops a Twilight Reliquary Key'], ['Long Days', '20% more chance of random extra content'],
+        ['Keen Appraisal', '50% increased exceptional items found'], ['Untold Histories', '35% increased chance of Lineage Supports; pinnacle bosses take 35% less damage and drop them 50% more often'], ['Ancient Activations', 'Powerful Map Bosses have a 5% chance to add an Ancient Modifier to a nearby map'],
+      ],
+    },
     {
       id: 'breach', name: 'Breach', color: '#c77dff', points: 32, ordered: true,
       how: 'Run maps near the Monastery of the Keepers. Each win against Xesht gives 3 more.',

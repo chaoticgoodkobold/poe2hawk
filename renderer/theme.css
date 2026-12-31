@@ -302,6 +302,8 @@ body #lfBox .lfnote .bad { color: #ff8a7a !important; }
 #atlas .eg-atlas .egdot, #atlas .egdot.eg-atlas { background: #e3b860; }
 #atlas .egdot.eg-breach { background: #c77dff; } #atlas .egdot.eg-ritual { background: #e05a4a; } #atlas .egdot.eg-delirium { background: #9fb4c8; }
 #atlas .egdot.eg-abyss { background: #5fd38a; } #atlas .egdot.eg-expedition { background: #5fb8e8; } #atlas .egdot.eg-temple { background: #d9a066; }
+#atlas .egdot.eg-hilda { background: #7fc46b; } #atlas .egdot.eg-doryani { background: #6fd0d6; } #atlas .egdot.eg-jado { background: #d79be0; }
+#atlas .eglab.big { font-size: 12.5px; } #atlas .egrow { font: 700 12px Georgia, serif; fill: #8d8068; } #atlas .egpk { cursor: pointer; }
 #atlas .egbody { display: grid; grid-template-columns: minmax(300px, 1.15fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
 @media (max-width: 760px) { #atlas .egbody { grid-template-columns: 1fr; } }
 #atlas .egpic { background: radial-gradient(ellipse at center, rgba(40,32,22,0.9), rgba(10,8,6,0.95)); border: 1px solid var(--edge2); border-radius: 8px; padding: 8px; }

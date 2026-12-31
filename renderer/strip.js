@@ -1952,8 +1952,26 @@ function egDrawn(t, done, idxs) {
   });
   return '<svg class="egsvg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMin meet">' + g + '</svg>';
 }
+// An Atlas master's whole board: 4 rows of 3 as in the game, the picks numbered in order and joined, the rest dimmed
+function egBoard(t, done) {
+  const cx = (k) => 75 + (k % 3) * 145, cy = (k) => 40 + Math.floor(k / 3) * 98, at = t.nodes.map((x) => t.grid.findIndex((o) => o[0] === x.n));
+  const nx = t.nodes.findIndex((x) => !done.has(x.n));
+  let g = '';
+  for (let r = 0; r < 4; r++) g += '<text x="6" y="' + (45 + r * 98) + '" class="egrow">' + (r + 1) + '</text>';
+  g += '<polyline points="' + at.map((k) => cx(k) + ',' + cy(k)).join(' ') + '" fill="none" stroke="' + t.color + '" stroke-opacity="0.45" stroke-width="3"/>';
+  t.grid.forEach(([n, what], k) => {
+    const p = at.indexOf(k), on = p >= 0 && done.has(n), x = cx(k), y = cy(k);
+    g += '<g' + (p >= 0 ? ' class="egpk" data-egpk="' + esc(n) + '"' : '') + '><title>' + esc(n + ': ' + what) + '</title>';
+    if (p >= 0 && p === nx) g += '<circle cx="' + x + '" cy="' + y + '" r="27" fill="none" stroke="#fff3c4" stroke-width="2" class="egpulse"/>';
+    g += '<circle cx="' + x + '" cy="' + y + '" r="' + (p >= 0 ? 19 : 14) + '" fill="' + (on ? t.color : '#15110c') + '" stroke="' + (p >= 0 ? t.color : '#6d614d') + '" stroke-width="' + (p >= 0 ? 3 : 2) + '"/>';
+    if (p >= 0) g += '<text x="' + x + '" y="' + (y + 5) + '" text-anchor="middle" class="egnum' + (on ? ' on' : '') + '">' + (on ? '\u2713' : p + 1) + '</text>';
+    g += '<text x="' + x + '" y="' + (y + 40) + '" text-anchor="middle" class="eglab big' + (p >= 0 ? ' on' : '') + '">' + esc(n) + '</text></g>';
+  });
+  return '<svg class="egsvg" viewBox="0 0 440 390" preserveAspectRatio="xMidYMin meet">' + g + '</svg>';
+}
 // Al's in-game screenshot with the picks it shows marked (same numbers and "next" glow as the list); the rest stay drawn
 function egPicture(t, done) {
+  if (t.grid) return egBoard(t, done);
   const all = t.nodes.map((_, k) => k);
   const im = t.image; if (!im || !im.src) return egDrawn(t, done, all);
   const nx = t.ordered ? t.nodes.findIndex((x) => !done.has(x.n)) : -1;
@@ -1994,9 +2012,10 @@ function renderAtlas() {
     (x.pick ? ' <span class="egpick">pick: ' + esc(x.pick) + '</span>' : '') + '<br><span class="dim">' + esc(x.why) + (x.gate ? ' \u00b7 opens ' + esc(x.gate) : '') + '</span></span></label></li>').join('') + '</ol>';
   const src = t.source.map(([n, u, d]) => n + ' (' + d + ')').join(', ');
   el.innerHTML = btns + '<div class="egbody eg-' + t.id + '"><div class="egpic">' + egPicture(t, done) +
-    '<div class="eglegend dim">\u25CF notable \u2B22 keystone \u25C6 choice \u00b7 dashed = opens later</div></div><div class="egside"><div class="egmeta"><b>' + t.points + ' points.</b> ' + esc(t.how) + '</div>' +
+    '<div class="eglegend dim">' + (t.grid ? 'Lit = picks in order, click one to tick it. Hover any for what it does.' : '\u25CF notable \u2B22 keystone \u25C6 choice \u00b7 dashed = opens later') + '</div></div><div class="egside"><div class="egmeta"><b>' + t.points + ' points.</b> ' + esc(t.how) + '</div>' +
     (t.note ? '<div class="egnote">' + esc(t.note) + '</div>' : '') + list + '<div class="dim bnote">Source: ' + esc(src) + '. Ticks are shared by both players.</div></div></div>';
   el.querySelectorAll('[data-egtree]').forEach((b) => b.addEventListener('click', () => { egTree = b.dataset.egtree; localStorageSafe('egTree:' + pid, egTree); renderAtlas(); }));
+  el.querySelectorAll('[data-egpk]').forEach((p) => p.addEventListener('click', () => act({ type: 'egPick', tree: t.id, name: p.dataset.egpk, on: !done.has(p.dataset.egpk) })));
   el.querySelectorAll('input[data-egn]').forEach((cb) => cb.addEventListener('change', () => act({ type: 'egPick', tree: t.id, name: cb.dataset.egn, on: cb.checked })));
 }
 
