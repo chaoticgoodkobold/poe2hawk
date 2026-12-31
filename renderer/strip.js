@@ -1924,23 +1924,59 @@ function renderSynergy(b, idx) {
   el.querySelectorAll('[data-c="m"]').forEach((x) => x.style.setProperty('--sc', myC));
 }
 
-// ---------- Atlas tree (maps) ----------
-// Opening order for the Atlas passive tree, ticked off by hand (the game doesn't log Atlas points). Shows from level 60.
+// ---------- Endgame Maps tab: the Atlas tree and every league tree (Al, Dec 31) ----------
+// One tree at a time: buttons switch trees, a drawn picture of the picks beside the numbered list. Ticks are one shared
+// list for both players, kept by the overlay (the game doesn't log Atlas points). Data: data/atlas.js (window.ENDGAME).
+let egTree = localStorageSafe('egTree:' + pid) || 'atlas';
+function egDone(id) { return new Set(((S.egTicks || {})[id]) || []); }
+function egPicture(t, done) {
+  if (t.image) return '<img class="egimg" src="' + esc(t.image) + '" alt="' + esc(t.name) + ' tree">';
+  const N = t.nodes, cols = 4, gx = 110, gy = 92, ox = 58, oy = 46;
+  const pos = N.map((_, k) => { const r = Math.floor(k / cols), c = k % cols; return [ox + (r % 2 && t.ordered ? cols - 1 - c : c) * gx, oy + r * gy]; });
+  const W = ox * 2 + (cols - 1) * gx, H = oy * 2 + (Math.ceil(N.length / cols) - 1) * gy + 18;
+  const nx = t.ordered ? N.findIndex((x) => !done.has(x.n)) : -1;
+  let g = '';
+  if (t.ordered) g += '<polyline points="' + pos.map((p) => p.join(',')).join(' ') + '" fill="none" stroke="' + t.color + '" stroke-opacity="0.45" stroke-width="3"/>';
+  N.forEach((x, k) => {
+    const [cx, cy] = pos[k], on = done.has(x.n), r = x.kind === 'k' ? 21 : 16;
+    const fill = on ? t.color : '#15110c', stroke = t.color, dash = x.gate ? ' stroke-dasharray="4 3"' : '';
+    const shape = x.kind === 'c' ? '<polygon points="' + [[cx, cy - r - 3], [cx + r + 3, cy], [cx, cy + r + 3], [cx - r - 3, cy]].map((p) => p.join(',')).join(' ') + '"'
+      : x.kind === 'k' ? '<polygon points="' + [0, 1, 2, 3, 4, 5].map((a) => [cx + r * Math.cos(Math.PI / 3 * a + Math.PI / 6), cy + r * Math.sin(Math.PI / 3 * a + Math.PI / 6)].map((v) => v.toFixed(1)).join(',')).join(' ') + '"'
+      : '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '"';
+    if (k === nx) g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 8) + '" fill="none" stroke="#fff3c4" stroke-width="2" class="egpulse"/>';
+    g += shape + ' fill="' + fill + '" stroke="' + stroke + '" stroke-width="3"' + dash + '/>';
+    g += '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" class="egnum' + (on ? ' on' : '') + '">' + (t.ordered ? k + 1 : '\u2022') + '</text>';
+    const lab = x.n.length > 24 ? x.n.slice(0, 23) + '\u2026' : x.n;
+    g += '<text x="' + cx + '" y="' + (cy + r + 17) + '" text-anchor="middle" class="eglab' + (on ? ' on' : '') + '">' + esc(lab) + '</text>';
+  });
+  return '<svg class="egsvg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMin meet">' + g + '</svg>';
+}
 function renderAtlas() {
-  const el = $('atlas'), A = window.ATLAS; const sec = el && el.closest('section');
+  const el = $('atlas'), E = window.ENDGAME; const sec = el && el.closest('section');
   NOW.atlas = null;
-  if (!el || !A) return;
-  const lv = S.player.level || 1;
-  if (sec) sec.classList.toggle('hidden', lv < 60);
-  if (lv < 60) return;
-  const key = 'atlas:' + pid; const done = new Set(JSON.parse(localStorageSafe(key) || '[]'));
-  const n = A.steps.filter(([s]) => done.has(s)).length;
-  $('atlasCount').textContent = '\u00b7 ' + n + '/' + A.steps.length + ' taken';
-  const nxt = A.steps.find(([s]) => !done.has(s));
-  if (nxt) NOW.atlas = 'Atlas tree: take <b>' + esc(nxt[0]) + '</b> <span class="dim">(' + esc(nxt[1]) + ')</span>';
-  el.innerHTML = '<div class="dim">' + esc(A.how) + '</div><ol class="atl">' + A.steps.map(([s, why], k) => '<li class="' + (done.has(s) ? 'done' : '') + (nxt && s === nxt[0] ? ' nx' : '') + '"><label><input type="checkbox" data-atl="' + esc(s) + '"' + (done.has(s) ? ' checked' : '') + '> <b>' + esc(s) + '</b> <span class="dim">' + esc(why) + '</span></label></li>').join('') + '</ol>' +
-    '<div class="dim">' + esc(A.after) + '</div><div class="dim bnote">Order from OnlyFarms (1.0), checked against Raiddex (1.0.1). ' + esc(A.conflict) + ' Tick each one as you take it.</div>';
-  el.querySelectorAll('input[data-atl]').forEach((cb) => cb.addEventListener('change', () => { const L2 = new Set(JSON.parse(localStorageSafe(key) || '[]')); if (cb.checked) L2.add(cb.dataset.atl); else L2.delete(cb.dataset.atl); localStorageSafe(key, JSON.stringify([...L2])); renderAtlas(); renderNow(); }));
+  if (!el || !E) return;
+  const lv = S.player.level || 1, tabbed = document.body.classList.contains('tabbed');
+  if (sec) sec.classList.toggle('hidden', !tabbed && lv < 60);
+  // the old per-player Atlas ticks join the shared list once (anything either player ticked)
+  if (!localStorageSafe('egMerged:' + pid)) { const old = JSON.parse(localStorageSafe('atlas:' + pid) || '[]'); if (old.length) act({ type: 'egMerge', names: old }); localStorageSafe('egMerged:' + pid, '1'); }
+  const core = E.trees[0], cdone = egDone(core.id);
+  const cn = core.nodes.find((x) => !cdone.has(x.n));
+  if (lv >= 60 && cn) NOW.atlas = 'Atlas tree: take <b>' + esc(cn.n) + '</b>' + (cn.pick ? ' (pick ' + esc(cn.pick) + ')' : '') + ' <span class="dim">(' + esc(cn.why) + ')</span>';
+  if (!E.trees.some((t) => t.id === egTree)) egTree = 'atlas';
+  const t = E.trees.find((x) => x.id === egTree), done = egDone(t.id);
+  const cnt = (x) => { const d = egDone(x.id); return x.nodes.filter((nd) => d.has(nd.n)).length; };
+  $('atlasCount').textContent = '\u00b7 ' + t.name + ' ' + cnt(t) + '/' + t.nodes.length;
+  const btns = '<div class="egtabs">' + E.trees.map((x) => '<button class="egtab' + (x.id === t.id ? ' on' : '') + '" data-egtree="' + x.id + '"><i class="egdot eg-' + x.id + '"></i>' + esc(x.name) + ' <span class="dim">' + cnt(x) + '/' + x.nodes.length + '</span></button>').join('') + '</div>';
+  const nx = t.ordered ? t.nodes.findIndex((x) => !done.has(x.n)) : -1;
+  const list = '<ol class="eglist' + (t.ordered ? '' : ' unordered') + '">' + t.nodes.map((x, k) => '<li class="' + (done.has(x.n) ? 'done' : '') + (k === nx ? ' nx' : '') + '"><label><input type="checkbox" data-egn="' + esc(x.n) + '"' + (done.has(x.n) ? ' checked' : '') + '>' +
+    '<span class="egn">' + (t.ordered ? '<b class="egk">' + (k + 1) + '</b>' : '') + '<b>' + esc(x.n) + '</b>' + (x.kind === 'k' ? ' <i class="egtag">keystone</i>' : x.kind === 'c' ? ' <i class="egtag">choice</i>' : '') +
+    (x.pick ? ' <span class="egpick">pick: ' + esc(x.pick) + '</span>' : '') + '<br><span class="dim">' + esc(x.why) + (x.gate ? ' \u00b7 opens ' + esc(x.gate) : '') + '</span></span></label></li>').join('') + '</ol>';
+  const src = t.source.map(([n, u, d]) => n + ' (' + d + ')').join(', ');
+  el.innerHTML = btns + '<div class="egbody eg-' + t.id + '"><div class="egpic">' + egPicture(t, done) +
+    '<div class="eglegend dim">\u25CF notable \u2B22 keystone \u25C6 choice \u00b7 dashed = opens later</div></div><div class="egside"><div class="egmeta"><b>' + t.points + ' points.</b> ' + esc(t.how) + '</div>' +
+    (t.note ? '<div class="egnote">' + esc(t.note) + '</div>' : '') + list + '<div class="dim bnote">Source: ' + esc(src) + '. Ticks are shared by both players.</div></div></div>';
+  el.querySelectorAll('[data-egtree]').forEach((b) => b.addEventListener('click', () => { egTree = b.dataset.egtree; localStorageSafe('egTree:' + pid, egTree); renderAtlas(); }));
+  el.querySelectorAll('input[data-egn]').forEach((cb) => cb.addEventListener('change', () => act({ type: 'egPick', tree: t.id, name: cb.dataset.egn, on: cb.checked })));
 }
 
 // ---------- compact combat mode (in-game strips only) ----------
@@ -2458,7 +2494,8 @@ function toast(text) {
 // ---------- dashboard layout: action rail on the left, tabs on the right ----------
 const TABS = [
   ['tree', 'Tree & Gear', ['tree', 'passives', 'attrs', 'asc', 'res', 'gear', 'flasks']],
-  ['quests', 'Quests & Notes', ['synergy', 'atlas', 'bosses', 'quests', 'tips']],
+  ['quests', 'Quests & Notes', ['synergy', 'bosses', 'quests', 'tips']],
+  ['maps', 'Endgame Maps', ['atlas']],
 ];
 const RAIL_SECS = ['swap', 'skills', 'gems', 'vendor', 'next'];
 const RAIL_OPEN = ['swap', 'skills']; // the others fold to one-line headers; click to open (remembered)

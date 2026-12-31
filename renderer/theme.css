@@ -293,3 +293,36 @@ body #lfBox .lfrow { background: rgba(0,0,0,0.3) !important; border-color: #4a3a
 body #lfBox .lfnote { color: #e8dcc4 !important; border-left-color: #e3a54a !important; }
 body #lfBox .lfnote b { color: #ffd48a !important; }
 body #lfBox .lfnote .bad { color: #ff8a7a !important; }
+
+/* Endgame Maps tab (Dec 31): one tree at a time, picture beside the numbered list */
+#atlas .egtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+#atlas .egtab { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 5px; border: 1px solid var(--edge2); background: rgba(0,0,0,0.35); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+#atlas .egtab.on { border-color: var(--gold); background: rgba(227,165,74,0.22); color: var(--gold-hi); }
+#atlas .egdot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+#atlas .eg-atlas .egdot, #atlas .egdot.eg-atlas { background: #e3b860; }
+#atlas .egdot.eg-breach { background: #c77dff; } #atlas .egdot.eg-ritual { background: #e05a4a; } #atlas .egdot.eg-delirium { background: #9fb4c8; }
+#atlas .egdot.eg-abyss { background: #5fd38a; } #atlas .egdot.eg-expedition { background: #5fb8e8; } #atlas .egdot.eg-temple { background: #d9a066; }
+#atlas .egbody { display: grid; grid-template-columns: minmax(300px, 1.15fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 760px) { #atlas .egbody { grid-template-columns: 1fr; } }
+#atlas .egpic { background: radial-gradient(ellipse at center, rgba(40,32,22,0.9), rgba(10,8,6,0.95)); border: 1px solid var(--edge2); border-radius: 8px; padding: 8px; }
+#atlas .egsvg { width: 100%; height: auto; display: block; }
+#atlas .egimg { width: 100%; border-radius: 6px; display: block; }
+#atlas .egnum { font: 700 14px Georgia, serif; fill: #e8dcc4; }
+#atlas .egnum.on { fill: #15110c; }
+#atlas .eglab { font: 10.5px 'Segoe UI', sans-serif; fill: #b8a888; }
+#atlas .eglab.on { fill: #f0e4c8; }
+#atlas .egpulse { animation: egp 1.6s ease-in-out infinite; }
+@keyframes egp { 0%, 100% { stroke-opacity: 0.25; } 50% { stroke-opacity: 1; } }
+#atlas .eglegend { font-size: 11px; text-align: center; margin-top: 4px; }
+#atlas .egmeta { font-size: 12.5px; margin-bottom: 6px; }
+#atlas .egnote { font-size: 12px; border-left: 3px solid var(--gold); padding: 4px 8px; margin: 6px 0; background: rgba(0,0,0,0.25); }
+#atlas .eglist { list-style: none; margin: 6px 0; padding: 0; }
+#atlas .eglist li { padding: 4px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+#atlas .eglist li.done { opacity: 0.55; }
+#atlas .eglist li.done .egn > b:not(.egk) { text-decoration: line-through; }
+#atlas .eglist li.nx { background: rgba(227,165,74,0.14); border-radius: 4px; }
+#atlas .eglist label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+#atlas .eglist input { margin-top: 3px; }
+#atlas .egk { display: inline-block; min-width: 20px; color: var(--gold-hi); }
+#atlas .egtag { font-style: normal; font-size: 10.5px; padding: 0 5px; border-radius: 3px; background: rgba(255,255,255,0.1); }
+#atlas .egpick { font-size: 11.5px; color: #ffd48a; }

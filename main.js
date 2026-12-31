@@ -647,7 +647,7 @@ function push(i) {
     interact: isDash() ? true : interact, mode: isTable() ? 'dashboard' : state.mode, table: isTable() ? { tab: tableUi.tab === 'main' ? tableMain() : tableUi.tab, main: tableMain(), scale: tableScale() } : null,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
     partner: partnerView(i),
-    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false, lf: lfView() }, filterStatus), ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
+    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false, lf: lfView() }, filterStatus), egTicks: state.egTicks || {}, ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
     loot: lootView(), zoneInfo: zoneView(i), lastRecap: state.lastRecap && !state.lastRecap.seen ? state.lastRecap : null, recapNow: recapView()
   });
 }
@@ -1513,6 +1513,18 @@ ipcMain.on('action', (e, a) => {
     case 'changeBuild': changeBuild(i, a.urls, a.preset); return;
     case 'pickBuild': pickBuild(i, a.id); return;
     case 'filterAuto': state.filterAuto = state.filterAuto === false; break;
+    case 'egPick': { // Endgame Maps tab: one shared set of ticks per tree for both players (Al, Dec 31)
+      const t = String(a.tree || '').slice(0, 20), n = String(a.name || '').slice(0, 80); if (!t || !n) return;
+      state.egTicks = state.egTicks || {}; const set = new Set(state.egTicks[t] || []);
+      if (a.on) set.add(n); else set.delete(n); state.egTicks[t] = [...set];
+      saveState(); pushAll(); return;
+    }
+    case 'egMerge': { // the old per-player Atlas ticks move into the shared list once: anything either player ticked
+      state.egTicks = state.egTicks || {}; state.egMerged = state.egMerged || {};
+      if (state.egMerged[i]) return; state.egMerged[i] = true;
+      const set = new Set(state.egTicks.atlas || []); (Array.isArray(a.names) ? a.names : []).slice(0, 60).forEach((n) => set.add(String(n).slice(0, 80)));
+      state.egTicks.atlas = [...set]; saveState(); pushAll(); return;
+    }
     case 'lootFilter': lfSave(a.lf); saveState(); pushAll(); setTimeout(() => writeFilter(false), 300); return;
     case 'filterName': state.filterName = cleanFilterName(a.name); saveState(); pushAll(); setTimeout(() => writeFilter(false), 300); return;
     case 'scanGems': scanGems(); return;
