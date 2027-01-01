@@ -19,9 +19,16 @@ def get(url):
     time.sleep(1)
     return d
 
-def build(ex, st, rates, known, league, bar):
+def exalted_bar(d):
+    # The cheaper of a Chaos and an Exalted Orb, at this feed's own rates: the unique pages use slightly different
+    # ones, and a shared bar made every 1 Exalted unique flip in and out. 1% slack so rounding never drops them.
+    return 0.99 / max(d['core']['rates']['exalted'], d['core']['rates']['chaos'])
+
+def build(ex, st, rates, known, league, bar_of):
+    bar = bar_of(ex['Currency'])
     items, skipped, by, thin = {}, [], defaultdict(dict), set()
     for d in ex.values():
+        bar = bar_of(d)
         names = {i['id']: i['name'] for i in d['items']}
         for l in d['lines']:
             n, v = names.get(l['id']), l.get('primaryValue') or 0
@@ -29,25 +36,29 @@ def build(ex, st, rates, known, league, bar):
             if (l.get('volumePrimaryValue') or 0) / v < MIN_TRADED: skipped.append(n)
             else: items[n] = round(v, 5)
     tablets = defaultdict(list)
+    bars = {}
     for t, d in st.items():
+        bar = bar_of(d)
         for l in d['lines']:
             if l.get('corrupted') or not l.get('baseType'): continue
             v, n, b = l.get('primaryValue') or 0, l['name'], l['baseType']
+            bars[b] = bar
             if t == 'PrecursorTablets':
                 tablets[b].append(v)
                 continue
             if v >= bar and (l.get('listingCount') or 0) < MIN_LISTINGS: skipped.append(n); thin.add(b)
             by[b][n] = max(v, by[b].get(n, 0))
     for b, vs in tablets.items():  # the filter can't tell a tablet's variants apart here, so the cheapest one counts
-        if min(vs) >= bar: items[b] = round(min(vs), 5)
+        if min(vs) >= bars[b]: items[b] = round(min(vs), 5)
     sure, maybe = {}, {}
     for b, us in by.items():
-        hi = {n: round(v, 5) for n, v in us.items() if v >= bar}
+        hi = {n: round(v, 5) for n, v in us.items() if v >= bars[b]}
         if hi: (sure if len(hi) == len(us) and b not in thin else maybe)[b] = hi
     gems = []
     for n in list(items):  # the filter reads uncut gems as a name plus GemLevel
         m = re.match(r'(Uncut \w+ Gem) \(Level (\d+)\)$', n)
         if m: gems.append({'name': m[1], 'level': int(m[2]), 'price': items.pop(n)})
+    bar = bar_of(ex['Currency'])
     unknown = sorted(n for n in [*items, *sure, *maybe] if n not in known)
     ok = lambda d: {k: d[k] for k in sorted(d) if k in known}
     items, sure, maybe = ok(items), ok(sure), ok(maybe)
@@ -73,9 +84,7 @@ def main():
     if any(d['core']['primary'] != 'divine' for d in ex.values()): sys.exit('price unit is no longer divine')
     rates = ex['Currency']['core']['rates']
     print(f'{league}: 1 divine = {rates["exalted"]} exalted = {rates["chaos"]} chaos')
-    # The cheaper of a Chaos and an Exalted Orb is the bar. 1% slack so rounding never drops the orb itself.
-    low = 0.99 / max(rates['exalted'], rates['chaos'])
-    lists = {'highvalue.json': build(ex, st, rates, known, league, 1.0), 'highvalue-1ex.json': build(ex, st, rates, known, league, low)}
+    lists = {'highvalue.json': build(ex, st, rates, known, league, lambda d: 1.0), 'highvalue-1ex.json': build(ex, st, rates, known, league, exalted_bar)}
     # Al's pick, Dec 30: all green, but a Divine and up is louder. "divine" marks that tier inside the longer list.
     hi = lists['highvalue.json']
     lists['highvalue-1ex.json']['divine'] = {k: hi[k] for k in ('items', 'uniques', 'maybeUniques', 'uncutGems')}

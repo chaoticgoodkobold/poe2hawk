@@ -1,12 +1,11 @@
 {
- "updated": "2026-12-30T17:56:14Z",
+ "updated": "2027-01-01T22:38:55Z",
  "league": "Conquerors of Wraeclast",
  "minDivine": 1.0,
- "divineInExalted": 349.6,
- "divineInChaos": 14.32,
+ "divineInExalted": 344.5,
+ "divineInChaos": 19.23,
  "items": [
   "Aldur's Legacy",
-  "Altered Collarbone",
   "Amanamu's Gaze",
   "Amanamu's Tithe",
   "Ancient Collarbone",
@@ -14,26 +13,25 @@
   "Ancient Jawbone",
   "Ancient Potent Liquid Contempt",
   "Ancient Rib",
-  "Arbiter's Ignition",
   "Architect's Orb",
-  "Astrid's Creativity",
   "Atalui's Bloodletting",
   "Atziri's Communion",
   "Atziri's Soul Core of Vitality",
   "Auric Gold",
   "Bat Idol",
+  "Bloodvial of Eldra",
   "Breachlord Sac",
   "Breachlord's Rift",
-  "Carved Cunning",
   "Carved Majesty",
-  "Carved Tenacity",
   "Concentrated Liquid Isolation",
   "Concentrated Liquid Suffering",
+  "Core Destabiliser",
   "Dialla's Desire",
   "Divine Orb",
   "Emergent Possibility",
   "Emergent Protection",
   "Emergent Vigour",
+  "Esh's Prowess",
   "Esh's Radiance",
   "Essence of Horror",
   "Eternal Gold",
@@ -48,7 +46,6 @@
   "Hyrri's Draw",
   "Idol of Greust",
   "Idol of Ralakesh",
-  "Idol of Sirrius",
   "Jiquani's Soul Core of Malediction",
   "Jiquani's Soul Core of Quaking",
   "Jiquani's Soul Core of Severing",
@@ -98,9 +95,9 @@
   "Raven-Touched Shard",
   "Refined Necrotic Catalyst",
   "Rigwald's Ferocity",
-  "Ritualistic Reliquary Key",
   "Seraph's Heart",
-  "Sevira's Devotion",
+  "Serle's Triumph",
+  "Sevira's First Signet",
   "Sevira's Second Signet",
   "Sevira's Third Signet",
   "Silas' Hunger",
@@ -134,7 +131,7 @@
   "Abyss Tablet",
   "Anemic Flask",
   "Chain Tiara",
-  "Commander Sword",
+  "Covetous Blade",
   "Crucible Tower Shield",
   "Cursed Blade",
   "Emerald",
@@ -144,13 +141,12 @@
   "Incense Relic",
   "Lamellar Mail",
   "Lavish Crown",
-  "Maji Platemail",
   "Ornate Gauntlets",
   "Ruby",
   "Runic Fork",
+  "Sacred Focus",
   "Sapphire",
   "Silver Charm",
-  "Stone Charm",
   "Tethering Bands",
   "Time-Lost Diamond",
   "Timeless Jewel",
@@ -167,8 +163,8 @@
   "Moulded Mitts",
   "Prismatic Ring",
   "Ring",
+  "Shrine Sceptre",
   "Silk Robe",
-  "Stellar Amulet",
   "Tribal Mask",
   "Utility Belt",
   "Wide Belt"
@@ -177,273 +173,264 @@
   {
    "name": "Uncut Skill Gem",
    "level": 20,
-   "price": 3.52
+   "price": 3.9
   },
   {
    "name": "Uncut Spirit Gem",
    "level": 20,
-   "price": 3.53
-  },
-  {
-   "name": "Uncut Spirit Gem",
-   "level": 8,
-   "price": 1.27
+   "price": 3.88
   }
  ],
  "prices": {
   "items": {
-   "Aldur's Legacy": 251.6,
-   "Altered Collarbone": 1.43,
-   "Amanamu's Gaze": 8.75,
-   "Amanamu's Tithe": 1.33,
-   "Ancient Collarbone": 2.53,
-   "Ancient Crisis Fragment": 4.12,
-   "Ancient Jawbone": 7.56,
-   "Ancient Potent Liquid Contempt": 2.32,
-   "Ancient Rib": 2.51,
-   "Arbiter's Ignition": 1.26,
-   "Architect's Orb": 2.08,
-   "Astrid's Creativity": 1.57,
-   "Atalui's Bloodletting": 40.75,
-   "Atziri's Communion": 263.1,
-   "Atziri's Soul Core of Vitality": 1.31,
-   "Auric Gold": 1.7,
-   "Bat Idol": 9.27,
-   "Breachlord Sac": 8.46,
-   "Breachlord's Rift": 3.24,
-   "Carved Cunning": 1.02,
-   "Carved Majesty": 30.32,
-   "Carved Tenacity": 1.96,
-   "Concentrated Liquid Isolation": 4.04,
-   "Concentrated Liquid Suffering": 1.28,
-   "Dialla's Desire": 156.0,
+   "Aldur's Legacy": 228.4,
+   "Amanamu's Gaze": 6.46,
+   "Amanamu's Tithe": 1.41,
+   "Ancient Collarbone": 2.67,
+   "Ancient Crisis Fragment": 3.57,
+   "Ancient Jawbone": 9.9,
+   "Ancient Potent Liquid Contempt": 3.17,
+   "Ancient Rib": 2.31,
+   "Architect's Orb": 2.21,
+   "Atalui's Bloodletting": 36.6,
+   "Atziri's Communion": 236.6,
+   "Atziri's Soul Core of Vitality": 5.4,
+   "Auric Gold": 1.9,
+   "Bat Idol": 7.39,
+   "Bloodvial of Eldra": 1.18,
+   "Breachlord Sac": 6.77,
+   "Breachlord's Rift": 4.0,
+   "Carved Majesty": 24.33,
+   "Concentrated Liquid Isolation": 3.13,
+   "Concentrated Liquid Suffering": 1.01,
+   "Core Destabiliser": 1.07,
+   "Dialla's Desire": 147.1,
    "Divine Orb": 1,
-   "Emergent Possibility": 7.72,
-   "Emergent Protection": 17.16,
-   "Emergent Vigour": 14.92,
-   "Esh's Radiance": 11.9,
-   "Essence of Horror": 1.24,
-   "Eternal Gold": 6.54,
-   "Faded Crisis Fragment": 3.7,
-   "Fracturing Orb": 3.69,
-   "Greater Rune of Alacrity": 4.61,
-   "Greater Rune of Leadership": 1.24,
-   "Guatelitzi's Thesis": 118.8,
-   "Head of the King": 3.33,
-   "Her Declaration": 193.5,
-   "Hinekora's Lock": 749.5,
-   "Hyrri's Draw": 10.97,
-   "Idol of Greust": 6.61,
-   "Idol of Ralakesh": 15.78,
-   "Idol of Sirrius": 1.09,
-   "Jiquani's Soul Core of Malediction": 3.04,
-   "Jiquani's Soul Core of Quaking": 8.35,
-   "Jiquani's Soul Core of Severing": 18.09,
-   "Jiquani's Thesis": 86.3,
-   "Khatal's Rejuvenation": 51.1,
-   "Kulemak's Invitation": 3.69,
-   "Lundara's Gale": 4.28,
-   "Medved's Felling": 4.41,
-   "Mirror of Kalandra": 3633,
-   "Mórrigan's Insight": 5.41,
-   "Olroth's Reliquary Key": 4.08,
-   "Omen of Abyssal Echoes": 3.32,
-   "Omen of Chance": 9.77,
-   "Omen of Dextral Annulment": 9.01,
-   "Omen of Dextral Erasure": 7.96,
-   "Omen of Light": 23.49,
-   "Omen of Secret Compartments": 44.77,
-   "Omen of Sinistral Annulment": 9.81,
-   "Omen of Sinistral Erasure": 8.5,
-   "Omen of Whittling": 7.52,
-   "Omen of the Hunt": 63.85,
-   "Opiloti's Soul Core of Assault": 6.6,
-   "Orb of Extraction": 2.74,
-   "Origin Spark": 2.23,
-   "Perfect Adept Rune": 1.78,
-   "Perfect Body Rune": 1.85,
-   "Perfect Chaos Orb": 3.63,
-   "Perfect Desert Rune": 1.74,
-   "Perfect Exalted Orb": 2.63,
-   "Perfect Flux": 33.72,
-   "Perfect Glacial Rune": 1.78,
-   "Perfect Inspiration Rune": 2.34,
-   "Perfect Iron Rune": 2.02,
-   "Perfect Mind Rune": 1.83,
-   "Perfect Rebirth Rune": 1.82,
-   "Perfect Resolve Rune": 1.8,
-   "Perfect Robust Rune": 1.83,
-   "Perfect Stone Rune": 2.89,
-   "Perfect Storm Rune": 1.79,
-   "Perfect Ward Rune": 2.07,
-   "Potent Liquid Ferocity": 3.31,
-   "Primate Idol": 1.96,
-   "Quipolatl's Soul Core of Flow": 1.23,
-   "Quipolatl's Thesis": 10.56,
-   "Rakiata's Flow": 32.52,
-   "Raven's Reflection": 3.82,
-   "Raven-Touched Shard": 210.0,
-   "Refined Necrotic Catalyst": 1.88,
-   "Rigwald's Ferocity": 129.9,
-   "Ritualistic Reliquary Key": 1.25,
-   "Seraph's Heart": 19.96,
-   "Sevira's Devotion": 1.04,
-   "Sevira's Second Signet": 3.9,
-   "Sevira's Third Signet": 3.35,
-   "Silas' Hunger": 164.1,
-   "Simulacrum": 12.92,
-   "Soul Core of Azcapa": 1.66,
-   "Soul Core of Jiquani": 1.43,
-   "Sovereign Iron": 6.67,
-   "Tangmazu's Reliquary Key": 144.7,
-   "Tecrod's Gaze": 33.22,
-   "The Arbiter's Reliquary Key": 19.06,
-   "The Trialmaster's Reliquary Key": 22.28,
-   "Tul's Stillness": 66.04,
-   "Tzamoto's Soul Core of Ferocity": 4.62,
-   "Uhtred's Augury": 27.44,
-   "Uhtred's Exodus": 87.18,
-   "Uhtred's Omen": 13.47,
-   "Ulaman's Gaze": 8.38,
-   "Undying Hide": 6.48,
-   "Uul-Netol's Embrace": 271.3,
-   "Vaal Blacksmith's Infuser": 1.02,
-   "Vaal Catalysing Infuser": 2.27,
-   "Vaal Cultivation Orb": 1.41,
-   "Vorana's Siege": 33.58,
-   "Weathered Crisis Fragment": 3.59,
-   "Xesht's Reliquary Key": 11.07,
-   "Xoph's Pyre": 26.62,
-   "Zerphi's Infamy": 4.17
+   "Emergent Possibility": 9.14,
+   "Emergent Protection": 14.49,
+   "Emergent Vigour": 14.13,
+   "Esh's Prowess": 1.09,
+   "Esh's Radiance": 12.63,
+   "Essence of Horror": 1.28,
+   "Eternal Gold": 7.28,
+   "Faded Crisis Fragment": 3.6,
+   "Fracturing Orb": 3.54,
+   "Greater Rune of Alacrity": 5.1,
+   "Greater Rune of Leadership": 1.05,
+   "Guatelitzi's Thesis": 86.04,
+   "Head of the King": 3.23,
+   "Her Declaration": 177.7,
+   "Hinekora's Lock": 656.4,
+   "Hyrri's Draw": 12.04,
+   "Idol of Greust": 9.14,
+   "Idol of Ralakesh": 23.52,
+   "Jiquani's Soul Core of Malediction": 2.15,
+   "Jiquani's Soul Core of Quaking": 8.22,
+   "Jiquani's Soul Core of Severing": 17.51,
+   "Jiquani's Thesis": 83.96,
+   "Khatal's Rejuvenation": 48.52,
+   "Kulemak's Invitation": 4.38,
+   "Lundara's Gale": 6.09,
+   "Medved's Felling": 2.07,
+   "Mirror of Kalandra": 3441,
+   "Mórrigan's Insight": 3.39,
+   "Olroth's Reliquary Key": 5.17,
+   "Omen of Abyssal Echoes": 2.85,
+   "Omen of Chance": 10.12,
+   "Omen of Dextral Annulment": 6.52,
+   "Omen of Dextral Erasure": 5.71,
+   "Omen of Light": 20.0,
+   "Omen of Secret Compartments": 21.47,
+   "Omen of Sinistral Annulment": 7.67,
+   "Omen of Sinistral Erasure": 6.45,
+   "Omen of Whittling": 5.37,
+   "Omen of the Hunt": 40.5,
+   "Opiloti's Soul Core of Assault": 6.51,
+   "Orb of Extraction": 2.65,
+   "Origin Spark": 2.01,
+   "Perfect Adept Rune": 2.03,
+   "Perfect Body Rune": 1.67,
+   "Perfect Chaos Orb": 3.6,
+   "Perfect Desert Rune": 1.92,
+   "Perfect Exalted Orb": 2.73,
+   "Perfect Flux": 29.14,
+   "Perfect Glacial Rune": 1.96,
+   "Perfect Inspiration Rune": 1.93,
+   "Perfect Iron Rune": 1.56,
+   "Perfect Mind Rune": 1.97,
+   "Perfect Rebirth Rune": 1.78,
+   "Perfect Resolve Rune": 2.0,
+   "Perfect Robust Rune": 1.95,
+   "Perfect Stone Rune": 1.8,
+   "Perfect Storm Rune": 1.69,
+   "Perfect Ward Rune": 1.96,
+   "Potent Liquid Ferocity": 3.86,
+   "Primate Idol": 2.86,
+   "Quipolatl's Soul Core of Flow": 1.72,
+   "Quipolatl's Thesis": 46.43,
+   "Rakiata's Flow": 27.92,
+   "Raven's Reflection": 3.46,
+   "Raven-Touched Shard": 207.5,
+   "Refined Necrotic Catalyst": 2.7,
+   "Rigwald's Ferocity": 127.2,
+   "Seraph's Heart": 28.51,
+   "Serle's Triumph": 1.0,
+   "Sevira's First Signet": 1.45,
+   "Sevira's Second Signet": 5.17,
+   "Sevira's Third Signet": 4.4,
+   "Silas' Hunger": 199.0,
+   "Simulacrum": 11.75,
+   "Soul Core of Azcapa": 1.98,
+   "Soul Core of Jiquani": 1.61,
+   "Sovereign Iron": 7.53,
+   "Tangmazu's Reliquary Key": 153.0,
+   "Tecrod's Gaze": 32.68,
+   "The Arbiter's Reliquary Key": 15.12,
+   "The Trialmaster's Reliquary Key": 27.43,
+   "Tul's Stillness": 47.86,
+   "Tzamoto's Soul Core of Ferocity": 5.27,
+   "Uhtred's Augury": 24.9,
+   "Uhtred's Exodus": 97.15,
+   "Uhtred's Omen": 11.43,
+   "Ulaman's Gaze": 6.36,
+   "Undying Hide": 7.19,
+   "Uul-Netol's Embrace": 202.3,
+   "Vaal Blacksmith's Infuser": 1.42,
+   "Vaal Catalysing Infuser": 2.34,
+   "Vaal Cultivation Orb": 1.19,
+   "Vorana's Siege": 20.36,
+   "Weathered Crisis Fragment": 3.19,
+   "Xesht's Reliquary Key": 11.78,
+   "Xoph's Pyre": 25.13,
+   "Zerphi's Infamy": 1.51
   },
   "uniques": {
    "Aberrant Sledge": {
-    "Twisted Empyrean": 6.0
+    "Twisted Empyrean": 4.0
    },
    "Abyss Tablet": {
-    "Unforeseen Consequences": 1.54
+    "Unforeseen Consequences": 1.4
    },
    "Anemic Flask": {
-    "Cradle of Blood": 1.49
+    "Cradle of Blood": 1.0
    },
    "Chain Tiara": {
-    "Sandstorm Visage": 4.0
+    "Sandstorm Visage": 3.0
    },
-   "Commander Sword": {
-    "Benevolence": 1.63
+   "Covetous Blade": {
+    "Sable Edge": 1.0
    },
    "Crucible Tower Shield": {
-    "Svalinn": 2.2
+    "Svalinn": 2.0
    },
    "Cursed Blade": {
     "Makoto": 5.0
    },
    "Emerald": {
-    "Grand Spectrum": 6.98
+    "Grand Spectrum": 9.49
    },
    "Gargantuan Mana Flask": {
-    "Lavianga's Spirits": 1.34
+    "Lavianga's Spirits": 1.16
    },
    "Golden Charm": {
-    "Rite of Passage": 199.9
+    "Rite of Passage": 210.0
    },
    "Grand Regalia": {
-    "Morior Invictus": 5.0
+    "Morior Invictus": 6.0
    },
    "Incense Relic": {
-    "The Last Flame": 4000
+    "The Last Flame": 3740
    },
    "Lamellar Mail": {
-    "The Fallen Formation": 33.24
+    "The Fallen Formation": 29.0
    },
    "Lavish Crown": {
-    "The Hallowed Monarch": 1.52
-   },
-   "Maji Platemail": {
-    "Pragmatism": 1.04
+    "The Hallowed Monarch": 1.21
    },
    "Ornate Gauntlets": {
     "Death Articulated": 2.0
    },
    "Ruby": {
-    "Grand Spectrum": 41.9
+    "Grand Spectrum": 26.0
    },
    "Runic Fork": {
-    "Runeseeker's Call": 345.0
+    "Runeseeker's Call": 385.0
+   },
+   "Sacred Focus": {
+    "Rathpith Globe": 1.3
    },
    "Sapphire": {
-    "Grand Spectrum": 25.0
+    "Grand Spectrum": 17.0
    },
    "Silver Charm": {
     "The Fall of the Axe": 1.0
    },
-   "Stone Charm": {
-    "For Utopia": 1.0
-   },
    "Tethering Bands": {
-    "The Master's Reach": 40.0
+    "The Master's Reach": 48.0
    },
    "Time-Lost Diamond": {
-    "Against the Darkness": 3.98
+    "Against the Darkness": 5.0
    },
    "Timeless Jewel": {
-    "Heroic Tragedy": 6.0,
-    "Undying Hate": 2.0
+    "Heroic Tragedy": 9.0,
+    "Undying Hate": 1.62
    },
    "Unset Ring": {
-    "Bursting Decay": 9.0
+    "Bursting Decay": 19.7
    },
    "Vampiric Longsword": {
-    "Agnar": 2.67
+    "Agnar": 3.0
    },
    "Vase Relic": {
-    "The Desperate Alliance": 3.0
+    "The Desperate Alliance": 2.53
    },
    "Winged Dagger": {
-    "Belmund's Bane": 2.0
+    "Belmund's Bane": 1.52
    }
   },
   "maybeUniques": {
    "Diamond": {
-    "Pale Sovereign's Demand": 39.0,
-    "Controlled Metamorphosis": 1.0
+    "Pale Sovereign's Demand": 45.0,
+    "Controlled Metamorphosis": 1.06
    },
    "Heavy Belt": {
-    "Headhunter": 298.0
+    "Headhunter": 285.9
    },
    "Irradiated Tablet": {
-    "The Grand Project": 7.25,
-    "Anoint in Blood": 4.0,
-    "Visions of Paradise": 2.86
+    "The Grand Project": 6.25,
+    "Visions of Paradise": 3.44,
+    "Anoint in Blood": 3.0
    },
    "Leather Vest": {
-    "The Wanderer": 5.92
+    "The Wanderer": 10.92
    },
    "Moulded Mitts": {
     "Hateforge": 3.0
    },
    "Prismatic Ring": {
-    "The Taming": 2.62
+    "The Taming": 2.19
    },
    "Ring": {
-    "Kalandra's Touch": 67.34,
-    "Safrin's Resolve": 20.0,
+    "Kalandra's Touch": 72.0,
+    "Safrin's Resolve": 17.0,
     "Eshtera's Path": 1.0
    },
-   "Silk Robe": {
-    "Temporalis": 6448
+   "Shrine Sceptre": {
+    "Guiding Palm of the Eye": 2.22,
+    "Guiding Palm of the Heart": 1.64,
+    "Guiding Palm of the Mind": 1.28
    },
-   "Stellar Amulet": {
-    "Astramentis": 1.2
+   "Silk Robe": {
+    "Temporalis": 4210
    },
    "Tribal Mask": {
-    "The Vertex": 6.83
+    "The Vertex": 10.0
    },
    "Utility Belt": {
-    "Mageblood": 600.0
+    "Mageblood": 620.0
    },
    "Wide Belt": {
-    "The Gnashing Sash": 177.8
+    "The Gnashing Sash": 494.7
    }
   }
  }
