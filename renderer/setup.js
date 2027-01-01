@@ -66,7 +66,7 @@ function showCount() {
   setup = s.setup;
   while (setup.players.length < 2) setup.players.push({ urls: [], levels: {} });
   document.querySelector('input[name=count][value="' + (setup.count === 1 ? 1 : 2) + '"]').checked = true;
-  document.querySelector('input[name=mode][value="' + (s.mode || 'dashboard') + '"]').checked = true;
+  document.querySelector('input[name=mode][value="' + (s.mode || 'rail') + '"]').checked = true;
   render();
   s.players.forEach((p, i) => { if (sections[i]) $('.char', sections[i]).value = p.charName || ''; });
   document.querySelectorAll('input[name=count]').forEach((r) => r.addEventListener('change', showCount));

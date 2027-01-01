@@ -345,5 +345,7 @@ html body #rp .rold :is(.warn, .cg.bad):not(#x) { color: var(--low) !important; 
 #rs.tall.notree .rmain { grid-template-rows: auto; }
 /* a newer version is out */
 .rupd { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem 0.9rem; flex: none; color: var(--ink); } .rupd b { color: var(--ink); }
-html body #rs .rupd .rbtn { min-height: 2.1rem; padding: 0.3rem 1.1rem; border: 2px solid var(--sr) !important; border-radius: 99px !important; background: var(--card) !important; color: var(--ck) !important; font-weight: 600; cursor: pointer; }
+html body #rs .rupd .rbtn:not(.on) { background: none !important; color: var(--ink) !important; }
+html body #rs .rupd .rbtn { min-height: 2.1rem; padding: 0.3rem 1.1rem; border: 2px solid var(--sr) !important; border-radius: 99px !important; font-weight: 600; cursor: pointer; }
+html body #rs .rupd .rbtn.on { background: var(--card) !important; color: var(--ck) !important; }
 html body.railmode #ringAsk#ringAsk#ringAsk button { border-radius: 99px !important; padding: 8px 16px !important; }

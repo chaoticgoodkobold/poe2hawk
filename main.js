@@ -42,7 +42,7 @@ const rail = require('./src/rail'); // center rail layout: what is open and the 
 // ---------- persistent state ----------
 const statePath = () => path.join(app.getPath('userData'), 'state.json');
 const DEFAULT_STATE = {
-  mode: 'dashboard',
+  mode: 'rail', railMoved: true,
   logPath: '',
   hotkeys: { interact: 'Home', visible: 'Control+Home', collapse: 'Shift+Home', compact: 'Alt+Home' },
   bounds: {},
@@ -61,6 +61,9 @@ function loadState() {
     state.setup.players = [0, 1].map((i) => { const sp = (Array.isArray(state.setup.players) ? state.setup.players : [])[i]; return Object.assign({ levels: {} }, sp && typeof sp === 'object' ? sp : {}, { urls: sp && Array.isArray(sp.urls) ? sp.urls.map(String) : [] }); });
     state.players = [0, 1].map((i) => Object.assign({}, DEFAULT_STATE.players[i], (s.players || [])[i] || {}));
     if (!['strips', 'dashboard', 'table', 'rail'].includes(state.mode)) state.mode = 'dashboard';
+    // 1.0.57: everyone moves to the center rail once. Whoever goes back to an older layout stays there.
+    state.railMoved = true;
+    if (!s.railMoved && state.mode !== 'rail') { state.railFrom = state.mode; state.mode = 'rail'; }
     rawState = s;
   } catch (_) {
     // first run, or a file that can't be read: keep that file, never write over it
@@ -794,7 +797,7 @@ function railState() {
     let res = null; try { res = resView(i).final.now; } catch (_) {}
     players.push({ pid: i, name: p.charName || 'P' + (i + 1), cls: b.ascendancy || b.className, level: p.level, res });
   }
-  return Object.assign({}, railUi, { pages: rail.PAGES, main: rail.CHOICES.main, players, view: railPid(), key: state.hotkeys[rail.CHOICES.cycleKey] || '', loot: loot.on, ww: dashWin && !dashWin.isDestroyed() ? dashWin.getContentSize()[0] : 2560, ilvl: (lastItem && lastItem.itemLevel) || null });
+  return Object.assign({}, railUi, { pages: rail.PAGES, main: rail.CHOICES.main, players, view: railPid(), key: state.hotkeys[rail.CHOICES.cycleKey] || '', from: state.railFrom || null, loot: loot.on, ww: dashWin && !dashWin.isDestroyed() ? dashWin.getContentSize()[0] : 2560, ilvl: (lastItem && lastItem.itemLevel) || null });
 }
 function railPid() { return rail.viewPid(railUi, visibleCount(), state.players.map((p) => p.level)); }
 let railTimer = null;
@@ -1001,6 +1004,7 @@ function teardown() {
 function setMode(mode) {
   if (state.mode === mode) return;
   state.mode = mode;
+  delete state.railFrom; // the "new layout" line has done its job
   saveState();
   teardown();
   interact = false;
@@ -1751,6 +1755,7 @@ ipcMain.on('action', (e, a) => {
     case 'tableTab': { const t = a.tab === 'board' || a.tab === 'route' ? 'main' : a.tab; if (TABLE_TABS.includes(t)) setTableUi({ tab: t }); return; }
     case 'railOpen': setRail(rail.open(railUi, String(a.page || ''), { pid: a.who, sub: a.sub, keep: !!a.keep })); return;
     case 'railSub': setRail(rail.sub(railUi, a.sub ? String(a.sub) : null)); return;
+    case 'railKeep': delete state.railFrom; saveState(); pushAll(); return;
     case 'railClose': setRail(rail.close(railUi)); return;
     case 'railPlayer': if (a.who === 0 || a.who === 1) setRail(rail.player(railUi, a.who)); return;
     case 'tableMain': state.ui = Object.assign({}, state.ui || {}, { tableMain: a.value === 'route' ? 'route' : 'board' }); saveState(); setTableUi({}); return;

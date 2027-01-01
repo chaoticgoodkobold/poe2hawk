@@ -66,7 +66,7 @@ if (RAILQ) {
 function railMore() { const b = $('rp').querySelector('.rbody'); b.classList.toggle('fades', b.scrollHeight - b.scrollTop - b.clientHeight > 6); }
 
 function railClick(e) {
-  const t = e.target.closest('[data-rgo],[data-rslot],[data-rdone],[data-rundo],[data-rclose],[data-rwho],[data-rsub],[data-rboss],[data-rsize],[data-rlook],[data-rmode]');
+  const t = e.target.closest('[data-rgo],[data-rslot],[data-rdone],[data-rundo],[data-rclose],[data-rwho],[data-rsub],[data-rboss],[data-rsize],[data-rlook],[data-rmode],[data-rkeepit]');
   if (t) {
     const d = t.dataset;
     if (d.rslot) { RS.slot = RS.slot === d.rslot && !d.rkeep ? null : d.rslot; renderRailView(); }
@@ -79,6 +79,7 @@ function railClick(e) {
     else if (d.rboss) { if (d.rboss === 'list') RS.bossList = !RS.bossList; else { RS.bossPick = d.rboss === 'auto' ? null : +d.rboss; RS.bossList = false; } renderRailView(); }
     else if (d.rsize) act({ type: 'ui', scale: +d.rsize / 100 });
     else if (d.rlook) { localStorageSafe('look:' + pid, d.rlook); act({ type: 'railSub', sub: 'look' }); } // the side and the icons redraw with the new look
+    else if (d.rkeepit) act({ type: 'railKeep' });
     else if (d.rmode) act({ type: 'mode', value: d.rmode });
     return;
   }
@@ -202,7 +203,8 @@ function renderRailSide() {
   const nSteps = Math.min(3, steps.length);
   const u = pid === 0 && S.update && S.update.available ? S.update : null; // a newer version: one line on the first side
   const upd = u ? '<div class="rupd"><span>Update <b>' + esc(u.available.version) + '</b> is ready' + (u.error ? '. ' + esc(u.error) : '') + '</span>' + (u.busy ? '<span>Installing</span>' : '<button class="rbtn on" data-act="installUpdate" title="' + esc(u.available.notes || '') + '">Install and restart</button>') + '</div>' : '';
-  el.innerHTML = '<div class="nm"><b>' + esc(S.player.charName || 'P' + (pid + 1)) + '</b><span>' + esc(S.build.ascendancy || S.build.className) + '</span><span class="lvl">Level ' + (S.player.level || 1) + '</span></div>' + upd +
+  const from = pid === 0 && S.rail.from ? '<div class="rupd"><span>This is the new layout. You can change it any time in Setup, More settings.</span><span><button class="rbtn" data-rmode="' + esc(S.rail.from) + '">Go back</button> <button class="rbtn on" data-rkeepit="1">Keep it</button></span></div>' : ''; // shown once, after the move from an older layout
+  el.innerHTML = '<div class="nm"><b>' + esc(S.player.charName || 'P' + (pid + 1)) + '</b><span>' + esc(S.build.ascendancy || S.build.className) + '</span><span class="lvl">Level ' + (S.player.level || 1) + '</span></div>' + upd + from +
     (show.has('steps') ? '<div class="rsteps">' + railFirst(steps[0]) + steps.slice(1, nSteps).map(railLine).join('') + '</div>' : '') +
     '<div class="rmain">' + (show.has('gear') ? gear : '') + (show.has('tree') ? tree : '') + '</div>';
   // steps are never cut. In a very low window the tree gets small, then the stats to look for shorten, then the tree,
@@ -333,7 +335,7 @@ function pageSetup(sb) {
   if (sb === 'size') return '<div class="rsizes">' + [80, 90, 100, 110, 125, 150].map((n) => '<button class="rbtn' + (n === scale ? ' on' : '') + '" data-rsize="' + n + '">' + n + '%</button>').join('') + '</div>';
   if (sb === 'chars') return pageChars();
   if (sb === 'notes') return $('tips').textContent.trim() || $('compGear').textContent.trim() ? '' : '<p class="rdim">This guide has no notes for this stage.</p>';
-  if (sb === 'more') return '<div class="rrows"><div class="rvrow"><b>Layout</b><span><button class="rbtn on">Center rail</button> <button class="rbtn" data-rmode="dashboard">Dashboard</button> <button class="rbtn" data-rmode="table">Shared table</button></span></div><div class="rvrow"><b>Loot mode</b><span><button class="rbtn' + (R.loot ? ' on' : '') + '" data-act="lootToggle">' + (R.loot ? 'On' : 'Off') + '</button></span></div></div>';
+  if (sb === 'more') return '<div class="rrows"><div class="rvrow"><b>Layout</b><span><button class="rbtn on">Center rail</button> <button class="rbtn" data-rmode="dashboard">Dashboard</button> <button class="rbtn" data-rmode="table">Shared table</button> <button class="rbtn" data-rmode="strips">Strips</button></span></div><div class="rvrow"><b>Loot mode</b><span><button class="rbtn' + (R.loot ? ' on' : '') + '" data-act="lootToggle">' + (R.loot ? 'On' : 'Off') + '</button></span></div></div>';
   if (sb) return '';
   const names = R.players.map((p) => p.name).join(' and '), f = S.filter || {};
   const vals = { chars: names, builds: 'Change or add a build', filter: f.error ? 'Could not save' : f.at || f.path ? 'Up to date' : 'Not saved yet', check: R.players.length > 1 ? 'Grade both builds' : 'Grade your build', vendor: 'Copy a search for your build', notes: 'Tips from your guide', look: LOOK_NAMES[currentLook()], size: scale + '%', more: 'Layout, league, sound, loot mode' };
