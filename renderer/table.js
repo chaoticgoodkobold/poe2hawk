@@ -55,7 +55,7 @@ function itemBlock() {
   const box = (k) => {
     const r = it.results[k] || {}; const p = P[k];
     const big = r.verdict === 'unique' ? 'Unique' : r.count ? '\u2605 ' + r.count.key : '\u2013';
-    const sub = r.verdict === 'unique' ? 'their build uses it' : r.count ? (r.count.key === 1 ? 'key stat' : 'key stats') + (r.countEq ? ', equipped has ' + r.countEq.key : ', nothing saved as worn') : 'not for this build';
+    const sub = r.verdict === 'unique' ? 'their build uses it' : r.count ? (r.count.key === 1 ? 'key stat' : 'key stats') + (r.countEq ? ', ' + (r.vsRing ? 'Ring ' + r.vsRing : 'equipped') + ' has ' + r.countEq.key : ', nothing saved as worn') : 'not for this build';
     return '<div class="p' + (k + 1) + (k === win ? ' win' : '') + '"><b>' + esc(big) + '</b><span><span class="nm">' + esc(p.name) + '</span>' + esc(sub) + '</span></div>';
   };
   return '<section class="item" aria-label="Last copied item"><h1>' + esc(it.name) + '</h1><div class="ist">' + esc([it.base && it.base !== it.name ? it.base : '', it.ilvl ? 'level ' + it.ilvl : ''].filter(Boolean).join(', ')) + (it.mods.length ? '. ' + esc(it.mods.join(', ')) : '') + '</div>' +

@@ -203,3 +203,5 @@ body[data-look="vaal"] .cb-at b { color: #f6dd92; }
   background: transparent !important; border: 1px solid var(--pc) !important; border-radius: 0 !important; box-shadow: none !important;
 }
 
+/* Capture gear bar: parchment, not the dark strip the dark looks use (its dark text could not be read there). */
+body[data-look="vellum"] .capbar { background: #f3e6c6; color: #2b1d10; box-shadow: 0 6px 18px rgba(43, 29, 16, 0.35); }

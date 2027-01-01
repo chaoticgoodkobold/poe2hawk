@@ -49,7 +49,8 @@ To update, download the newest release and unzip it over the old folder. Your se
 - **Endgame Maps tab**: the Atlas tree, the three Atlas masters and the league trees, with picks to tick off.
 - **Flasks and charms**: the best flask bases for your level and which charms to use.
 - **Levels, passives, zones and deaths** come from the game's log file. Steam installs are found automatically.
-- **Tray icon**: Build setup, dashboard or slim strips, refresh builds, quit. **Ctrl+Home** shows or hides the overlay.
+- **Center rail layout**: next steps, gear and the passive tree stay on screen, and round icons in the middle open everything else one page at a time. Turn it on from the tray icon or Build setup.
+- **Tray icon**: Build setup, layout, refresh builds, quit. **Ctrl+Home** shows or hides the overlay.
 
 ## What it touches
 

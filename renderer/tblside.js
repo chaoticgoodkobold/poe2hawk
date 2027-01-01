@@ -64,7 +64,7 @@ function tblSteps() {
     const empty = g && !g.worn.length;
     const plan = upgradePlan().find((p) => p.slot === j.slot);
     out.push({ key: 'gear|' + j.slot + '|' + j.parts.join(','), store: 'tbl', rank: j.rank, icon: SLOT_ICON[j.slot] || 'helmet', slot: j.slot,
-      title: (empty ? 'Fill your ' : 'Replace your ') + (SLOT_WORD[j.slot] || j.slot), detail: j.parts.slice(0, 4).join(', ') || (plan ? cap(plan.why) : ''),
+      parts: j.parts, title: (empty ? 'Fill your ' : 'Replace your ') + (SLOT_WORD[j.slot] || j.slot), detail: j.parts.slice(0, 4).join(', ') || (plan ? cap(plan.why) : ''),
       btn: { kind: 'find', slot: j.slot }, open: 'gear', warn: RF && RF.slot === j.slot && RF.val < 30 });
   }
   const SKIP = new Set(['Gear', 'Upgrade', 'Resist', 'Zone', 'Quest', 'Atlas', 'Boss', 'Next stage']);
@@ -100,8 +100,8 @@ function tblSteps() {
 }
 function tblDone(key) {
   const st = tblSteps().find((s) => s.key === key); if (!st) return;
-  const store = st.store === 'tbl' ? 'tbldone:' + pid : 'nowdone:' + pid;
-  const L = JSON.parse(localStorageSafe(store) || '[]'); if (!L.includes(key)) L.push(key); localStorageSafe(store, JSON.stringify(L.slice(-80)));
+  const list = st.store === 'tbl' ? 'tbldone' : 'nowdone', store = doneKey(list); // kept per character, like the dashboard's ticks
+  const L = JSON.parse(doneList(list) || '[]'); if (!L.includes(key)) L.push(key); localStorageSafe(store, JSON.stringify(L.slice(-80)));
   TB.recent[key] = { step: st, at: Date.now(), store };
   setTimeout(() => { if (S) renderTableSide(); }, 5100);
   if (st.store === 'now') renderNow(); else renderTableSide();
@@ -156,13 +156,14 @@ function tblTree(id) {
   const keep = { cx: tv.cx, cy: tv.cy, scale: tv.scale };
   ROUTE_FS = Math.min(1.7, Math.max(1, parseFloat(document.documentElement.style.fontSize) / 14));
   // board tree: framed once per stage and size; after that the zoom holds and it only slides when the next point is off screen
-  const vk = id + ':' + S.phaseIdx + ':' + w + 'x' + h;
+  const rail = RAILQ === 'side';
+  const vk = id + ':' + S.phaseIdx + ':' + w + 'x' + h + (rail ? ':' + (tv.routeNow || treeRoute()).list.map((o) => o.n).join() : '');
   TB.views = TB.views || {};
   let V = TB.views[vk];
-  if (!V) { const RV = routeView(w, h); if (RV) V = { cx: RV.cx, cy: RV.cy, scale: RV.scale }; else { fitTree(id); V = { cx: tv.cx, cy: tv.cy, scale: tv.scale }; } TB.views[vk] = V; }
+  if (!V) { const RV = rail ? railTreeView(w, h) : routeView(w, h); if (RV) V = { cx: RV.cx, cy: RV.cy, scale: RV.scale }; else { fitTree(id); V = { cx: tv.cx, cy: tv.cy, scale: tv.scale }; } TB.views[vk] = V; }
   tv.cx = V.cx; tv.cy = V.cy; tv.scale = V.scale;
   const nx = nextNodes().map((n) => TREE.nodes[n]).filter(Boolean);
-  if (nx.length && nx.some((p) => { const [x, y] = toScreen(p[0], p[1], w, h); return x < 40 || y < 40 || x > w - 40 || y > h - 40; })) {
+  if (!rail && nx.length && nx.some((p) => { const [x, y] = toScreen(p[0], p[1], w, h); return x < 40 || y < 40 || x > w - 40 || y > h - 40; })) {
     V.cx = tv.cx = nx.reduce((a, p) => a + p[0], 0) / nx.length; V.cy = tv.cy = nx.reduce((a, p) => a + p[1], 0) / nx.length;
   }
   drawTree(id);
@@ -245,6 +246,7 @@ function renderRoute() {
 // ---------- Gear tab: the character sheet ----------
 function gearStatus(g) {
   if (!g || !g.worn.length) return { w: 'Empty', k: 'empty', i: 'no' };
+  if (g.keep) return { w: 'Good', k: 'good', i: 'ok' }; // a unique this build uses
   if (!g.target || g.pct == null) return { w: 'No target', k: 'none', i: 'notes' };
   if (g.pct < 30) return { w: 'Replace', k: 'rep', i: 'warn' };
   if (g.pct < 60) return { w: 'Improve', k: 'imp', i: 'up' };
@@ -282,10 +284,10 @@ function renderGear() {
     const r = lastItem && lastItem.results ? lastItem.results[pid] : null;
     const canEquip = r && (r.slot === g.slot || (r.slot === 'weapon2' && g.slot === 'weapon')) && r.verdict !== 'na' && !r.isWorn;
     det = '<h3>' + esc(SLOT_LABEL[g.slot] || g.slot) + ' <span class="gw ' + st.k + '">' + ic(st.i, 20) + st.w + '</span></h3>' +
-      '<p class="cur">' + (g.items && g.items.length ? g.items.map((x) => esc(x.name) + (x.base && x.base !== x.name ? ' <span>(' + esc(x.base) + ')</span>' : '')).join(' and ') : 'Nothing saved as worn.') + '</p>' +
+      '<p class="cur">' + (g.slot === 'ring' && (S.player.rings || []).some(Boolean) ? S.player.rings.map((x, k) => 'Ring ' + (k + 1) + ': ' + (x ? esc(x.name) + (x.base && x.base !== x.name ? ' <span>(' + esc(x.base) + ')</span>' : '') : 'empty')).join('<br>') : g.items && g.items.length ? g.items.map((x) => esc(x.name) + (x.base && x.base !== x.name ? ' <span>(' + esc(x.base) + ')</span>' : '')).join(' and ') : 'Nothing saved as worn.') + '</p>' +
       (pl ? '<p class="why">' + esc(cap(pl.why)) + (pl.want.length ? '. Look for ' + esc(pl.want.join(', ')) + '.' : '.') + '</p>' : '') +
       (wants ? '<ul class="want">' + wants + '</ul>' : '<p class="why">The guide has no target for this slot.</p>') +
-      '<div class="gbtn"><button class="go first" data-act="trade" data-slot="' + esc(g.slot) + '">Find</button>' + (canEquip ? '<button class="go" data-act="equip">' + (r.slot === 'weapon2' ? 'I have ' + esc(lastItem.name) + ' in set 2' : 'I have it on') + '</button>' : '') + '</div>';
+      '<div class="gbtn"><button class="go first" data-act="trade" data-slot="' + esc(g.slot) + '">Find</button>' + (canEquip && g.slot === 'ring' ? ringBtns(lastItem.name, r.rings, 'go') : canEquip ? '<button class="go" data-act="equip">' + (r.slot === 'weapon2' ? 'I have ' + esc(lastItem.name) + ' in set 2' : 'I have it on') + '</button>' : '') + '</div>';
   }
   const after = plan.filter((p) => p.slot !== TB.slot && p.score >= 10).slice(0, 3).map((p) => '<li>' + ic(SLOT_ICON[p.slot] || 'helmet', 24) + '<span><b>' + esc(cap(SLOT_WORD[p.slot] || p.slot)) + ':</b> ' + esc(p.why) + '</span></li>').join('') +
     (NOW.flask ? '<li>' + ic('flask', 24) + '<span>' + esc(plainOf(NOW.flask)) + '</span></li>' : '');
@@ -343,6 +345,7 @@ function tblReportShared() {
   act(Object.assign({ type: 'tableShared' }, o));
 }
 function renderTableSide() {
+  if (RAILQ) { if (S && typeof renderRailView === 'function') renderRailView(); return; }
   if (!TBLQ || !S || !S.table) return;
   tblReportShared();
   const tab = S.table.tab || 'board';

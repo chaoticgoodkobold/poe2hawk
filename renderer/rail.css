@@ -1,0 +1,349 @@
+/* Center rail layout: the icons (rail.html), a player's main screen (#rs) and the center panel (#rp).
+   1rem = 23px at 2560 wide; the smallest text is 0.92rem (21px there). Colours come from the five looks' tokens (.L-*). */
+.rv, .rv * { box-sizing: border-box; }
+.rv { font: 400 1rem/1.35 'Hanken Grotesk', 'Segoe UI', sans-serif; color: var(--ink); }
+.rv :is(h1, h2, h3, h4, p, ul) { margin: 0; padding: 0; }
+.rv .i { flex: none; display: block; }
+.rv :is(.nm > b, h1, h2, h3, h4) { font-family: var(--h), Georgia, serif !important; font-weight: 700; font-size-adjust: 0.5; letter-spacing: normal !important; text-transform: none !important; color: inherit !important; border: 0 !important; background: none !important; line-height: 1.15; }
+.rv :is(h1, h2, h3, h4)::before, .rv :is(h1, h2, h3, h4)::after { content: none !important; }
+html body .rv button:not(.gsk), html body.rv button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; box-shadow: none; text-shadow: none; text-decoration: none !important; text-transform: none; letter-spacing: normal; cursor: pointer; padding: 0; min-height: 0; text-align: left; }
+.rv button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* ---------- the icons ---------- */
+body.railbar { margin: 0; height: 100vh; overflow: hidden; background: var(--bg); }
+#bar { height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+html body.railbar #bar button { flex: 0 1 5.3rem; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; color: var(--dim); font-weight: 600; font-size: 0.96rem; line-height: 1.1; text-align: center; overflow: hidden; }
+html body.railbar.L-vellum #bar button { color: var(--ink); }
+html body.railbar #bar button:hover { color: var(--ink); background: #ffffff12; }
+html body.railbar #bar button.on { background: var(--card); color: var(--ck); }
+#bar.low button .i { width: 1.35rem; height: 1.35rem; }
+
+/* ---------- pages ---------- */
+body.railmode { margin: 0 !important; padding: 0 !important; height: 100vh; overflow: hidden !important; display: flex; flex-direction: column; }
+body.railmode > #strip { position: absolute !important; inset: 0 !important; width: auto !important; max-width: none !important; height: auto !important; padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible !important; pointer-events: none; z-index: 70; transform: none !important; animation: none !important; }
+body.railmode > #strip > *:not(.modal):not(.toast) { display: none !important; }
+body.railmode > #strip > .modal, body.railmode > #strip > .toast { pointer-events: auto; }
+body.railmode > #strip > .modal.hidden { display: none !important; }
+body.railmode > #strip > .toast { position: fixed; top: auto; bottom: 1rem; right: 1rem; max-width: calc(100vw - 2rem); white-space: normal; font-size: 1rem; padding: 0.4rem 0.8rem; pointer-events: none; }
+body.railmode .modal > .mbox { zoom: 1.35; }
+body.railpage > #strip > .modal:not(#recapBox) { display: none !important; }
+body.railmode > #captureBar { flex: none; zoom: 1.35; margin: 8px; }
+body.railpage > #ringAsk { display: none !important; }
+#rs, #rp { flex: 1 1 auto; min-height: 0; background: var(--pan); }
+.rv { --tc: var(--p1); --tink: var(--p1k); }
+.rv.p2 { --tc: var(--p2); --tink: var(--p2k); }
+.rdim { color: var(--dim); font-size: 0.96rem; }
+
+/* ---------- main screen ---------- */
+#rs { display: flex; flex-direction: column; gap: 1.1rem; padding: 1.5rem 1.56rem 1.3rem; overflow-y: auto; overflow-x: hidden; }
+#rs .nm { display: flex; align-items: baseline; gap: 0.7rem; flex-wrap: wrap; flex: none; }
+#rs .nm > b { font-size: 1.74rem; color: var(--tc) !important; line-height: 1; overflow-wrap: anywhere; }
+#rs .nm > span { color: var(--dim); }
+#rs .nm > .lvl { margin-left: auto; color: var(--ink); font-weight: 600; white-space: nowrap; }
+.rsteps { flex: none; display: flex; flex-direction: column; }
+.rfirst { display: grid; grid-template-columns: 3rem 1fr auto; gap: 1rem; align-items: center; background: var(--card); color: var(--ck); border-left: 0.43rem solid var(--tc); padding: 0.9rem 0.95rem; margin-bottom: 0.4rem; }
+#rs .rfirst h3 { font-size: 1.62rem; }
+.rfirst p { color: var(--cd); font-size: 0.96rem; line-height: 1.25; margin-top: 0.15rem !important; }
+.rfirst .tx { min-width: 0; overflow-wrap: anywhere; }
+html body #rs .rfirst :is(.go, .mini) { background: var(--tc) !important; color: var(--tink) !important; font-weight: 700; font-size: 1rem; padding: 0.55rem 1.1rem !important; white-space: nowrap; text-align: center; }
+.rline { display: flex; align-items: center; gap: 0.6rem; min-height: 2.5rem; padding-left: 1rem; }
+.rline .tx { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.3rem 0 !important; }
+.rline .tx b { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.rline .tx span { color: var(--dim); font-size: 0.96rem; white-space: nowrap; padding-right: 0.5rem; }
+html body #rs .rline button.tx:hover b { text-decoration: underline; }
+html body #rs .rline .tk { color: var(--dim); padding: 0.4rem !important; }
+html body #rs .rline .tk:hover { color: var(--ok); }
+html body #rs .rline :is(.go, .mini) { font-weight: 700; padding: 0.3rem 0.8rem !important; border: 2px solid var(--dim); }
+.struck :is(h3, p, .tx b) { text-decoration: line-through; opacity: 0.65; }
+.rmain { flex: 1 1 auto; display: grid; gap: 1.1rem 1.4rem; min-height: 0; }
+#rs.wide .rmain { grid-template-columns: minmax(0, 20.4rem) minmax(0, 1fr); min-height: 18rem; }
+#rs.tall .rmain { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(8rem, 1fr); flex: 1 0 auto; }
+#rs h4 { font-size: 1.3rem; margin-bottom: 0.5rem !important; }
+.rtree { display: flex; flex-direction: column; min-height: 0; }
+.rtree .tr { position: relative; flex: 1 1 auto; min-height: 5rem; background: var(--tree); cursor: pointer; }
+.rtree .tr canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rtree .none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
+.rtiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.43rem; }
+html body #rs .rt { position: relative; background: var(--well); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; padding: 0.55rem 0.2rem 0.5rem !important; border-bottom: 0.2rem solid #8886; text-align: center; min-width: 0; }
+html body #rs .rt b { font-weight: 600; font-size: 1rem; color: var(--ink); }
+.rt .w { font-size: 0.96rem; color: var(--dim); }
+.rt .mk { position: absolute; right: 0.2rem; top: 0.2rem; }
+.rt .mk .i { width: 0.9rem; height: 0.9rem; stroke-width: 2.6; }
+html body #rs .rt.rep { border-bottom: 0.2rem solid var(--low); } .rt.rep :is(.w, .mk) { color: var(--low); font-weight: 700; }
+html body #rs .rt:is(.imp, .empty) { border-bottom: 0.2rem dashed var(--imp); } .rt:is(.imp, .empty) :is(.w, .mk) { color: var(--imp); }
+html body #rs .rt.sel { outline: 0.14rem solid var(--tc); outline-offset: -0.14rem; }
+html body #rs .rt:hover { filter: brightness(1.25); }
+.rv { --imp: #ffd27a; } .rv.L-vellum { --imp: #744600; }
+#rs.tall .rtiles { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0.26rem; }
+html body #rs.tall .rt { padding: 0.7rem 0 0.6rem !important; } #rs.tall .rt :is(b, .w) { display: none; }
+#rs.tall .rt > .i { width: min(1.6rem, 100%); }
+#rs.wide .rt .mk { display: none; }
+.rdet { margin-top: 0.7rem; }
+.rdet .rwear { color: var(--dim); overflow-wrap: anywhere; } .rdet .rwear b { color: var(--ink); font-weight: 700; }
+.rdet .rdim { font-size: 1rem; }
+.rdet ul { list-style: none; } .rdet li { display: flex; gap: 0.5rem; padding: 0.08rem 0; color: var(--ink); }
+.rdet li i { color: var(--ok); font-style: normal; flex: none; }
+#rs.tall .rdet ul { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+html body #rs .rfind { margin-top: 0.4rem; font-weight: 700; padding: 0.3rem 1rem !important; border: 2px solid var(--tc); color: var(--ink); }
+
+/* ---------- center panel ---------- */
+#rp { display: flex; flex-direction: column; padding: 1.3rem 1.56rem 0; }
+.rhead { display: flex; align-items: center; gap: 0.7rem; flex: none; min-height: 2.35rem; margin-bottom: 0.9rem; }
+.rhead h1 { white-space: nowrap; font-size: 2.17rem; flex: 1 1 auto; min-width: 0; line-height: 1; }
+.rsw { display: flex; background: var(--well); min-width: 0; flex: 0 1 auto; }
+.rhead.two { flex-wrap: wrap; } .rhead.two .rsw { order: 3; flex: 1 0 100%; } .rhead.two .rsw button { flex: 1 1 0; }
+html body #rp .rsw button { padding: 0.45rem 0.95rem !important; font-weight: 600; color: var(--dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+html body #rp .rsw .on.c1 { background: var(--p1); color: var(--p1k); } html body #rp .rsw .on.c2 { background: var(--p2); color: var(--p2k); }
+html body #rp :is(.rx, .rback) { flex: none; width: 2.35rem; height: 2.35rem; display: grid; place-items: center; border: 2px solid var(--line); }
+html body #rp :is(.rx, .rback):hover, html body #rp .rbtn:hover { border-color: var(--ink); }
+.rback .i { transform: rotate(180deg); }
+.rchips { display: flex; flex-wrap: wrap; gap: 0.35rem; flex: none; }
+.rchips:not(:empty) { margin-bottom: 0.9rem; }
+html body #rp .rchips button, html body #rp .rold #atlas .egtab { background: var(--well) !important; color: var(--dim) !important; padding: 0.4rem 0.9rem !important; font-weight: 600; }
+html body #rp .rchips button.on, html body #rp .rold #atlas .egtab.on { background: var(--card) !important; color: var(--ck) !important; }
+.rbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-bottom: 1.2rem; margin-right: -0.8rem; padding-right: 0.8rem; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#rp h2 { font-size: 1.4rem; margin: 1.3rem 0 0.4rem !important; }
+#rp h2:first-child { margin-top: 0 !important; }
+.rrows > * { border-top: 2px solid var(--line) !important; }
+.rvrow, html body #rp .rpick { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 2.5rem; padding: 0.35rem 0 !important; }
+html body #rp .rpick { min-height: 2.9rem; }
+.rv :is(.rvrow, .rpick) > b { font-weight: 600; color: var(--ink); } .rv :is(.rvrow, .rpick) > span { color: var(--dim); text-align: right; }
+.rvrow > span { color: var(--ink) !important; } .rvrow.sm > * { font-size: 0.96rem; color: var(--dim) !important; } .rvrow.low > span { color: var(--low) !important; font-weight: 700; }
+.rvrow small { font-size: 0.92rem; color: var(--dim); font-weight: 400; }
+html body #rp .rpick:hover b { text-decoration: underline; } html body #rp .rpick.on b { color: var(--ok); }
+html body #rp .rbtn, html body #rp .rold :is(button:not(.gsk):not(.egtab):not(.lfw), .pcount button) { border: 2px solid var(--line) !important; background: none !important; color: var(--ink) !important; font-weight: 600; text-align: center; }
+html body #rp .rbtn { padding: 0.4rem 0.9rem; } html body #rp .rbtn.on { background: var(--card) !important; color: var(--ck) !important; }
+html body #rp .rbtn.main { background: var(--tc) !important; border-color: var(--tc) !important; color: var(--tink) !important; font-weight: 700; padding: 0.55rem 1.1rem; }
+.rsizes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.rnote { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.8rem !important; color: var(--low); font-weight: 600; }
+.rcapl { margin-bottom: 0.8rem !important; }
+/* gems */
+.rgem { display: grid; grid-template-columns: 2.9rem minmax(0, 1fr) auto; gap: 0.3rem 1rem; align-items: center; padding: 0.5rem 0; }
+.rgem .gi { width: 2.9rem; height: 2.9rem; } .rgem .gi :is(img, svg) { width: 100%; height: 100%; display: block; }
+html body #rp .rgem b { display: block; font-weight: 600; font-size: 1.05rem; color: var(--ink); } .rgem div > span { color: var(--dim); font-size: 0.96rem; }
+.rgem .sup { display: flex; gap: 0.35rem; }
+html body #rp .gsk { position: relative; width: 2.35rem; height: 2.35rem; min-width: 0 !important; min-height: 0 !important; border: 0 !important; border-radius: 50% !important; display: grid; place-items: center; background: var(--well) !important; padding: 0 !important; line-height: 0; cursor: pointer; overflow: visible; }
+#rp .gsk :is(img, svg) { width: 82%; height: 82%; display: block; }
+html body #rp .gsk.f { box-shadow: 0 0 0 3px var(--ok) !important; } #rp .gsk.e { outline: 3px dashed var(--dim); } #rp .gsk.e :is(img, svg) { opacity: 0.42; }
+#rp .gsk .tick { position: absolute; right: -0.22rem; bottom: -0.22rem; width: 0.87rem; height: 0.87rem; border-radius: 50%; background: var(--ok); color: #08210b; display: grid; place-items: center; font-size: 0.6rem; font-weight: 800; line-height: 1; }
+.rtip { margin: 0.6rem 0 !important; }
+/* stats */
+#rp .orbs { gap: 0.4rem; margin: 0 0 0.5rem; } #rp .orbl { font-size: 1rem; color: var(--ink); gap: 0.3rem; } #rp .orbw { font-size: 0.96rem; color: var(--dim); } #rp .orbw.low { color: var(--low); } #rp .orbw.cap { color: var(--ok); } #rp .orb-rim { fill: var(--rim); } #rp .orb-cap { stroke: var(--ok); }
+#rp .short { color: var(--low); }
+/* bosses */
+.rbhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.5rem; }
+.rbres { margin-bottom: 0.7rem !important; }
+.rbt { display: grid; gap: 0.43rem; }
+.rbt .t { display: grid; grid-template-columns: 8.2rem 1fr; background: var(--well); min-height: 5rem; }
+.rbt .d { color: #10150f; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; padding: 0.4rem; text-align: center; } html body #rp .rbt .d b { color: #10150f; font-weight: 700; } .rbt .d .i { width: 2.2rem; height: 2.2rem; }
+.rbt .x { padding: 0.6rem 1rem; display: flex; flex-direction: column; justify-content: center; gap: 0.1rem; } html body #rp .rbt .x b { font-weight: 700; color: var(--ink); } .rbt .x span { color: var(--dim); font-size: 0.96rem; }
+.rbp { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.43rem; margin: 0.43rem 0 0.7rem; } .rbp > div { background: var(--well); padding: 0.6rem 1rem; }
+html body #rp b.c1 { color: var(--p1); } html body #rp b.c2 { color: var(--p2); } .rbp .low { color: var(--low); }
+/* copied item */
+html body #rp .rin { font-size: 1.62rem; } #rp .rin.Rare { color: #ffe08a !important; } #rp .rin.Unique { color: #f0904a !important; } #rp .rin.Magic { color: #a9b6ff !important; } #rp.L-vellum .rin.Rare { color: #6a5000 !important; } #rp.L-vellum .rin.Unique { color: #8a3d0c !important; } #rp.L-vellum .rin.Magic { color: #2a3aa0 !important; }
+.rwhos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.35rem; margin: 0.8rem 0; }
+html body #rp .rwhos button { background: var(--well); padding: 0.75rem 0.95rem !important; display: flex; flex-direction: column; gap: 0.1rem; border: 3px solid transparent; }
+html body #rp .rwhos .on.c1 { border-color: var(--p1); } html body #rp .rwhos .on.c2 { border-color: var(--p2); } html body #rp .rwhos .c1 b { color: var(--p1); } html body #rp .rwhos .c2 b { color: var(--p2); } .rwhos b { font-weight: 700; overflow-wrap: anywhere; } .rwhos small { color: var(--dim); font-size: 0.92rem; }
+.rcmp { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) auto; gap: 0.6rem; align-items: baseline; padding: 0.42rem 0; border-top-width: 1px !important; }
+.rcmp i { font-style: normal; text-align: center; } html body #rp .rcmp b { font-weight: 400; font-size: 1.05rem; color: var(--ink); } .rcmp span { color: var(--dim); font-size: 0.96rem; text-align: right; }
+html body #rp .rcmp.t-key :is(i, b) { color: var(--imp); font-weight: 600; } html body #rp .rcmp.t-unused :is(i, b) { color: var(--low); } html body #rp .rcmp.t-plain b { color: var(--dim); }
+.rbut { color: var(--imp); margin-bottom: 0.6rem !important; }
+.rinfo { list-style: none; margin: 0.8rem 0 !important; color: var(--dim); font-size: 0.96rem; } .rinfo li { padding: 0.1rem 0; } .rinfo .ok { color: var(--ok); } .rinfo .no { color: var(--low); }
+.rwear1 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; margin: 1.1rem 0; } .rok { display: flex; gap: 0.4rem; align-items: center; color: var(--ok); font-weight: 700; }
+.rmoreinfo summary { cursor: pointer; color: var(--dim); } #rp .rmoreinfo h3 { font-size: 1.1rem; margin-top: 0.5rem !important; }
+
+/* ---------- parts of the old pages, shown flat and bigger (their text was 11 to 14px) ---------- */
+html body #rp .rold { position: static !important; width: auto !important; max-width: none !important; min-width: 0 !important; height: auto !important; max-height: none !important; padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; display: block !important; overflow: visible !important; color: var(--ink) !important; animation: none !important; transform: none !important; zoom: var(--oz, 1.6); --text: var(--ink); --gold: var(--tc); --gold-hi: var(--ink); --edge2: var(--line); }
+html body #rp .rold:empty { display: none !important; }
+html body #rp .rold :is(section, .mbox, .stagebar, .now, .sec-body) { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; margin: 0 !important; width: auto !important; max-width: none !important; max-height: none !important; outline: 0 !important; color: var(--ink) !important; overflow: visible !important; clip-path: none !important; }
+html body #rp .rold > section + section { padding-top: 20px !important; }
+html body #rp .rold section { display: block !important; } html body #rp .rold section.hidden { display: none !important; }
+html body #rp .rold section > .sec-body { display: block !important; }
+html body #rp .rold section > h3 { font-size: 17px !important; margin: 0 0 6px !important; cursor: default; color: var(--ink) !important; display: block; }
+html body #rp .rold :is(.dim, .note, .sl, .asmeta, .egmeta) { color: var(--dim) !important; }
+html body #rp .rold > *:not(.hidden) { max-width: 100%; }
+html body #rp .rold .mbox { font-size: 13.5px; } html body #rp .rold .mbox > .mt, html body #rp .rold .mbtns :is([data-act="charClose"], [data-act="lfClose"], [data-act="checkClose"], [data-act="settingsClose"], [data-act="changeCancel"]) { display: none !important; }
+html body #rp .rold :is(input[type="text"], textarea, select) { background: var(--well) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; max-width: 100%; }
+html body #rp .rold .srow:has(#themeRow), html body #rp .rold .srow:has(#lookRow), html body #rp .rold .srow:has(#scaleIn), html body #rp .rold .srow:has(#setCompact), html body #rp .rold .srow:has(#setTv), html body #rp .rold .strip-only, html body #rp .rold #modeBtn, html body #rp .rold [data-act="modeRail"], html body #rp .rold footer label { display: none !important; }
+html body #rp .rold footer { display: block !important; background: none !important; border: 0 !important; margin-top: 12px; } html body #rp .rold footer .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+html body #rp .rold .pcount { display: flex !important; gap: 6px; margin-top: 10px; }
+html body #rp .rold .pcount button.on { background: var(--card) !important; color: var(--ck) !important; }
+html body #rp .rold :is(button:not(.gsk):not(.egtab):not(.lfw)) { padding: 4px 10px !important; border-radius: 0 !important; }
+html body #rp .rold #atlas .egtab { border: 0 !important; border-radius: 0 !important; font-size: 12.5px; padding: 4px 9px !important; } html body #rp .rold #atlas .egtab .dim { color: inherit !important; opacity: 0.8; }
+html body #rp .rold :is(#atlas .egbody, #ascend .asbody) { grid-template-columns: 1fr !important; }
+/* one text size in them, so nothing is small: 13.3px times --oz is 0.92rem */
+html body #rp:not(.pg-tree[data-sub=""]) .rold *:not(.gsk):not(.gsk *):not(svg *):not(h3):not(h3 *) { font-size: 13.3px !important; line-height: 1.4; }
+html body #rp .rold .cgrid { grid-template-columns: 1fr !important; }
+html body #rp .rold .curl { flex-wrap: wrap; } html body #rp .rold .mbox * { max-width: 100%; overflow-wrap: break-word; } html body #rp .rold .mbox select { min-width: 0; flex-shrink: 1; }
+html body #rp .rold section > h3 * { font-size: 13.3px !important; } html body #rp .rold .stagebar button { font-size: 1rem !important; }
+html body #rp .rold .mbox :is(.srow, .setrow, .rrow) { flex-wrap: wrap; } html body #rp .rold .mbox input[type="text"] { min-width: 0; flex: 1 1 8em; width: auto; }
+/* the whole tree fills the panel */
+#rp[data-sub=""].pg-tree .rbody { display: flex; flex-direction: column; overflow: hidden; }
+html body #rp[data-sub=""].pg-tree .rold { zoom: 1; flex: 1 1 auto; min-height: 0; display: flex !important; flex-direction: column; }
+html body #rp[data-sub=""].pg-tree .rcust { display: none; }
+#rp .treewrap { position: relative; flex: 1 1 auto; min-height: 0; }
+html body #rp .treewrap #tree { position: absolute; inset: 0; width: 100% !important; height: 100% !important; min-height: 0 !important; max-height: none !important; background: var(--tree) !important; border: 0 !important; border-radius: 0 !important; }
+html body #rp .treewrap #treeInset { display: none !important; }
+html body #rp .treewrap .treefit { font-size: 0.96rem !important; padding: 0.3rem 0.8rem !important; background: var(--well) !important; }
+#rp .treewrap .treetip { font-size: 0.96rem; max-width: 22rem; }
+html body #rp #treeFoot { flex: none; font-size: 0.96rem; padding: 0.5rem 0 0; color: var(--ink); } #rp #treeFoot * { font-size: 0.96rem !important; } #rp #treeFoot .tf-n b { font-size: 1.6rem !important; color: var(--tc) !important; } #rp #treeFoot .tf-t > b { font-size: 1.1rem !important; } #rp #treeFoot .tf-note { display: none; }
+#rp .stagebar { flex: none; } html body #rp .stagebar .phase { display: flex !important; align-items: center; gap: 0.6rem; margin: 0.5rem 0 0; background: none !important; border: 0 !important; padding: 0 !important; } html body #rp .stagebar #phaseName { font-size: 1rem !important; flex: 0 1 auto; } html body #rp .stagebar #phaseNote { display: none; }
+html body #rp.pg-gems .stagebar { zoom: calc(1 / var(--oz, 1.6)); }
+html body #rp #atlas .eglab { font-size: 11.8px; }
+/* very narrow (small monitor with big text and a tab open): words first, then buttons and notes under them */
+.slim .rfirst { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.7rem 0.8rem; } .slim .rfirst > .i { display: none; } #rs.slim .rfirst h3 { font-size: 1.3rem; } .slim .rfirst :is(.go, .mini) { justify-self: start; }
+.slim .rline { padding-left: 0; } .slim .rline .tx { flex-wrap: wrap; gap: 0 0.6rem; } .slim .rline .tx b { flex: 1 1 60%; } .slim .rline .tx span { flex: 1 1 100%; white-space: normal; padding-left: 2rem; }
+#rs.slim { padding: 1rem 0.9rem 0.8rem; gap: 0.8rem; } #rs.slim .rt .mk { display: none; } #rs.slim .nm > b { font-size: 1.5rem; }
+#rp.slim { padding-left: 1rem; padding-right: 1rem; } #rp.slim .rhead h1 { font-size: 1.6rem; }
+.slim .rgem { grid-template-columns: 2.9rem minmax(0, 1fr); } .slim .rgem .sup { grid-column: 1 / -1; flex-wrap: wrap; }
+.slim .rbt .t { grid-template-columns: 6.4rem 1fr; }
+.rhead.two .rsw button { white-space: normal !important; overflow-wrap: anywhere; }
+html body #rp.pg-gems:not(#x) .rold .stagebar * { font-size: 1rem !important; }
+html body #rs .rline .tx b, html body #rs .rdet .rwear b { color: var(--ink); }
+html body #rp :is(.rvrow, .rpick) > b { color: var(--ink); } html body #rp .rvrow.sm > b { color: var(--dim) !important; } html body #rp .rpick.on > b { color: var(--ok); }
+html body #rp:not(#x) .rold > section + section { padding-top: 20px !important; }
+html body #rp .rold :is(.lfrow, .cfix, .curbuild, .presetbox, .charc, .chcard, .pcount) { background: none !important; border-radius: 0 !important; border-color: var(--line) !important; }
+html body #rp .rold .syn-h[data-c] { color: var(--ink) !important; }
+html body #rp .rold .ccard { background: none !important; border-radius: 0 !important; }
+html body #rp .rold #lfBody .lfws:not(#x) > *:not(.lfsw) { padding: 2px 8px !important; border: 1px solid var(--line) !important; background: none !important; color: var(--ink) !important; cursor: pointer; }
+html body #rp .rold #lfBody .lfws:not(#x) > *:not(.lfsw).on { background: var(--tc) !important; color: var(--tink) !important; }
+
+
+/* ================= Round sockets (Jan 1 2027) =================
+   Three shapes only: a round socket, a pill, and plain text on the background. Every look has the same shapes and sizes;
+   only these tokens change. --s1/--s2 socket fill, --si its icon, --sr its rim, --rail the strip, --pan2 the open panel,
+   --hair thin lines, --mid the "improve" rim, --pb the main screen's plain colour (behind names on the tree). */
+.rv { --s1: #3a302a; --s2: #0d0a09; --si: #f3e6cb; --sr: #6f5d41; --rail: #1c1815; --pan2: #332b26; --hair: #4a423b; --mid: #ffd27d; --pb: #29231f; --glow: #ffd27d66; --lb: var(--pb); }
+.rv.L-frost { --s1: #1b5a73; --s2: #03131b; --si: #eefaff; --sr: #3d7d95; --rail: #04161f; --pan2: #0e3a4d; --hair: #1f5468; --pb: #0a2c3d; }
+.rv.L-ember { --s1: #6b2c12; --s2: #0c0504; --si: #f8e8d8; --sr: #7a4024; --rail: #140a07; --pan2: #35180e; --hair: #5a2f1c; --pb: #22100a; }
+.rv.L-vaal { --s1: #1f5a48; --s2: #061410; --si: #f7f0d8; --sr: #8a7226; --rail: #07130f; --pan2: #174536; --hair: #2b5f4e; --pb: #12392e; }
+.rv.L-vellum { --s1: #fff6dc; --s2: #d8c392; --si: #2b1c0e; --sr: #8a6930; --rail: #d2bb88; --pan2: #f3e6c4; --hair: #c9b27d; --mid: #8f5200; --pb: #ead9b2; --glow: #0000; }
+#rp.rv { background: var(--pan2); --lb: var(--pan2); } #rp.rv.duo { border-right: 0.35rem solid var(--rail); }
+html body.railbar { background: var(--rail); }
+
+/* the socket: put it on an svg.i, or on a span that holds one */
+html body.railbar #bar button .i, .rfirst > .i, #rs .rt > .i, .rbt .d .i, .rch .csk {
+  box-sizing: border-box; border-radius: 50%; color: var(--si); background: radial-gradient(circle at 38% 28%, var(--s1), var(--s2) 72%);
+  box-shadow: 0 0 0 0.174rem var(--rm, var(--sr)), 0 0 0 0.26rem var(--s2), 0 0.17rem 0.43rem #0009; }
+.rv.L-vellum :is(.rfirst > .i, .rt > .i, .rch .csk), html body.railbar.L-vellum #bar button .i { box-shadow: 0 0 0 0.174rem var(--rm, var(--sr)), 0 0 0 0.26rem var(--s2), 0 0.17rem 0.43rem #5c452766; }
+
+/* pills */
+html body .rv button:not(.gsk):not(.rt):not(.tx):not(.rpick):not(.tk), html body.railmode .mbox button, html body.railmode #captureBar button, html body.railmode #ringAsk button { border-radius: 99px !important; }
+html body .rv button:not(.gsk):focus-visible, html body.railmode button:focus-visible { outline: 3px solid var(--ink, #f3e6cb); outline-offset: 3px; }
+html body #rs .tx:focus-visible, html body #rp .rpick:focus-visible { border-radius: 1rem; }
+html body.railmode .mbox { border-radius: 1.2rem !important; } html body.railmode .toast { border-radius: 99px !important; } html body.railmode #captureBar, html body.railmode #ringAsk { border-radius: 1.4rem !important; }
+
+/* rail */
+#bar { gap: 0.35rem; }
+html body.railbar #bar button { flex: 0 1 5.4rem; gap: 0.5rem; overflow: visible; border-radius: 1.2rem !important; }
+html body.railbar #bar button .i { width: 3.04rem; height: 3.04rem; padding: 0.7rem; }
+html body.railbar #bar button:hover { background: none; } html body.railbar #bar button:hover .i { filter: brightness(1.25); } html body.railbar.L-vellum #bar button:hover .i { filter: brightness(1.06); }
+html body.railbar #bar button.on { background: none; color: var(--ink); }
+html body.railbar #bar button.on .i { background: var(--card); color: var(--ck); box-shadow: 0 0 0 0.174rem var(--mid), 0 0 1.13rem var(--glow); }
+html body.railbar.L-vellum #bar button.on .i { background: #2b1c0e; color: #fbf3dc; box-shadow: 0 0 0 0.174rem #8a3d0a; }
+html body.railbar #bar button:focus-visible { outline: none; } html body.railbar #bar button:focus-visible .i { outline: 3px solid var(--ink); outline-offset: 0.4rem; }
+#bar.low { gap: 0.2rem; } html body.railbar #bar.low button { gap: 0.35rem; } html body.railbar #bar.low button .i { width: 2.3rem; height: 2.3rem; padding: 0.5rem; }
+
+/* next steps */
+.rfirst { grid-template-columns: 4.2rem minmax(0, 1fr) auto; gap: 0.87rem; border-left: 0; border-radius: 2.6rem; padding: 0.7rem 1.13rem 0.7rem 0.7rem; box-shadow: inset 0 0 0 0.13rem #b79d72; }
+.rfirst.none { grid-template-columns: 1fr; padding: 1rem 1.6rem; } .rfirst.none > span { display: none; }
+.rfirst > .i { width: 3.83rem; height: 3.83rem; padding: 0.83rem; margin-left: 0.15rem; --rm: var(--tc); }
+html body #rs .rfirst :is(.go, .mini) { min-height: 2.5rem; padding: 0 1.13rem !important; display: grid; place-items: center; }
+html body #rs .rline :is(.go, .mini) { border-color: var(--sr); } html body #rs .rline .tk { border-radius: 50%; min-width: 2.1rem; min-height: 2.1rem; display: grid; place-items: center; }
+
+/* gear */
+#rs .rtiles { gap: 0.6rem 0.43rem; }
+html body #rs .rt, html body #rs .rt.rep, html body #rs .rt:is(.imp, .empty) { background: none; border: 0; gap: 0.1rem; padding: 0.35rem 0 0.1rem !important; }
+#rs .rt > .i { width: 3.65rem; height: 3.65rem; padding: 0.83rem; margin-bottom: 0.45rem; }
+#rs .rt.rep { --rm: var(--low); } #rs .rt:is(.imp, .empty) { --rm: var(--mid); }
+html body #rs .rt.sel { outline: 0; } html body #rs .rt.sel > .i { box-shadow: 0 0 0 0.174rem var(--rm, var(--sr)), 0 0 0 0.26rem var(--s2), 0 0 0 0.39rem var(--tc); }
+html body #rs .rt:hover { filter: none; } html body #rs .rt:hover > .i { filter: brightness(1.25); } html body #rs.L-vellum .rt:hover > .i { filter: brightness(1.06); }
+html body #rs .rt:focus-visible { outline: none; } html body #rs .rt:focus-visible > .i { outline: 3px solid var(--ink); outline-offset: 0.5rem; }
+html body #rs.tall .rtiles { gap: 0.2rem; padding: 0 0.1rem; } html body #rs.tall .rt { padding: 0.45rem 0 !important; min-height: 3.3rem; }
+#rs.tall .rt > .i { width: min(2.52rem, calc(100% - 0.55rem)); height: auto; aspect-ratio: 1; padding: min(0.56rem, 20%); margin: 0; }
+#rs.tall .rt .mk { right: -0.15rem; top: -0.1rem; background: var(--pb); border-radius: 50%; padding: 0.13rem; }
+html body #rs .rfind { border-color: var(--tc); padding: 0.35rem 1.2rem !important; min-height: 2.1rem; }
+#rs.snug.wide .rt > .i { width: 2.6rem; height: 2.6rem; padding: 0.55rem; margin-bottom: 0.3rem; } #rs.snug.wide .rtiles { gap: 0.2rem; } #rs.snug { gap: 0.8rem; padding-top: 1.1rem; }
+
+/* close-up tree: no box, fades out at its edges */
+.rtree .tr { background: none; } html body #rs .rtree .tr canvas { background: none !important; border: 0; box-shadow: none; -webkit-mask-image: radial-gradient(farthest-side, #000 62%, #0000 100%); mask-image: radial-gradient(farthest-side, #000 62%, #0000 100%); }
+
+/* center panel */
+html body #rp :is(.rx, .rback) { border-radius: 50% !important; border-color: var(--sr); }
+.rsw { background: var(--well); border-radius: 2rem; padding: 0.22rem; box-shadow: 0 0 0 2px var(--sr); } .rhead.two .rsw { margin-top: 0.4rem; }
+html body #rp .rsw button { padding: 0.35rem 0.95rem !important; } html body #rp .rsw .on { font-weight: 700; }
+#rp.L-vellum .rsw { background: #e0cc9a; }
+.rchips { gap: 0.43rem; padding: 2px; }
+html body #rp .rchips button, html body #rp .rold #atlas .egtab { background: none !important; color: var(--dim) !important; box-shadow: inset 0 0 0 2px var(--sr) !important; border-radius: 99px !important; min-height: 2.1rem; }
+html body #rp .rold #atlas .egtab { min-height: 0; padding: 5px 11px !important; box-shadow: inset 0 0 0 1.25px var(--sr) !important; }
+html body #rp .rchips button.on, html body #rp .rold #atlas .egtab.on { background: var(--card) !important; color: var(--ck) !important; box-shadow: none !important; }
+html body #rp .rbtn, html body #rp .rold :is(button:not(.gsk):not(.egtab):not(.lfw), .pcount button) { border-color: var(--sr) !important; border-radius: 99px !important; }
+html body #rp .rbtn { min-height: 2.1rem; padding: 0.3rem 1.1rem; } html body #rp .rbtn.main { min-height: 2.5rem; }
+html body #rp .rbtn:disabled { cursor: default; }
+html body #rp .rold :is(button:not(.gsk):not(.egtab):not(.lfw)) { padding: 4px 13px !important; }
+.rrows > *, html body #rp .rrows > * { border-top-color: var(--hair) !important; } .rrows > *:first-child, html body #rp .rrows > *:first-child { border-top-color: #0000 !important; }
+
+/* pages scroll, with a slim bar, and fade at the bottom while there is more */
+.rbody { scrollbar-width: auto; scrollbar-color: auto; }
+.rbody::-webkit-scrollbar { width: 0.45rem; } .rbody::-webkit-scrollbar-track { background: none; } .rbody::-webkit-scrollbar-thumb { background: var(--sr); border-radius: 99px; }
+.rbody.fades { -webkit-mask: linear-gradient(#000, #000) right / 0.6rem 100% no-repeat, linear-gradient(#000 calc(100% - 4.5rem), #0000) left / calc(100% - 0.6rem) 100% no-repeat; mask: linear-gradient(#000, #000) right / 0.6rem 100% no-repeat, linear-gradient(#000 calc(100% - 4.5rem), #0000) left / calc(100% - 0.6rem) 100% no-repeat; }
+#rp .rbody { padding-left: 0.35rem; margin-left: -0.35rem; }
+
+/* bosses */
+.rbt { gap: 0.6rem; margin: 0.9rem 0 1.1rem; }
+.rbt .t { background: none; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 0.9rem; min-height: 4.4rem; align-items: center; }
+.rbt .d { background: none; padding: 0; } .rbt .d .i { width: 3.48rem; height: 3.48rem; padding: 0.78rem; color: #111; background: var(--d); box-shadow: 0 0 0 0.174rem #0e0c0b, 0 0 0 0.26rem var(--d); }
+.rbt .x { padding: 0; } .rbt .x p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.6rem; }
+.dl { font-style: normal; font-weight: 700; font-size: 0.92rem; color: #111; background: var(--d); border-radius: 99px; padding: 0.05rem 0.65rem; }
+.rbp { gap: 0.4rem; } .rbp > div, html body #rp .rwhos button { background: var(--well); border-radius: 2.1rem !important; padding: 0.65rem 1.25rem !important; }
+#rp.L-vellum :is(.rbp > div, .rwhos button) { background: #e0cc9a !important; }
+
+/* characters */
+.rchl { margin-top: 0.5rem; }
+.rch { display: grid; grid-template-columns: 3.65rem minmax(0, 1fr); gap: 0 1rem; padding: 0.95rem 0.3rem 1.05rem; border-top: 2px solid var(--hair); } .rch:first-child { border-top-color: #0000; }
+.rch.p1 { --rm: var(--p1); --c: var(--p1); --k: var(--p1k); } .rch.p2 { --rm: var(--p2); --c: var(--p2); --k: var(--p2k); }
+.rch .csk { grid-row: 1 / span 3; width: 3.3rem; height: 3.3rem; display: grid; place-items: center; } .rch .csk .i { width: 1.85rem; height: 1.85rem; }
+.rch .cn { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; } html body #rp .rch h3 { font-size: 1.3rem; color: var(--c, var(--ink)) !important; }
+.ctg { font-style: normal; font-weight: 700; font-size: 0.92rem; border-radius: 99px; padding: 0.05rem 0.7rem; background: var(--c); color: var(--k); } .ctg.plain { background: none; color: var(--dim); font-weight: 400; padding: 0; }
+.rch .cp { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; } .rch .cp .rbtn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim) !important; } html body #rp .rch .cp .rbtn.on { color: var(--ck) !important; border-color: var(--card) !important; }
+.rcbt { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+
+/* parts of the old pages */
+html body #rp .rold :is(input[type="text"], select) { border-radius: 99px !important; padding: 4px 11px !important; border-color: var(--sr) !important; background-color: var(--well) !important; } html body #rp .rold textarea { border-radius: 16px !important; padding: 9px 13px !important; border-color: var(--sr) !important; }
+#rp.L-vellum .rold :is(input[type="text"], select, textarea) { background-color: #e0cc9a !important; }
+html body #rp .rold :is(.lfrow, .cfix, .curbuild, .presetbox, .charc, .chcard, .pcount):not(#x) { border: 0 !important; border-top: 1px solid var(--hair) !important; padding: 10px 0 !important; margin: 0 !important; } html body #rp .rold .curbuild:not(#x), html body #rp .rold .cfix:not(#x) { border-top: 0 !important; }
+html body #rp .rold input[type="checkbox"], html body #rp .rold .qrow .box, html body #rp .rold .gsrow .box, html body #rp .rold .tick .box { border-radius: 50% !important; }
+html body #rp .rold input[type="checkbox"] { appearance: none; width: 15px; height: 15px; border: 1.5px solid var(--dim); background: none; flex: none; display: inline-grid; place-items: center; cursor: pointer; }
+html body #rp .rold input[type="checkbox"]:checked { background: radial-gradient(circle, var(--ok) 48%, #0000 54%); border-color: var(--ok); }
+html body #rp .rold .qrow.done .box { background: var(--ok) !important; border-color: var(--ok) !important; }
+html body #rp .rold .syn-ic { border-radius: 50% !important; width: 36px; height: 36px; box-shadow: 0 0 0 1.5px var(--pan2), 0 0 0 3px var(--sc); margin: 3px; } html body #rp .rold .syn-ic svg { width: 21px; height: 21px; }
+html body #rp .rold .synbadge { border-radius: 99px !important; padding: 1px 10px !important; }
+html body #rp .treewrap #tree { background: none !important; } html body #rp .treewrap .treefit { border-radius: 99px !important; }
+html body #rp .rold :is(.egshot, .egmap, .egart):not(#x), html body #rp .rold #ascend .asmap { border-radius: 18px !important; }
+.slim .rfirst { border-radius: 1.6rem; padding: 0.8rem 1.1rem; }
+.slim .rbt .t { grid-template-columns: 3.9rem minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) { .rv *, body.railbar * { animation: none !important; transition: none !important; } }
+html body #rp .treewrap #tree { box-shadow: none !important; }
+html body #rp .rold .newtag, html body #rp .rold .tag, html body #rp .rold .badge { border-radius: 99px !important; }
+.rgem .sup { gap: 0.5rem; padding-right: 0.25rem; }
+/* Atlas and Ascendancy: the picture keeps its own dark card, rounded; the lists sit on the panel like every other page */
+html body #rp .rold :is(.egpic, .aspic):not(#x) { border: 0 !important; border-radius: 20px !important; } html body #rp .rold :is(.egimg, .egshot):not(#x) { border-radius: 14px !important; }
+html body #rp .rold :is(.aslist li, .asside > .asmeta, .eglist li):not(#x) { background: none !important; box-shadow: none !important; border-bottom: 1px solid var(--hair) !important; color: var(--ink) !important; border-radius: 0 !important; } html body #rp .rold .asside > .asmeta:not(#x) { border: 0 !important; }
+html body #rp .rold :is(.aslist, .eglist) li:last-child:not(#x) { border-bottom: 0 !important; }
+html body #rp .rold :is(.asx b, .egn > b):not(#x) { color: var(--ink) !important; } html body #rp .rold :is(.asst, .asmeta, li.done .asx b):not(#x) { color: var(--dim) !important; }
+html body #rp .rold :is(.aspick, .egpick, .egk):not(#x) { color: var(--imp) !important; } html body #rp .rold .aspick.none:not(#x) { color: var(--low) !important; }
+html body #rp .rold .aslist .ask:not(#x) { border-color: var(--sr); color: var(--ink) !important; } html body #rp .rold .aslist li.done .ask:not(#x) { background: var(--ok); border-color: var(--ok); color: var(--pan2) !important; } html body #rp .rold .aslist li.nx .ask:not(#x) { background: var(--card); border-color: var(--mid); color: var(--ck) !important; }
+html body #rp .rold :is(.asnx, .astie, .egtag, .new):not(#x) { border-radius: 99px !important; padding: 1px 8px !important; }
+html body #rp .rold :is(.asnote, .egnote):not(#x) { background: none !important; border-left: 0 !important; padding: 4px 0 !important; color: var(--dim) !important; }
+/* cream on cream does not show on the vellum: the active one is dark there, like the selected socket */
+html body #rp.L-vellum .rchips button.on, html body #rp.L-vellum .rold #atlas .egtab.on, html body #rp.L-vellum .rbtn.on, html body #rp.L-vellum .rch .cp .rbtn.on, html body #rp.L-vellum .rold .pcount button.on { background: #2b1c0e !important; color: #fbf3dc !important; border-color: #2b1c0e !important; }
+html body #rp.L-vellum .gsk .tick { color: #fff; }
+html body #rp .rold .egpic :is(.eglegend, .eglegend *):not(#x) { color: #cfc2a6 !important; }
+html body #rp .rold .qrow.done:not(#x) { opacity: 1 !important; } html body #rp .rold .qrow.done .qa:not(#x), html body #rp .rold .gone:not(#x) { opacity: 1 !important; color: var(--dim) !important; }
+html body #rp .rold :is(.warn, .cg.bad):not(#x) { color: var(--low) !important; }
+#rp.L-vaal { --low: #ffa59d; }
+#rs.tall.notree .rmain { grid-template-rows: auto; }
+/* a newer version is out */
+.rupd { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem 0.9rem; flex: none; color: var(--ink); } .rupd b { color: var(--ink); }
+html body #rs .rupd .rbtn { min-height: 2.1rem; padding: 0.3rem 1.1rem; border: 2px solid var(--sr) !important; border-radius: 99px !important; background: var(--card) !important; color: var(--ck) !important; font-weight: 600; cursor: pointer; }
+html body.railmode #ringAsk#ringAsk#ringAsk button { border-radius: 99px !important; padding: 8px 16px !important; }

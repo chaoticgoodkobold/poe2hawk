@@ -37,6 +37,8 @@ const DASH_BG = '#121117';
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
+const rail = require('./src/rail'); // center rail layout: what is open and the view sizes
+
 // ---------- persistent state ----------
 const statePath = () => path.join(app.getPath('userData'), 'state.json');
 const DEFAULT_STATE = {
@@ -58,7 +60,7 @@ function loadState() {
     state.setup = Object.assign({}, DEFAULT_STATE.setup, s.setup || {});
     state.setup.players = [0, 1].map((i) => { const sp = (Array.isArray(state.setup.players) ? state.setup.players : [])[i]; return Object.assign({ levels: {} }, sp && typeof sp === 'object' ? sp : {}, { urls: sp && Array.isArray(sp.urls) ? sp.urls.map(String) : [] }); });
     state.players = [0, 1].map((i) => Object.assign({}, DEFAULT_STATE.players[i], (s.players || [])[i] || {}));
-    if (!['strips', 'dashboard', 'table'].includes(state.mode)) state.mode = 'dashboard';
+    if (!['strips', 'dashboard', 'table', 'rail'].includes(state.mode)) state.mode = 'dashboard';
     rawState = s;
   } catch (_) {
     // first run, or a file that can't be read: keep that file, never write over it
@@ -109,6 +111,9 @@ const views = [];    // dashboard-mode WebContentsViews, one per player
 let dashWin = null;
 let midView = null;   // shared table layout: the middle view (both players)
 let barView = null;   // shared table layout: the tab bar across the top
+let railView = null;  // center rail layout: the strip of icons
+const pageViews = []; // center rail layout: the center panel, one page per player, made when first opened
+let railUi = rail.start(); // what is open in the center panel (src/rail.js)
 const tableUi = { tab: 'main' }; // shared table: which tab is open (main = Board or Route, Al's Setup choice)
 const TABLE_TABS = ['main', 'gear', 'tree', 'ascend', 'gems', 'atlas', 'bosses', 'quests', 'setup'];
 const tableMain = () => ((state.ui || {}).tableMain === 'route' ? 'route' : 'board');
@@ -538,10 +543,17 @@ function keepSheet(i, sheet, who) {
 }
 
 // ---------- resist fix finder: which worn piece to replace to fix your lowest resist ----------
+const rings = require('./src/rings');
 const RES_SLOTS = ['helmet', 'body', 'gloves', 'boots', 'belt', 'ring', 'amulet', 'offhand'];
 const SLOT_NAME = { helmet: 'helmet', body: 'body armour', gloves: 'gloves', boots: 'boots', belt: 'belt', ring: 'ring', amulet: 'amulet', offhand: 'shield or focus' };
 // Best single resist roll a drop can have around your level (rough PoE2 tiers).
 function resRollAt(level) { return level >= 74 ? 40 : level >= 63 ? 35 : level >= 50 ? 30 : level >= 37 ? 25 : level >= 26 ? 20 : level >= 14 ? 15 : 10; }
+// A worn unique that the build uses stays, unless this stage names a different unique for that slot.
+function keepUnique(it, b, want) {
+  if (!it || it.rarity !== 'Unique' || !(b.uniques || []).some((u) => u.toLowerCase() === String(it.name).toLowerCase())) return false;
+  const named = (want || []).filter((m) => /^!?U:/i.test(m)).map((m) => m.replace(/^!?U:/i, '').trim().toLowerCase());
+  return !named.length || named.includes(it.name.toLowerCase());
+}
 const itemRes = (it) => resists.sum(((it && it.mods) || []).map((m) => m.text)).res;
 function resFix(i) {
   const p = state.players[i];
@@ -556,12 +568,13 @@ function resFix(i) {
   const wc = b.weaponClasses;
   const wlist = Array.isArray(wc) ? wc : wc instanceof Set ? [...wc] : wc && typeof wc === 'object' ? Object.keys(wc).concat(Object.values(wc).map(String)) : wc ? [String(wc)] : [];
   const offhandOk = !wlist.some((w) => /two hand|bow|staff|quarterstaff|crossbow/i.test(w)) || (eq.offhand != null);
-  const cands = [];
+  const cands = [], gearNow = (b.phases[engine.phaseFor(b, p.level)] || {}).gear || {};
   for (const slot of RES_SLOTS) {
     if (slot === 'offhand' && !offhandOk) continue;
     const list = [].concat(eq[slot] || []).filter(Boolean);
     const pieces = slot === 'ring' ? [list[0], list[1]] : [list[0]];
     for (const it of pieces) {
+      if (keepUnique(it, b, gearNow[slot])) continue;
       const r = it ? itemRes(it) : { fire: 0, cold: 0, lightning: 0, chaos: 0 };
       const total = r.fire + r.cold + r.lightning;
       // best: a piece with none of this element and few resists overall; an empty slot is the easiest win
@@ -583,14 +596,20 @@ function questView() {
   });
 } // allocations count only after one of our characters shows up in the log
 
-const isDash = () => state.mode === 'dashboard' || state.mode === 'table'; // the shared table is a dashboard with a middle view
+const isDash = () => state.mode === 'dashboard' || state.mode === 'table' || state.mode === 'rail'; // the shared table and the center rail are dashboards with extra views
 const isTable = () => state.mode === 'table';
+const isRail = () => state.mode === 'rail';
+const pageMode = () => (isDash() ? 'dashboard' : state.mode); // what the pages are told: every second-monitor layout is a dashboard to them
 function wc(i) {
   const t = isDash() ? views[i] : strips[i];
   if (!t || !t.webContents || t.webContents.isDestroyed()) return null;
   return t.webContents;
 }
-function send(i, ch, payload) { const w = wc(i); if (w) w.send(ch, payload); }
+function send(i, ch, payload) {
+  const w = wc(i); if (w) w.send(ch, payload);
+  const v = isRail() && ch !== 'toast' && pageViews[i]; // messages show once, on the player's side
+  if (v && !v.webContents.isDestroyed()) v.webContents.send(ch, payload);
+}
 
 // Spirit from saved gear in weapon set 1 (the item's Spirit line, or "+N to Spirit" mods), for the Spirit budget.
 function gearSpirit(p) {
@@ -614,7 +633,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, legacyPid: p.legacyPid == null ? null : p.legacyPid, treeBefore: Array.isArray(p.treeBefore) ? p.treeBefore.length : 0, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq, gearSpirit: gearSpirit(p),
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemSlots: p.gemSlots || {}, swapTicks: p.swapTicks || {}, gemIcons: gemIconsFor(i), pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), sheet: screenRead.saneSheet(p.sheet) || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemSlots: p.gemSlots || {}, swapTicks: p.swapTicks || {}, gemIcons: gemIconsFor(i), pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), rings: rings.two(p.equipped && p.equipped.ring).map((r) => r && { name: r.name, base: r.base }), ringAsk: ringAsk && (ringAsk.i === i || ringAsk.both) ? { name: ringAsk.name, both: ringAsk.both } : null, sheet: screenRead.saneSheet(p.sheet) || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
 
@@ -663,7 +682,7 @@ function popupForItem(results) {
   results.slice(0, n).forEach((r, i) => {
     const who = BUILDS[i] ? BUILDS[i].label : 'P' + (i + 1);
     if (r.verdict === 'unique') lines.push({ kind: 'unique', tag: 'BUILD UNIQUE', text: r.slot ? r.slotLabel + ' · equip, then Ctrl+V' : '', who });
-    else if (r.verdict === 'upgrade') lines.push({ kind: 'upgrade', tag: engine.statFit.countText(r.count), text: (r.countEq ? 'equipped has ' + r.countEq.key + ' · ' : '') + (r.but ? r.why + ' · ' : '') + (r.slotLabel || '') + ' · equip, then Ctrl+V', who });
+    else if (r.verdict === 'upgrade') lines.push({ kind: 'upgrade', tag: engine.statFit.countText(r.count), text: (r.countEq ? (r.vsRing ? 'Ring ' + r.vsRing : 'equipped') + ' has ' + r.countEq.key + ' · ' : '') + (r.but ? r.why + ' · ' : '') + (r.slotLabel || '') + ' · equip, then Ctrl+V', who });
     else if (r.verdict === 'good') lines.push({ kind: 'good', tag: engine.statFit.countText(r.count), text: r.slotLabel || '', who });
   });
   showGamePopup(lines);
@@ -682,7 +701,7 @@ function gearCheck(i) {
     const val = (p.equipped || {})[slot];
     const worn = (Array.isArray(val) ? val : [val]).filter(Boolean);
     if (!worn.length) { out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: [], pct: null, target, want: (ph.gear || {})[slot] || [] }); continue; }
-    let best = null;
+    let best = null, weak = null; // weak: the worse of two rings, for the center rail's one ring slot
     for (const it of worn) {
       const r = engine.evaluate(it, b, { level: p.level, equipped: {} });
       const pct = r.pctTarget != null ? r.pctTarget : null;
@@ -700,8 +719,9 @@ function gearCheck(i) {
       const stale = savedAt != null ? p.level - savedAt >= 8 : lvGap >= 8;
       const row = { name: it.name, base: it.base, rarity: it.rarity, pct, must, wrong, old: lvGap >= 15, stale, savedAt, has, lv: it.req && it.req.level || 0, missing };
       if (!best || (pct || 0) > (best.pct || 0)) best = row;
+      if (!weak || (pct || 0) < (weak.pct || 0)) weak = row;
     }
-    out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: worn.map((x) => x.name), items: worn.map((x) => ({ name: x.name, base: x.base, rarity: x.rarity })), missing: best.missing, pct: best.pct, must: best.must, wrong: best.wrong, old: best.old, stale: best.stale, savedAt: best.savedAt, has: best.has, lv: best.lv, target, want: (ph.gear || {})[slot] || [] });
+    out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: worn.map((x) => x.name), items: worn.map((x) => ({ name: x.name, base: x.base, rarity: x.rarity })), missing: best.missing, pct: best.pct, must: best.must, wrong: best.wrong, old: best.old, stale: best.stale, savedAt: best.savedAt, has: best.has, lv: best.lv, target, keep: worn.every((x) => keepUnique(x, b, (ph.gear || {})[slot])) && (slot !== 'ring' || worn.length > 1), want: (ph.gear || {})[slot] || [], weak: slot === 'ring' ? (worn.length < 2 ? { empty: true } : { name: weak.name, base: weak.base, pct: weak.pct, missing: weak.missing }) : null });
   }
   return out;
 }
@@ -718,11 +738,11 @@ function buildLinks(i) {
 }
 
 function push(i) {
-  pushMid();
-  try { const w = wc(i); if (w) w.setZoomFactor(uiState().scale); } catch (_) {}
+  pushMid(); pushRail();
+  try { const w = wc(i); if (w) w.setZoomFactor(uiState().scale); const v = isRail() && pageViews[i]; if (v && !v.webContents.isDestroyed()) v.webContents.setZoomFactor(uiState().scale); } catch (_) {}
   send(i, 'state', {
     pid: i, build: BUILDS[i], player: playerView(i), zone, logStatus, compact: compactNow(),
-    interact: isDash() ? true : interact, mode: isTable() ? 'dashboard' : state.mode, table: isTable() ? { tab: tableUi.tab === 'main' ? tableMain() : tableUi.tab, main: tableMain(), scale: tableScale() } : null,
+    interact: isDash() ? true : interact, mode: pageMode(), rail: isRail() ? railState() : null, table: isTable() ? { tab: tableUi.tab === 'main' ? tableMain() : tableUi.tab, main: tableMain(), scale: tableScale() } : null,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
     partner: partnerView(i),
     hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false, lf: lfView() }, filterStatus), egTicks: state.egTicks || {}, ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
@@ -765,6 +785,46 @@ function midState() {
   const deaths = players.reduce((a, pl) => { try { return a + statsView(pl.pid).deathsSession; } catch (_) { return a; } }, 0);
   return { mid: true, zone, sessionStart: st && st.sessionStart, deaths, players, item, tab: tableUi.tab === 'main' ? tableMain() : tableUi.tab, main: tableMain(), ui: uiState(), quests: questView() };
 }
+// ---------- center rail: the icons, and the panel between the two sides ----------
+// What every view needs: what is open, and both players in short (names for the switch, resists for Bosses).
+function railState() {
+  const n = visibleCount(), players = [];
+  for (let i = 0; i < n; i++) {
+    const b = BUILDS[i], p = state.players[i]; if (!b || !p) continue;
+    let res = null; try { res = resView(i).final.now; } catch (_) {}
+    players.push({ pid: i, name: p.charName || 'P' + (i + 1), cls: b.ascendancy || b.className, level: p.level, res });
+  }
+  return Object.assign({}, railUi, { pages: rail.PAGES, main: rail.CHOICES.main, players, view: railPid(), key: state.hotkeys[rail.CHOICES.cycleKey] || '', loot: loot.on, ww: dashWin && !dashWin.isDestroyed() ? dashWin.getContentSize()[0] : 2560, ilvl: (lastItem && lastItem.itemLevel) || null });
+}
+function railPid() { return rail.viewPid(railUi, visibleCount(), state.players.map((p) => p.level)); }
+let railTimer = null;
+function pushRail() {
+  if (!isRail()) return;
+  clearTimeout(railTimer);
+  railTimer = setTimeout(() => {
+    if (!railView || railView.webContents.isDestroyed()) return;
+    try { railView.webContents.setZoomFactor(uiState().scale); } catch (_) {}
+    railView.webContents.send('state', Object.assign(railState(), { ui: uiState() }));
+  }, 30);
+}
+function setRail(next) { if (!isRail() || next === railUi) return; railUi = next; layoutViews(); pushAll(); }
+function makePage(i) {
+  const v = new WebContentsView({ webPreferences: webPrefs() });
+  v.setBackgroundColor(DASH_BG);
+  dashWin.contentView.addChildView(v);
+  v.webContents.loadFile(PAGE, { query: { pid: String(i), mode: 'dashboard', rail: 'page' } });
+  v.webContents.on('did-finish-load', () => { push(i); if (lastEval) v.webContents.send('item', lastEval); });
+  pageViews[i] = v;
+}
+function layoutRail() {
+  const [w, h] = dashWin.getContentSize();
+  const L = rail.layout(w, h, views.length, rail.isOpen(railUi), uiState().scale);
+  views.forEach((v, i) => v && v.setBounds(L.sides[i]));
+  if (railView) railView.setBounds(L.rail);
+  const show = L.panel ? railPid() : -1;
+  if (show >= 0 && !pageViews[show]) makePage(show);
+  pageViews.forEach((v, i) => v && v.setBounds(i === show ? L.panel : { x: 0, y: 0, width: 0, height: 0 }));
+}
 function setTableUi(o) { Object.assign(tableUi, o); layoutViews(); pushAll(); pushMid(); }
 // Route map: one level scale for both rows, from a little below the lower character to just past the last marker.
 function tableScale() {
@@ -789,7 +849,7 @@ if (HEADLESS) {
   try { require('electron').dialog.showErrorBox = () => {}; } catch (_) {}
 }
 const webPrefs = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true });
-const pageQuery = (i) => ({ query: Object.assign({ pid: String(i), mode: isTable() ? 'dashboard' : state.mode }, isTable() ? { table: '1' } : {}) });
+const pageQuery = (i) => ({ query: Object.assign({ pid: String(i), mode: pageMode() }, isTable() ? { table: '1' } : isRail() ? { rail: 'side' } : {}) });
 const PAGE = path.join(__dirname, 'renderer', 'strip.html');
 
 // ---------- strips layout ----------
@@ -827,6 +887,7 @@ function pickDashDisplay() {
 
 function layoutViews() {
   if (!dashWin || dashWin.isDestroyed()) return;
+  if (isRail()) { layoutRail(); return; }
   const [w, h] = dashWin.getContentSize();
   if (isTable() && midView) {
     const hide = { x: 0, y: 0, width: 0, height: 0 };
@@ -888,6 +949,13 @@ function createDashboard() {
     barView.webContents.loadFile(path.join(__dirname, 'renderer', 'table.html'), { query: { bar: '1' } });
     barView.webContents.on('did-finish-load', pushMid);
   }
+  if (isRail()) {
+    railView = new WebContentsView({ webPreferences: webPrefs() });
+    railView.setBackgroundColor(DASH_BG);
+    dashWin.contentView.addChildView(railView);
+    railView.webContents.loadFile(path.join(__dirname, 'renderer', 'rail.html'));
+    railView.webContents.on('did-finish-load', pushRail);
+  }
   layoutViews();
   dashWin.on('resize', layoutViews);
   if (HEADLESS) { dashWin.setSkipTaskbar(true); dashWin.setFocusable(false); dashWin.setContentSize(b.width, b.height); dashWin.setPosition(-30000, -30000); dashWin.showInactive(); dashWin.setPosition(-30000, -30000); }
@@ -907,7 +975,7 @@ function createDashboard() {
   dashWin.on('maximize', remember);
   dashWin.on('unmaximize', remember);
   dashWin.on('close', remember);
-  dashWin.on('closed', () => { dashWin = null; midView = null; barView = null; views.length = 0; if (!switching) app.quit(); });
+  dashWin.on('closed', () => { dashWin = null; midView = null; barView = null; railView = null; pageViews.length = 0; views.length = 0; if (!switching) app.quit(); });
 }
 
 // ---------- mode switching ----------
@@ -925,6 +993,7 @@ function teardown() {
   if (dashWin && !dashWin.isDestroyed()) dashWin.destroy();
   dashWin = null;
   midView = null; barView = null; tableUi.tab = 'main';
+  railView = null; pageViews.length = 0; railUi = rail.start();
   views.length = 0;
   switching = false;
 }
@@ -1033,6 +1102,7 @@ function registerHotkeys() {
   // compact combat mode: Alt+Home flips between the one-line bar and the full panel until the next area
   tryReg(hk.compact || 'Alt+Home', () => { compactForce = compactNow() ? 'full' : 'compact'; pushAll(); });
   tryReg(hk.collapse, () => {
+    if (isRail() && rail.CHOICES.cycleKey === 'collapse') { setRail(rail.cycle(railUi)); return; } // center rail: next tab
     if (isDash()) return;
     const all = state.players.every((p) => p.collapsed);
     state.players.forEach((p) => { p.collapsed = !all; });
@@ -1141,7 +1211,7 @@ function nextCapture() {
 }
 function captureSkip(slot) {
   if (!capture) return;
-  for (const s of slot === 'ring' ? ['ring', 'ring2'] : [slot]) { capture.slots.add(s); capture.skipped.add(s); }
+  capture.slots.add(slot); capture.skipped.add(slot);
   capture.last = Date.now();
   const i = capture.i, need = captureNeeded(i);
   if (need.every((s) => capture.slots.has(s))) { captureStop('All gear saved for ' + BUILDS[i].label + '. Build check and upgrade advice now use it.'); return; }
@@ -1155,18 +1225,28 @@ function captureStop(msg) {
   saveState(); pushAll();
   if (msg) send(i, 'toast', { text: msg });
 }
-function captureItem(item) {
+// Both ring slots are full and nobody said which: the overlay asks with two buttons. A new copy or two minutes drops the question.
+let ringAsk = null;
+// both: show it on both players' sides, so the side you tap also says who wears it (a plain Ctrl+V used to guess the player).
+function askRing(i, item, both) {
+  ringAsk = { i, both: !!both && visibleCount() > 1, raw: item.raw, name: item.name };
+  clearTimeout(askRing.t); askRing.t = setTimeout(() => { ringAsk = null; pushAll(); }, 120000);
+  pushAll();
+  BUILDS.forEach((_, k) => { if (k === i || ringAsk.both) send(k, 'toast', { text: 'Both ring slots are full: pick Ring 1 or Ring 2' }); });
+}
+function captureItem(item, ring) {
   const i = capture.i, p = state.players[i], b = BUILDS[i];
   const slot = engine.slotFor(item, b);
   if (!slot) { send(i, 'toast', { text: item.name + ': not a slot this build uses' }); return; }
   capture.last = Date.now();
+  let label = engine.SLOT_LABEL[slot] || slot;
   if (slot === 'ring') {
-    const cur = Array.isArray(p.equipped.ring) ? p.equipped.ring.filter(Boolean) : [];
-    const fresh = capture.slots.has('ring') ? cur.filter((r) => r.raw !== item.raw) : [];
-    if (!fresh.some((r) => r.raw === item.raw)) fresh.push(item);
-    p.equipped.ring = fresh.slice(-2);
-    capture.slots.add(p.equipped.ring.length > 1 ? 'ring2' : 'ring');
-    if (p.equipped.ring.length > 1) capture.slots.add('ring');
+    const k = ring ? ring - 1 : rings.auto(p.equipped.ring, item);
+    if (k < 0) { askRing(i, item); return; }
+    p.equipped.ring = rings.put(p.equipped.ring, item, k);
+    capture.slots.add(k ? 'ring2' : 'ring');
+    label = 'Ring ' + (k + 1);
+    ringAsk = null;
   } else {
     p.equipped[slot] = item;
     capture.slots.add(slot === 'weapon3' ? 'weapon' : slot);
@@ -1179,32 +1259,29 @@ function captureItem(item) {
   pushAll(); // refresh the checklist and gear rows right away
   if (lastItem && lastItem.raw === item.raw) resendItem(); // the card says it is saved
   if (done >= need.length) { captureStop('All gear saved for ' + b.label + '. Build check and upgrade advice now use it.'); return; }
-  send(i, 'toast', { text: 'Saved as worn: ' + (engine.SLOT_LABEL[slot] || slot) + ' (' + done + ' of ' + need.length + ')' });
+  send(i, 'toast', { text: 'Saved as worn: ' + label + ' (' + done + ' of ' + need.length + ')' });
 }
 setInterval(() => { if (capture && Date.now() - capture.last > 120000) captureStop('Gear capture stopped after 2 idle minutes'); }, 10000);
 
-// Save the last copied item as worn for player i. Returns the slot, or null.
-function equipLast(i) {
+// Save the last copied item as worn for player i (ring: 1 or 2, or left out). Returns what it was saved as, 'ask' when a ring needs a slot picked, or null.
+function equipLast(i, ring, both) {
   if (!lastItem || !lastEval) return null;
   const p = state.players[i];
   const r = engine.evaluate(lastItem, BUILDS[i], p);
   if (!r || !r.slot) return null;
-  recap.upgrades++;
+  let label = engine.SLOT_LABEL[r.slot] || r.slot;
   if (r.slot === 'ring') {
-    const cur = Array.isArray(p.equipped.ring) ? p.equipped.ring.filter(Boolean).filter((x) => x.raw !== lastItem.raw) : [];
-    if (cur.length < 2) cur.push(lastItem);
-    else {
-      // replace the ring the comparison said it beats (R1 or R2), else the weaker one
-      const ri = r.ringCmp ? r.ringCmp.findIndex((c) => c.replace) : -1;
-      const s = cur.map((it) => (engine.scoreItem(it, BUILDS[i]) || { total: 0 }).total);
-      cur[ri >= 0 ? ri : s[0] <= s[1] ? 0 : 1] = lastItem;
-    }
-    p.equipped.ring = cur;
+    const k = ring ? ring - 1 : rings.auto(p.equipped.ring, lastItem);
+    if (k < 0) { askRing(i, lastItem, both); return 'ask'; }
+    p.equipped.ring = rings.put(p.equipped.ring, lastItem, k);
+    label = 'Ring ' + (k + 1);
+    ringAsk = null;
   } else p.equipped[r.slot] = lastItem;
+  recap.upgrades++;
   p.wornAt = Object.assign({}, p.wornAt || {}, { [r.slot]: p.level });
   // Re-evaluate the shown item against the new baseline for both players.
   resendItem();
-  return r.slot;
+  return label;
 }
 function resendItem() {
   if (!lastItem || !lastEval) return;
@@ -1233,10 +1310,11 @@ function saveWornKey(other) {
   if (other && !capture && visibleCount() > 1) i = i === 0 ? 1 : 0;
   if (i < 0 || i >= visibleCount()) { BUILDS.forEach((_, k) => send(k, 'toast', { text: lastItem.name + ': neither build uses this slot' })); return; }
   if (capture && capture.i === i) { captureItem(lastItem); return; }
-  const slot = equipLast(i);
+  const slot = equipLast(i, 0, !other);
+  if (slot === 'ask') return;
   if (!slot) { send(i, 'toast', { text: lastItem.name + ': not a slot ' + BUILDS[i].label + ' uses' }); return; }
   saveState(); pushAll();
-  const msg = 'Saved as worn for ' + BUILDS[i].label + ' (' + (state.players[i].charName || BUILDS[i].className) + '): ' + (engine.SLOT_LABEL[slot] || slot) + (visibleCount() > 1 ? '. Wrong player? Ctrl+Shift+V' : '');
+  const msg = 'Saved as worn for ' + BUILDS[i].label + ' (' + (state.players[i].charName || BUILDS[i].className) + '): ' + slot + (visibleCount() > 1 ? '. Wrong player? Ctrl+Shift+V' : '');
   BUILDS.forEach((_, k) => send(k, 'toast', { text: msg }));
 }
 
@@ -1261,10 +1339,13 @@ function readClipboardInner(manual) {
 }
 function showCopied(item) {
   lastItem = item;
+  if (ringAsk && ringAsk.raw !== item.raw) { ringAsk = null; pushAll(); }
   const results = BUILDS.map((b, i) => engine.evaluate(item, b, state.players[i]));
   lastEval = { at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, itemClass: item.itemClass, results };
   if (loot.on) lootAdd(item, results);
   if (!/Gem/i.test(item.itemClass)) popupForItem(results);
+  // center rail: the comparison opens over whatever tab was up (not for gems, and not while saving worn gear)
+  if (isRail() && !capture && !/Gem/i.test(item.itemClass || '')) { const who = wornTarget(item); setRail(rail.item(railUi, who < 0 ? railUi.itemPid : who)); pushAll(); }
   BUILDS.forEach((_, i) => send(i, 'item', lastEval));
   pushMid();
 }
@@ -1539,8 +1620,19 @@ ipcMain.on('action', (e, a) => {
       break;
     }
     case 'collapse': p.collapsed = !p.collapsed; break;
-    case 'equip': if (!equipLast(i)) return; break;
-    case 'unequip': delete p.equipped[a.slot]; break;
+    case 'equip': {
+      const ring = a.ring === 1 || a.ring === 2 ? a.ring : 0;
+      if (a.name && (!lastItem || lastItem.name !== a.name)) return; // a newer item was copied since that button was drawn
+      if (capture && capture.i === i && lastItem) { captureItem(lastItem, ring); return; }
+      const got = equipLast(i, ring);
+      if (!got || got === 'ask') return;
+      break;
+    }
+    case 'ringCancel': ringAsk = null; break;
+    case 'unequip': {
+      if (a.slot === 'ring' && (a.ring === 1 || a.ring === 2)) { const l = rings.two(p.equipped.ring); l[a.ring - 1] = null; if (l.some(Boolean)) { p.equipped.ring = l; break; } }
+      delete p.equipped[a.slot]; break;
+    }
     case 'quest': {
       const q = questView().find((x) => x.key === a.key);
       if (!q) return;
@@ -1590,7 +1682,7 @@ ipcMain.on('action', (e, a) => {
       if (a.tv != null) state.ui.tv = !!a.tv;
       if (a.popup != null) state.ui.popup = !!a.popup;
       if (a.alpha) state.ui.alpha = Math.min(1, Math.max(0.5, +a.alpha));
-      saveState(); pushAll(); return;
+      saveState(); if (isRail()) layoutViews(); pushAll(); return;
     }
     case 'pin': {
       p.pins = (p.pins || []).filter((x) => !(x.k === a.k && String(x.id) === String(a.id)));
@@ -1657,6 +1749,10 @@ ipcMain.on('action', (e, a) => {
     case 'logPath': state.logPath = String(a.value || '').trim(); saveState(); startLog(); return;
     case 'mode': setMode(a.value); return;
     case 'tableTab': { const t = a.tab === 'board' || a.tab === 'route' ? 'main' : a.tab; if (TABLE_TABS.includes(t)) setTableUi({ tab: t }); return; }
+    case 'railOpen': setRail(rail.open(railUi, String(a.page || ''), { pid: a.who, sub: a.sub, keep: !!a.keep })); return;
+    case 'railSub': setRail(rail.sub(railUi, a.sub ? String(a.sub) : null)); return;
+    case 'railClose': setRail(rail.close(railUi)); return;
+    case 'railPlayer': if (a.who === 0 || a.who === 1) setRail(rail.player(railUi, a.who)); return;
     case 'tableMain': state.ui = Object.assign({}, state.ui || {}, { tableMain: a.value === 'route' ? 'route' : 'board' }); saveState(); setTableUi({}); return;
     case 'tableShared': { // the side view's shared rows (quest, atlas, boss) for the middle
       tableShared[i] = { quest: String(a.quest || '').slice(0, 200), atlas: String(a.atlas || '').slice(0, 200), atlasCount: String(a.atlasCount || '').slice(0, 20), boss: String(a.boss || '').slice(0, 80), questTag: String(a.questTag || '').slice(0, 30), res: a.res && typeof a.res === 'object' ? { fire: +a.res.fire || 0, cold: +a.res.cold || 0, lightning: +a.res.lightning || 0, chaos: +a.res.chaos || 0 } : null };
@@ -1716,6 +1812,7 @@ function updateTray() {
     { type: 'separator' },
     { label: 'Layout: dashboard (second monitor)', type: 'radio', checked: state.mode === 'dashboard', click: () => setMode('dashboard') },
     { label: 'Layout: shared table (second monitor)', type: 'radio', checked: state.mode === 'table', click: () => setMode('table') },
+    { label: 'Layout: center rail (second monitor)', type: 'radio', checked: state.mode === 'rail', click: () => setMode('rail') },
     { label: 'Layout: strips over the game', type: 'radio', checked: !dash, click: () => setMode('strips') },
     { type: 'separator' }
   ];
@@ -2487,7 +2584,7 @@ ipcMain.handle('setup:save', (_e, { setup, charNames, mode }) => {
     else if (tag) used.add(tag);
   });
   state.setup = { count, players: want.map((w) => w.sp) };
-  if (mode === 'strips' || mode === 'dashboard') state.mode = mode;
+  if (['strips', 'dashboard', 'table', 'rail'].includes(mode)) state.mode = mode;
   want.forEach((w, k) => {
     if (k >= count) { fillSlot(k, null, w.key, w.levels); return; }
     fillSlot(k, w.id && state.chars[w.id] ? w.id : null, w.key, w.levels);

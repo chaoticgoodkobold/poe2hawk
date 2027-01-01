@@ -3,6 +3,7 @@
 const QS = new URLSearchParams(location.search);
 const pid = Number(QS.get('pid') || 0);
 const DASH = QS.get('mode') === 'dashboard';
+const RAILQ = QS.get('rail'); // center rail layout: 'side' = a player's main screen, 'page' = the center panel (see railside.js)
 if (DASH) document.body.classList.add('dash');
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -113,6 +114,7 @@ document.addEventListener('click', (e) => {
     else { b.dataset.armed = '1'; b.textContent = 'Click again to clear all passives'; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = 'Clear passives'; } }, 4000); }
   }
   else if (a === 'quit') act({ type: 'quit' });
+  else if (a === 'modeRail') act({ type: 'mode', value: 'rail' });
   else if (a === 'mode') act({ type: 'mode', value: DASH ? 'strips' : 'dashboard' });
   else if (a === 'variant') act({ type: 'variant', key: b.dataset.key });
   else if (a === 'refreshGuides') act({ type: 'refreshGuides' });
@@ -185,8 +187,9 @@ document.addEventListener('click', (e) => {
   else if (a === 'scanGems') act({ type: 'scanGems' });
   else if (a === 'gemsBulk') act({ type: 'gemsBulk', names: (b.dataset.names || '').split('|').filter(Boolean) });
   else if (a === 'copy') { const v = (S.build.vendor || [])[+b.dataset.i]; if (v) act({ type: 'copy', text: v.text, label: 'vendor search (' + v.label + ')' }); }
-  else if (a === 'equip') act({ type: 'equip' });
-  else if (a === 'unequip') act({ type: 'unequip', slot: b.dataset.slot });
+  else if (a === 'equip') act({ type: 'equip', ring: +b.dataset.ring || 0, name: b.dataset.name });
+  else if (a === 'ringCancel') act({ type: 'ringCancel' });
+  else if (a === 'unequip') act({ type: 'unequip', slot: b.dataset.slot, ring: +b.dataset.ring || 0 });
   else if (a === 'prev' || a === 'next') {
     const n = S.build.phases.length;
     const cur = viewIdx == null ? S.phaseIdx : viewIdx;
@@ -260,6 +263,7 @@ function spiritHave() {
   return { v, how: 'quests and saved gear, estimate' };
 }
 function renderSpirit(b, ph, gemRows, lv, maxGl, GL, GP) {
+  NOW.spirit = null;
   const el = $('rotation'); if (!el || !window.SPIRIT_COST) return;
   const gi = (g) => (b.gemInfo || {})[g];
   const AR = ((window.ARMY || {})[b.presetId] || {})[String(ph.name).replace(/\s*\(.*$/, '')] || {};
@@ -285,6 +289,7 @@ function renderSpirit(b, ph, gemRows, lv, maxGl, GL, GP) {
   const drop = []; let left = short;
   for (const r of rows.filter((x) => x.cost).sort((x, y) => rank(y.g) - rank(x.g))) { if (left <= 0) break; drop.push(r); left -= r.cost; }
   const unknown = rows.filter((r) => r.cost == null);
+  NOW.spirit = { need, have: H.v, how: H.how, short, unknown: unknown.length, drop: drop.map((r) => r.g), rows }; // center rail Stats
   el.insertAdjacentHTML('beforeend', '<div class="gprio spb' + (short > 0 ? ' short' : '') + '"><span class="rk">Spirit</span> needs <b>' + need + '</b>' + (unknown.length ? '+' : '') + ' of <b>' + H.v + '</b> <span class="dim">(' + H.how + ')</span>' +
     (short > 0 ? ' \u00b7 <span class="warn">short ' + short + ': drop ' + drop.map((r) => esc(r.g)).join(', ') + ' first</span>' : ' \u00b7 fits') + '</div>' +
     '<details class="rotfull spfull"' + (SP_OPEN ? ' open' : '') + '><summary>What uses Spirit</summary><ol>' + rows.map((r) => '<li><b>' + esc(r.g) + '</b>: ' + (r.cost == null ? '<span class="dim">cost not in the game data, check in game</span>' : r.cost + (r.note ? ' <span class="dim">(' + esc(r.note) + ')</span>' : '')) + '</li>').join('') +
@@ -511,8 +516,9 @@ function render() {
   renderGemShop(b, idx, lv, gemRows);
   renderStats();
   applyUi();
-  if (S.lastRecap && !recapShown) { recapShown = true; showRecap(S.lastRecap, true); }
-  else if (pid === 0 && S.ui && !S.ui.tourDone && tourIdx < 0 && !tourStarted) { tourStarted = true; setTimeout(() => tourStep(0), 1200); }
+  if (RAILQ === 'page' || (RAILQ && pid > 0)) { /* shown once, on the first player's side */ }
+  else if (S.lastRecap && !recapShown) { recapShown = true; showRecap(S.lastRecap, true); }
+  else if (pid === 0 && !RAILQ && S.ui && !S.ui.tourDone && tourIdx < 0 && !tourStarted) { tourStarted = true; setTimeout(() => tourStep(0), 1200); }
   addHints();
   if (!$('checkBox').classList.contains('hidden')) renderCheck();
   if (!$('settingsBox').classList.contains('hidden')) renderSettings();
@@ -556,7 +562,9 @@ function render() {
       if (items.length && pct != null) return miss.has(raw) ? '<span class="gmiss">' + txt + '</span>' : '<span class="ghave">' + txt + '</span>';
       return m.startsWith('!') ? '<span class="must">' + txt + '</span>' : txt;
     }).join(', ');
-    const worn = items.length
+    const RG = slot === 'ring' && p.rings && p.rings.some(Boolean) ? p.rings : null;
+    const worn = RG ? RG.map((x, k) => '<span class="dim">Ring ' + (k + 1) + '</span> ' + (x ? '<b class="gname">' + esc(x.name) + '</b>' + (x.base && x.base !== x.name ? ' <span class="dim">' + esc(x.base) + '</span>' : '') + '<span class="x" data-act="unequip" data-slot="ring" data-ring="' + (k + 1) + '" title="Clear ring ' + (k + 1) + '">x</span>' : '<span class="dim">empty</span>')).join('<br>')
+      : items.length
       ? items.map((x) => '<b class="gname">' + esc(x.name) + '</b>' + (x.base && x.base !== x.name ? ' <span class="dim">' + esc(x.base) + '</span>' : '')).join(' · ') +
         '<span class="x" data-act="unequip" data-slot="' + slot + '" title="Clear">x</span>'
       : '<span class="dim">nothing saved</span>';
@@ -881,7 +889,7 @@ function renderTree(b, idx) {
   const nk = tv.routeNow.list.map((o) => o.n).join(',') || nextNodes().join(',');
   // first time on a stage: frame the next points; after that the zoom never changes, and the view only glides over
   // when the next point is off screen
-  if (nk && nk !== tv.nextKey) {
+  if (nk && nk !== tv.nextKey && RAILQ !== 'page') { // the center rail's Full tree keeps the whole tree in view
     const first = tv.nextKey == null && !tv.user;
     tv.nextKey = nk;
     setTimeout(() => (first ? focusNext(true) : panToNext()), 300);
@@ -985,16 +993,17 @@ function focusNext(auto) {
 // stay on top), the notable as an octagon with a ring, names next to each point. Light looks use the want color.
 let ROUTE_FS = 1; // route numbers and names scale up on the shared table board (bigger text there)
 function drawRoute(ctx, w, h, P, R) {
-  const F = ROUTE_FS;
+  const F = RAILQ === 'page' ? Math.max(1, (parseFloat(document.documentElement.style.fontSize) || 23) / 14) : ROUTE_FS;
   const look = document.body.dataset.look || 'classic';
-  const light = look === 'vellum' || look === 'comic';
-  const line = light ? P.want : '#fffbe9', numC = light ? P.gfill : '#1b1405';
+  const light = look === 'vellum' || look === 'comic', rail = !!P.rail;
+  const fam = rail ? '"Hanken Grotesk", "Segoe UI", sans-serif' : 'Segoe UI, sans-serif';
+  const line = rail && light ? P.ltext : light ? P.want : '#fffbe9', numC = light ? P.gfill : '#1b1405';
   const hexa = (c, a) => { const m = /^#(..)(..)(..)$/.exec(c); return m ? 'rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',' + a + ')' : c; };
   const glow = P.taken && P.taken[0] === '#' ? P.taken : '#e3a54a';
   if (R.edges.length) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const [lw, a] of [[26, 0.1], [18, 0.14], [12, 0.22]]) { ctx.lineWidth = lw; ctx.strokeStyle = hexa(glow, light ? a * 1.3 : a); ctx.beginPath(); for (const [a0, b0] of R.edges) edgePath(ctx, a0, b0, w, h); ctx.stroke(); }
-    ctx.lineWidth = 5; ctx.strokeStyle = line; ctx.beginPath(); for (const [a0, b0] of R.edges) edgePath(ctx, a0, b0, w, h); ctx.stroke();
+    for (const [lw, a] of rail ? [] : [[26, 0.1], [18, 0.14], [12, 0.22]]) { ctx.lineWidth = lw; ctx.strokeStyle = hexa(glow, light ? a * 1.3 : a); ctx.beginPath(); for (const [a0, b0] of R.edges) edgePath(ctx, a0, b0, w, h); ctx.stroke(); }
+    ctx.lineWidth = P.closeup > 1 ? 8 : 5; ctx.strokeStyle = line; ctx.beginPath(); for (const [a0, b0] of R.edges) edgePath(ctx, a0, b0, w, h); ctx.stroke();
   }
   const pt = (n) => toScreen(TREE.nodes[n][0], TREE.nodes[n][1], w, h);
   const oct = (x, y, r) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); };
@@ -1003,9 +1012,10 @@ function drawRoute(ctx, w, h, P, R) {
     const [x, y] = pt(o.n); if (x < -30 || y < -30 || x > w + 30 || y > h + 30) return;
     const last = o.big;
     const r = (last ? (few ? 14 : 18) : (few ? 9.5 : 12)) * F;
-    if (last) { for (const [k, a] of [[1.9, 0.12], [1.55, 0.2], [1.25, 0.3]]) { ctx.beginPath(); ctx.arc(x, y, r * k, 0, 7); ctx.fillStyle = hexa(glow, a); ctx.fill(); } oct(x, y, r); ctx.fillStyle = line; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = glow; ctx.stroke(); }
+    if (last && rail) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = line; ctx.fill(); } // round, like the sockets
+    else if (last) { for (const [k, a] of [[1.9, 0.12], [1.55, 0.2], [1.25, 0.3]]) { ctx.beginPath(); ctx.arc(x, y, r * k, 0, 7); ctx.fillStyle = hexa(glow, a); ctx.fill(); } oct(x, y, r); ctx.fillStyle = line; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = glow; ctx.stroke(); }
     else { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = line; ctx.fill(); }
-    ctx.fillStyle = numC; ctx.font = '700 ' + Math.round(((last ? 18 : 14) - (few ? 4 : 0)) * F) + 'px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(o.i), x, y + 1);
+    ctx.fillStyle = numC; ctx.font = '700 ' + Math.round(((last ? 18 : 14) - (few ? 4 : 0)) * F) + 'px ' + fam; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(o.i), x, y + 1);
   });
   // names: route points small, the notable big and bold; each label takes the free side (right, left, below, above)
   ctx.textAlign = 'left';
@@ -1015,15 +1025,15 @@ function drawRoute(ctx, w, h, P, R) {
   [...R.list].sort((a2, b2) => (b2.big ? 1 : 0) - (a2.big ? 1 : 0)).forEach((o) => {
     const [x, y] = pt(o.n); if (x < 0 || y < 0 || x > w || y > h) return;
     const big = o.big; const fs = Math.round((big ? 17 : 13) * F);
-    ctx.font = (big ? '700 ' : '400 ') + fs + 'px Segoe UI, sans-serif';
+    ctx.font = (big ? '700 ' : '400 ') + fs + 'px ' + fam;
     const tw = ctx.measureText(o.label).width + 8, th = fs + 6, r = (big ? 24 : 15) * F;
     const cands = [[x + r, y - th / 2], [x - r - tw, y - th / 2], [x - tw / 2, y + r], [x - tw / 2, y - r - th], [x + r, y + r * 0.4], [x - r - tw, y + r * 0.4], [x + r, y - r - th * 0.6], [x - r - tw, y - r - th * 0.6]]
       .filter(([bx, by]) => bx >= 2 && by >= 2 && bx + tw <= w - 2 && by + th <= h - 2);
     if (!cands.length) return;
-    let best = cands[0], bs = 1e12; for (const c2 of cands) { const sc = hit([c2[0], c2[1], c2[0] + tw, c2[1] + th]); if (sc < bs) { bs = sc; best = c2; } }
+    let best = cands[0], bs = 1e12; for (const c2 of cands) { const sc = hit([c2[0], c2[1], c2[0] + tw, c2[1] + th]) + (P.closeup > 1 ? 4000 * Math.max(0, Math.hypot(Math.max(Math.abs(c2[0] - w / 2), Math.abs(c2[0] + tw - w / 2)) / (w / 2), (c2[1] + th / 2 - h / 2) / (h / 2)) - 0.7) : 0); if (sc < bs) { bs = sc; best = c2; } }
     if (!big && bs > 120) return; // a small label that would cover a number is left out (hover still names it)
     const [bx, by] = best; boxes.push([bx, by, bx + tw, by + th]);
-    ctx.fillStyle = P.lbg; ctx.fillRect(bx, by, tw, th);
+    ctx.fillStyle = P.lbg; if (rail) { ctx.beginPath(); ctx.roundRect(bx, by, tw, th, th / 2); ctx.fill(); } else ctx.fillRect(bx, by, tw, th);
     ctx.fillStyle = big ? (light ? P.ltext : '#fffbe9') : P.ltext; ctx.textBaseline = 'middle'; ctx.fillText(o.label, bx + 4, by + th / 2);
   });
   if (F !== 1) return; // board tree (shared table): no inset or footer
@@ -1138,22 +1148,23 @@ function drawTree(id) {
   if (!w) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const P = treePal(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e3a54a');
+  const P = RAILQ && typeof railPal === 'function' ? railPal() : treePal(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e3a54a');
+  const Z = P.closeup = RAILQ === 'side' ? 1.7 : 1; // thicker lines in the center rail's close-up
   const accent = P.taken;
   const N = TREE.nodes;
   const takenOrStart = (n) => tv.taken.has(n) || n === tv.start;
   const guideOrStart = (n) => tv.guide.has(n) || n === tv.start;
   const allEdges = TREE.edges.concat(TREE.startEdges || []);
   // 1. every edge, faint
-  ctx.lineWidth = 1; ctx.strokeStyle = P.edge; ctx.beginPath();
+  ctx.lineWidth = Z; ctx.strokeStyle = P.edge; ctx.beginPath();
   for (const [a, b] of TREE.edges) edgePath(ctx, a, b, w, h);
   ctx.stroke();
   // 2. guide path still to take
-  ctx.lineWidth = 2; ctx.strokeStyle = P.want; ctx.globalAlpha = P.want === accent ? 0.45 : 0.8; ctx.setLineDash([5, 4]); ctx.beginPath();
+  ctx.lineWidth = 2 * Z; ctx.strokeStyle = P.want; ctx.globalAlpha = P.want === accent ? 0.45 : 0.8; ctx.setLineDash([5, 4]); ctx.beginPath();
   for (const [a, b] of allEdges) if (guideOrStart(a) && guideOrStart(b) && !(takenOrStart(a) && takenOrStart(b))) edgePath(ctx, a, b, w, h);
   ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   // 3. taken path
-  ctx.lineWidth = 3.5; ctx.strokeStyle = accent; ctx.beginPath();
+  ctx.lineWidth = 3.5 * Z; ctx.strokeStyle = accent; ctx.beginPath();
   for (const [a, b] of allEdges) if (takenOrStart(a) && takenOrStart(b) && !(tv.off.has(a) || tv.off.has(b))) edgePath(ctx, a, b, w, h);
   ctx.stroke();
   ctx.lineWidth = 3.5; ctx.strokeStyle = RED; ctx.beginPath();
@@ -1172,7 +1183,7 @@ function drawTree(id) {
     // to refund: solid red with a red halo, so respec targets stand out
     if (taken && tv.refund.has(nid)) { ctx.fillStyle = RED; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
       ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(224,86,91,0.55)'; ctx.stroke(); continue; }
-    if (taken) { ctx.fillStyle = off ? RED : accent; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; if (k === 1 || k === 2) ctx.stroke(); }
+    if (taken) { ctx.fillStyle = off ? RED : accent; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; if ((k === 1 || k === 2) && Z === 1) ctx.stroke(); }
     else if (guide) { ctx.fillStyle = P.gfill; ctx.fill(); ctx.lineWidth = k === 1 || k === 2 ? 2.4 : 1.8; ctx.strokeStyle = P.want; ctx.stroke(); }
     else { ctx.fillStyle = k === 1 || k === 2 ? P.big : k === 3 ? P.jewel : P.node; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = P.ring; ctx.stroke(); }
   }
@@ -1181,18 +1192,27 @@ function drawTree(id) {
   const rid = new Set(R.list.map((o) => o.n));
   drawRoute(ctx, w, h, P, R);
   // 5. labels for guide and taken notables
-  ctx.font = '12px Segoe UI, sans-serif'; ctx.textBaseline = 'middle';
-  const labelled = new Set([...tv.guide, ...tv.off, ...tv.refund].filter((n) => !rid.has(n)));
+  const LF = RAILQ ? Math.round(0.92 * (parseFloat(document.documentElement.style.fontSize) || 23)) : 12; // center rail: no small text
+  ctx.font = LF + (RAILQ ? 'px "Hanken Grotesk", "Segoe UI", sans-serif' : 'px Segoe UI, sans-serif'); ctx.textBaseline = 'middle';
+  const boxes = []; if (RAILQ) for (const o of R.list) { const m = N[o.n]; if (m) { const [a, b] = toScreen(m[0], m[1], w, h); boxes.push([a - 20, b - 18, a + LF * 7, b + 18]); } }
+  const labelled = new Set([...(RAILQ ? [...tv.refund, ...tv.off] : []), ...tv.guide, ...tv.off, ...tv.refund].filter((n) => !rid.has(n)));
   for (const id of labelled) {
     const n = N[id];
     // notables always; small nodes only when they are to be refunded (so every respec target is named)
     if (!n || ((n[2] !== 1 && n[2] !== 2) && !tv.refund.has(id))) continue;
     const [x, y] = toScreen(n[0], n[1], w, h);
     if (x < 0 || x > w || y < 0 || y > h) continue;
+    if (RAILQ === 'side' && Math.hypot((x - w / 2) / (w / 2), (y - h / 2) / (h / 2)) > 0.72) continue; // in the part that fades
     const label = nodeName(id, tv.cls);
     const tw = ctx.measureText(label).width;
-    const off = Math.max(8, WORLD_R[n[2]] * tv.scale + 4);
-    ctx.fillStyle = P.lbg; ctx.fillRect(x + off, y - 8, tw + 6, 16);
+    let off = Math.max(8, WORLD_R[n[2]] * tv.scale + 4);
+    if (RAILQ && x + off + tw + 6 > w) off = -off - tw - 6; // no room on the right: put it on the left
+    if (RAILQ) { // bigger names there: leave out one that would land on another
+      const bx = [x + off, y - LF * 0.6, x + off + tw + 6, y + LF * 0.6];
+      if (boxes.some((o) => bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1])) continue;
+      boxes.push(bx);
+    }
+    ctx.fillStyle = P.lbg; if (RAILQ) { ctx.beginPath(); ctx.roundRect(x + off, y - LF * 0.67, tw + 6, LF * 1.34, LF * 0.6); ctx.fill(); } else ctx.fillRect(x + off, y - LF * 0.67, tw + 6, LF * 1.34);
     ctx.fillStyle = tv.off.has(id) || tv.refund.has(id) ? RED : tv.taken.has(id) ? P.ltext : P.lwant;
     ctx.fillText(tv.refund.has(id) ? label + ' (refund)' : label, x + off + 3, y);
   }
@@ -1554,6 +1574,7 @@ function renderFlasks(b, lv) {
   html += have.slice(0, 4).map((c) => '<div class="frow"><span class="fk">' + esc(c.name.replace(' Charm', '')) + '</span>' + esc(c.buff || '') + ' <span class="dim">· ' + esc(c.why) + '</span></div>').join('');
   if (soon.length) html += '<div class="fsub dim">Coming: ' + soon.map((c) => esc(c.name) + ' at ' + c.level).join(', ') + '</div>';
   $('flasks').innerHTML = html;
+  NOW.flaskRows = { life, mana, next: nl, charms: have.slice(0, 4), soon }; // center rail Stats
   // Now card: a newer flask base you haven't confirmed yet
   const newest = Math.max(life ? life.level : 0, mana ? mana.level : 0);
   NOW.flask = newest > 1 && newest > (S.player.flaskAck || 0)
@@ -1622,6 +1643,7 @@ if (_cls) _cls.addEventListener('click', () => charsOpen(false));
 
 // ---------- gear capture banner ----------
 function renderCapture() {
+  renderRingAsk();
   const c = S.player.capture;
   const bar = $('captureBar');
   if (!c || !c.mine) { bar.classList.add('hidden'); return; }
@@ -1632,6 +1654,18 @@ function renderCapture() {
   bar.innerHTML = '<b>Saving ' + esc(c.who) + '\'s gear</b> · hover each item you wear, <b>Ctrl+C</b> to compare, <b>Ctrl+V</b> to save it' +
     '<span class="capn">' + c.saved + ' of ' + c.need + '</span><button class="mini" data-act="captureStop">Stop</button>' +
     '<div class="capchips">' + chips + '</div>';
+}
+// Ring slots: one button for each, saying what is saved there now.
+function ringBtns(name, list, cls) {
+  return [1, 2].map((n) => '<button class="' + cls + '" data-act="equip" data-ring="' + n + '" data-name="' + esc(name) + '">Save as Ring ' + n + ' <small>' + (list && list[n - 1] ? 'replaces ' + esc(list[n - 1]) : 'empty') + '</small></button>').join('');
+}
+function renderRingAsk() {
+  let el = $('ringAsk');
+  const q = S.player.ringAsk;
+  if (!q) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'ringAsk'; document.body.appendChild(el); }
+  el.innerHTML = '<b>' + esc(q.name) + '</b><span>' + (q.both ? 'Pick the ring slot on the side of whoever wears it.' : 'Which ring slot is it in?') + '</span>' + (S.interact ? '<div>' + ringBtns(q.name, (S.player.rings || []).map((x) => x && x.name), '') + '<button data-act="ringCancel">Cancel</button></div>'
+    : '<span>Press ' + esc(S.hotkeys.interact) + ' to unlock the overlay, then pick Ring 1 or Ring 2.</span>');
 }
 const CAPTURE_BTN = '<button class="mini capbtn" data-act="captureStart" title="Save what you are wearing by copying each equipped item in game">Capture gear</button>';
 
@@ -1655,6 +1689,7 @@ function upgradePlan() {
   for (const g of G) {
     let score = 0; const why = []; const want = [];
     const has = g.has || {};
+    if (g.keep) continue; // a unique this build uses
     if (g.worn.length) {
       if (g.wrong) { score += 40; why.push('wrong base type'); }
       if (g.must) { score += 25; why.push('missing a must-have mod'); }
@@ -1940,9 +1975,9 @@ let egTree = localStorageSafe('egTree:' + pid) || 'atlas';
 function egDone(id) { return new Set(((S.egTicks || {})[id]) || []); }
 // Drawn path for the picks at positions idxs (all of them, or the ones not on a screenshot yet)
 function egDrawn(t, done, idxs) {
-  const N = idxs.map((k) => t.nodes[k]), cols = 4, gx = 110, gy = 92, ox = 58, oy = 46;
+  const N = idxs.map((k) => t.nodes[k]), cols = 4, gx = 110, gy = RAILQ ? 106 : 92, ox = 58, oy = 46;
   const pos = N.map((_, k) => { const r = Math.floor(k / cols), c = k % cols; return [ox + (r % 2 && t.ordered ? cols - 1 - c : c) * gx, oy + r * gy]; });
-  const W = ox * 2 + (cols - 1) * gx, H = oy * 2 + (Math.ceil(N.length / cols) - 1) * gy + 18;
+  const W = ox * 2 + (cols - 1) * gx, H = oy * 2 + (Math.ceil(N.length / cols) - 1) * gy + (RAILQ ? 32 : 18);
   const nx = t.ordered ? t.nodes.findIndex((x) => !done.has(x.n)) : -1;
   let g = '';
   if (t.ordered) g += '<polyline points="' + pos.map((p) => p.join(',')).join(' ') + '" fill="none" stroke="' + t.color + '" stroke-opacity="0.45" stroke-width="3"/>';
@@ -1955,6 +1990,11 @@ function egDrawn(t, done, idxs) {
     if (num === nx) g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 8) + '" fill="none" stroke="#fff3c4" stroke-width="2" class="egpulse"/>';
     g += shape + ' fill="' + fill + '" stroke="' + stroke + '" stroke-width="3"' + dash + '/>';
     g += '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" class="egnum' + (on ? ' on' : '') + '">' + (t.ordered ? num + 1 : '\u2022') + '</text>';
+    if (RAILQ) { // bigger names on two lines
+      const ls = ['']; for (const wd of x.n.split(' ')) { if (ls.length < 2 && ls[0] && (ls[0] + ' ' + wd).length > 15) ls.push(wd); else ls[ls.length - 1] = (ls[ls.length - 1] + ' ' + wd).trim(); }
+      g += ls.map((s, j) => '<text x="' + cx + '" y="' + (cy + r + 17 + j * 14) + '" text-anchor="middle" class="eglab' + (on ? ' on' : '') + '">' + esc(s) + '</text>').join('');
+      return;
+    }
     const lab = x.n.length > 24 ? x.n.slice(0, 23) + '\u2026' : x.n;
     g += '<text x="' + cx + '" y="' + (cy + r + 17) + '" text-anchor="middle" class="eglab' + (on ? ' on' : '') + '">' + esc(lab) + '</text>';
   });
@@ -2176,7 +2216,7 @@ function applyUi() {
   document.body.dataset.theme = 'gold'; // the separate colour theme is retired: the five looks carry the colours
   document.body.dataset.look = currentLook();
   document.body.dataset.pid = String(pid);
-  document.body.classList.toggle('tvmode', !!u.tv && DASH);
+  document.body.classList.toggle('tvmode', !!u.tv && DASH && !RAILQ);
   document.documentElement.style.setProperty('--strip-alpha', String(u.alpha || 0.92));
   if ($('setTv')) $('setTv').textContent = u.tv ? 'On' : 'Off';
   if ($('setCompact')) $('setCompact').textContent = u.compact !== false ? 'On' : 'Off';
@@ -2382,6 +2422,7 @@ function renderAttrs(b, ph, idx) {
     html += '<div class="attrnote"><span class="short">Short ' + shortOn.map((k) => (need(k) - HA.v[k]) + ' ' + k.toUpperCase()).join(', ') + '.</span> <span class="dim">Take attribute nodes, or gear and jewels with them.</span></div>';
     if (idx === S.phaseIdx) NOW.attr = 'Short on ' + shortOn.map((k) => '<b>' + k.toUpperCase() + '</b> ' + HA.v[k] + '/' + need(k) + (fromGems(k) ? ' <span class="dim">for level ' + G.gemLv + ' gems</span>' : '')).join(', ');
   }
+  if (idx === S.phaseIdx) NOW.attrRows = [['str', 'Strength'], ['dex', 'Dexterity'], ['int', 'Intelligence']].map(([k, l]) => ({ label: l, have: tracked ? HA.v[k] : null, need: need(k), short: shortOn.includes(k) ? need(k) - HA.v[k] : 0, gems: fromGems(k) })); // center rail Stats
   if (idx === S.phaseIdx) NOW.attrShort = shortOn.map((k) => k.toUpperCase() + ' ' + HA.v[k] + '/' + need(k));
   $('attrs').innerHTML = html;
 }
@@ -2451,7 +2492,7 @@ function renderItem(ev) {
   if (!r.hasEquipped && r.kind === 'item' && r.verdict !== 'na') info.push('No worn item saved for this slot');
   if (r.lines && r.verdict !== 'na') info.push(...r.lines);
   if (r.ringCmp && r.ringCmp.length) {
-    html += '<div class="ringcmp">' + r.ringCmp.map((c) => '<span class="' + (c.replace ? 'rep' : '') + '">vs <b>' + c.tag + '</b> ' + esc(c.name) + ' <i>\u2605 ' + c.count.key + ', + ' + c.count.useful + '</i>' + (c.replace ? ' <em>compared above</em>' : '') + '</span>').join('') + '</div>';
+    html += '<div class="ringcmp">' + r.ringCmp.map((c) => '<span class="' + (c.replace ? 'rep' : '') + '">vs <b>' + c.tag + '</b> ' + esc(c.name) + ' <i>\u2605 ' + c.count.key + ', + ' + c.count.useful + '</i>' + (c.replace || c.tag === 'Ring ' + r.wornRing ? ' <em>' + [c.tag === 'Ring ' + r.wornRing ? 'this ring' : '', c.replace ? (r.ringCmp.length > 1 ? 'your weaker ring, compared above' : 'compared above') : ''].filter(Boolean).join(', ') + '</em>' : '') + '</span>').join('') + '</div>';
   }
   const li = (t) => '<li class="' + (/^Low item level/.test(t) ? 'lvl' : /^Wrong base|Missing a must/.test(t) ? 'warnl' : '') + '">' + esc(t) + '</li>';
   if (info.length) html += '<ul class="notes">' + info.slice(0, 3).map(li).join('') + '</ul>';
@@ -2470,9 +2511,10 @@ function renderItem(ev) {
     more += '<div class="craft' + (r.craft.worth ? '' : ' no') + '"><span class="k">Craft</span><ul>' + r.craft.lines.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul></div>';
   }
   if (more) html += '<details class="carddet"' + (CARD_OPEN ? ' open' : '') + '><summary>Details</summary>' + more + '</details>';
-  if (r.isWorn) html += '<div class="equiphint">\u2713 Saved as worn' + (r.slot === 'weapon2' ? ' in weapon set 2' : '') + '</div>';
-  else if (r.slot && ['upgrade', 'unique', 'good'].includes(r.verdict)) html += '<div class="equiphint">Equipped it? Press <b>Ctrl+V</b> ' + (r.slot === 'weapon2' ? 'to save it in weapon set 2. Your main weapon stays saved.' : 'so later comparisons use it.') + '</div>';
-  if (r.slot && r.verdict !== 'na' && !r.isWorn) html += '<button class="edit-only" data-act="equip">I\'m wearing this</button>';
+  if (r.isWorn) html += '<div class="equiphint">\u2713 Saved as worn' + (r.slot === 'weapon2' ? ' in weapon set 2' : r.wornRing ? ' as Ring ' + r.wornRing : '') + '</div>';
+  else if (r.slot && ['upgrade', 'unique', 'good'].includes(r.verdict)) html += '<div class="equiphint">Equipped it? Press <b>Ctrl+V</b> ' + (r.slot === 'ring' ? (r.rings.every(Boolean) ? 'and pick Ring 1 or Ring 2.' : 'to save it in the empty ring slot.') : r.slot === 'weapon2' ? 'to save it in weapon set 2. Your main weapon stays saved.' : 'so later comparisons use it.') + '</div>';
+  if (r.slot === 'ring') html += r.isWorn ? '<button class="edit-only" data-act="equip" data-ring="' + (3 - r.wornRing) + '" data-name="' + esc(ev.name) + '">Move to Ring ' + (3 - r.wornRing) + '</button>' : ringBtns(ev.name, r.rings, 'edit-only');
+  else if (r.slot && r.verdict !== 'na' && !r.isWorn) html += '<button class="edit-only" data-act="equip">I\'m wearing this</button>';
 
   card.innerHTML = html;
   const det = card.querySelector('details.carddet');
@@ -2497,7 +2539,7 @@ window.overlay.onState((s) => {
   $('treeUndo').classList.toggle('hidden', !(s.player.treeBefore > 0));
   $('showBackup').classList.toggle('hidden', !(s.moved && s.moved.backup));
   $('treeUndo').textContent = 'Switch tree back (' + s.player.treeBefore + ' points)';
-  if (s.askChar && !charAsked && (DASH || s.interact)) charsOpen(true); // a strip over the game waits for edit mode
+  if (s.askChar && !charAsked && RAILQ !== 'page' && (DASH || s.interact)) charsOpen(true); // a strip over the game waits for edit mode
   else if (!s.askChar && charAsked) { charAsked = false; $('charBox').classList.add('hidden'); }
   if (!$('charBox').classList.contains('hidden')) renderChars();
   if ($('lfBox') && !$('lfBox').classList.contains('hidden')) renderLootFilter();
@@ -2519,7 +2561,7 @@ window.overlay.onItem((ev) => {
     const cls = r.verdict === 'unique' ? 'flash-unique' : 'flash';
     strip.classList.add(cls);
     setTimeout(() => strip.classList.remove(cls), 3500);
-    toast(r.verdict === 'unique' ? 'Build unique' : (r.slotLabel || 'Item') + ': ' + r.countText);
+    if (!RAILQ) toast(r.verdict === 'unique' ? 'Build unique' : (r.slotLabel || 'Item') + ': ' + r.countText);
   }
 });
 

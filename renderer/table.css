@@ -76,7 +76,7 @@
 
 /* ---------- side views (strip.html?table=1) ---------- */
 body.tblmode { overflow: hidden; }
-body.tblmode:not(.tblsec) > *:not(#tbl):not(#tblRoute):not(#tblGear):not(#tblGems):not(#tblMainPick):not(#toast):not(script):not(.strip) { display: none !important; }
+body.tblmode:not(.tblsec) > *:not(#tbl):not(#tblRoute):not(#tblGear):not(#tblGems):not(#tblMainPick):not(#toast):not(#ringAsk):not(script):not(.strip) { display: none !important; }
 body.tblmode:not(.tblsec) > .strip > *:not(#charBox):not(#changeBox) { display: none !important; }
 body.tblmode .modal > .mbox { zoom: 1.35; }
 body.tblmode .nm > b { cursor: pointer; }

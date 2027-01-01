@@ -314,6 +314,7 @@ function gearKey(slot) { return slot === 'ring' ? 'ring' : slot; }
 function itemLevelOf(it) { return (it && it.itemLevel) || (it && it.req && it.req.level) || 0; }
 const statFit = require('./statfit')({ stripRanges, statsFromLine });
 
+const rings = require('./rings');
 function evaluate(item, build, player) {
   const level = player.level || 1;
   const phaseIdx = phaseFor(build, level);
@@ -363,10 +364,16 @@ function evaluate(item, build, player) {
   const dps = (it) => weaponDps(it, build.dpsWeights);
   const versus = (a, b) => statFit.compare(a, b, fit, weapon, dps);
   const eq = player.equipped && player.equipped[sc.slot];
-  // compare against the weakest worn piece: the one this item gains most over
-  const worn = (Array.isArray(eq) ? eq : [eq]).filter(Boolean).slice(0, 2);
+  // Rings: compared with the weaker of the two (fewer stats the build wants, then the one this gains more over).
+  const isRing = sc.slot === 'ring';
+  const slots = isRing ? rings.two(eq) : [Array.isArray(eq) ? eq[0] : eq];
+  const worn = slots.filter(Boolean);
   const vs = worn.map((w) => versus(item, w));
-  const at = vs.length > 1 && vs[1].gain > vs[0].gain ? 1 : 0;
+  let at = 0;
+  if (worn.length > 1) {
+    const [a, b] = worn.map((w) => statFit.count(w, fit));
+    at = (b.key - a.key || b.useful - a.useful || vs[0].gain - vs[1].gain) < 0 ? 1 : 0;
+  }
   const eqItem = worn[at] || null;
   const cmp = eqItem ? vs[at] : versus(item, null);
   const wrongBase = sc.defenceFit === 'off';
@@ -386,13 +393,16 @@ function evaluate(item, build, player) {
   // Wrong defence type: better only when it wins on more than one of the stats the guide asks for.
   if (wrongBase && (verdict === 'good' || verdict === 'upgrade') && cmp.gain < 20) verdict = 'side';
 
-  // Rings: each worn ring (R1, R2 in the order saved), and which one this would replace.
-  const ringCmp = sc.slot === 'ring' && worn.length ? worn.map((w, k) => ({ tag: 'R' + (k + 1), name: w.name, count: statFit.count(w, fit), replace: w === eqItem })) : null;
+  // Rings: each worn ring (ring 1, ring 2), and which one this is compared with.
+  const ringNo = (w) => slots.indexOf(w) + 1;
+  const ringCmp = isRing && worn.length ? worn.map((w) => ({ tag: 'Ring ' + ringNo(w), name: w.name, count: statFit.count(w, fit), replace: w === eqItem })) : null;
   // When the star count points one way and the ranking the other, the card says what decided it.
   const against = eqItem && (verdict === 'upgrade' ? count.key < countEq.key : verdict === 'skip' ? count.key > countEq.key : false);
+  const vsName = (t) => isRing && eqItem ? t.replace('equipped has', 'Ring ' + ringNo(eqItem) + ' has') : t;
   const shown = {
     isWorn: worn.some((w) => w.raw && w.raw === item.raw), gain: cmp.gain, why: !eqItem ? '' : verdict === 'skip' ? statFit.reason(eqItem, item, fit, cmp.by) : statFit.reason(item, eqItem, fit, cmp.by),
-    count, countEq, countText: statFit.countText(count, countEq), usefulText: statFit.usefulText(count, countEq)
+    count, countEq, countText: vsName(statFit.countText(count, countEq)), usefulText: vsName(statFit.usefulText(count, countEq)),
+    rings: isRing ? slots.map((w) => w && w.name) : null, wornRing: isRing ? rings.find(eq, item) + 1 : 0, vsRing: isRing && eqItem ? ringNo(eqItem) : 0
   };
   shown.but = against ? (verdict === 'skip' ? 'Equipped ranks higher: ' : 'Ranks higher: ') + shown.why : '';
   // Wanted uniques

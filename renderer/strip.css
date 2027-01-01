@@ -413,3 +413,14 @@ section.gbasic #gear, .tabpane section.gbasic #gear.sec-body, body.dash.tabbed .
 .qactd > summary.qact { cursor: pointer; }
 .qactd.alldone > summary { opacity: 0.6; }
 .qrow.done .qa, .qrow.done .qn, .qrow.done .qr { opacity: 0.5; text-decoration: line-through; }
+
+/* Both ring slots full: which one? Same plain panel in every look, on top of everything. */
+#ringAsk { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 60; width: max-content; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; background: #17130e; color: #f3ead8; border: 2px solid #e8c15a; border-radius: 6px; font-size: 14px; }
+#ringAsk > b { font-size: 16px; }
+#ringAsk > div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+html body #ringAsk#ringAsk button { color: #17130e !important; background: #e8c15a !important; border: 1px solid #e8c15a !important; border-radius: 4px !important; padding: 6px 12px !important; font-size: 14px !important; text-decoration: none !important; cursor: pointer; }
+html body #ringAsk#ringAsk button[data-act="ringCancel"] { color: #f3ead8 !important; background: transparent !important; }
+#ringAsk button small, button[data-ring] small { font-weight: 400; font-size: .85em; opacity: .85; margin-left: 4px; }
+body.tblmode #ringAsk { font-size: 1.1rem; }
+body.tblmode #ringAsk > b { font-size: 1.3rem; }
+html body.tblmode #ringAsk#ringAsk button { font-size: 1.05rem !important; min-height: 2.2rem; }
