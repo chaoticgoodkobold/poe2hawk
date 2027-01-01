@@ -13,7 +13,7 @@ function draw() {
   const cur = R.item ? null : R.page;
   bar.innerHTML = R.pages.map(([id, label, icon]) => '<button role="tab" aria-selected="' + (cur === id) + '" class="' + (cur === id ? 'on' : '') + '" data-page="' + id + '">' + window.ic(icon, 44) + '<span>' + label + '</span></button>').join('');
   // low windows and big text: shorter buttons, never a hidden one
-  bar.classList.toggle('low', innerHeight / px < 7 * 5.3);
+  bar.classList.toggle('low', innerHeight / px < R.pages.length * 5.3); bar.classList.toggle('vlow', innerHeight / px < R.pages.length * 4.3);
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-page]'); if (b) window.overlay.act({ type: 'railOpen', pid: 0, page: b.dataset.page }); });
 addEventListener('resize', draw);

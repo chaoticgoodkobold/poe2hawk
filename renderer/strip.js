@@ -18,8 +18,8 @@ let itemTimer = null;
 // The item card says how many stats the build uses, never a percentage or a one-word verdict (Al, Dec 31).
 function countLine(r) { return !r ? '' : r.verdict === 'unique' ? 'Build unique' + (r.countText ? ': ' + r.countText : '') : r.verdict === 'na' ? (r.lines && r.lines[0]) || 'Not for this build' : r.countText || (r.kind === 'gem' ? 'In this build' : ''); }
 const TIER_MARK = { key: ['\u2605', 'the guide wants this here'], useful: ['+', 'your build uses this'], unsure: ['\u00b7', 'not sure'], unused: ['\u2715', 'not used by your build'], plain: ['', ''] };
-const SLOT_ORDER = ['weapon', 'offhand', 'weapon2', 'weapon3', 'quiver', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring'];
-const SLOT_LABEL = { weapon: 'Weapon', weapon2: 'Set 2', weapon3: 'Set 3', offhand: 'Off-hand', quiver: 'Quiver', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', belt: 'Belt', amulet: 'Amulet', ring: 'Rings', jewel: 'Jewel' };
+const SLOT_ORDER = ['weapon', 'offhand', 'quiver', 'weapon2', 'offhand2', 'quiver2', 'weapon3', 'offhand3', 'quiver3', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring'];
+const SLOT_LABEL = { weapon: 'Weapon', weapon2: 'Weapon II', weapon3: 'Weapon III', offhand: 'Off-hand', offhand2: 'Off-hand II', offhand3: 'Off-hand III', quiver2: 'Quiver II', quiver3: 'Quiver III', quiver: 'Quiver', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', belt: 'Belt', amulet: 'Amulet', ring: 'Rings', jewel: 'Jewel' };
 
 // ---------- collapsible sections (remembered per strip) ----------
 const secKey = (n) => (DASH ? 'dsec:' : 'sec:') + pid + ':' + n;
@@ -123,6 +123,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'gemSlot') act({ type: 'gemSlot', key: b.dataset.key });
   else if (a === 'swapTick') act({ type: 'swapTick', key: b.dataset.key });
   else if (a === 'gempick') act({ type: 'gemPick', who: b.dataset.who });
+  else if (a === 'copyReload') act({ type: 'copyReload' });
   else if (a === 'readClip') act({ type: 'readClip' });
   else if (a === 'filter') act({ type: 'filter' });
   else if (a === 'installUpdate') act({ type: 'installUpdate' });
@@ -187,7 +188,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'scanGems') act({ type: 'scanGems' });
   else if (a === 'gemsBulk') act({ type: 'gemsBulk', names: (b.dataset.names || '').split('|').filter(Boolean) });
   else if (a === 'copy') { const v = (S.build.vendor || [])[+b.dataset.i]; if (v) act({ type: 'copy', text: v.text, label: 'vendor search (' + v.label + ')' }); }
-  else if (a === 'equip') act({ type: 'equip', ring: +b.dataset.ring || 0, name: b.dataset.name });
+  else if (a === 'equip') act({ type: 'equip', ring: +b.dataset.ring || 0, set: +b.dataset.set || 0, name: b.dataset.name });
   else if (a === 'ringCancel') act({ type: 'ringCancel' });
   else if (a === 'unequip') act({ type: 'unequip', slot: b.dataset.slot, ring: +b.dataset.ring || 0 });
   else if (a === 'prev' || a === 'next') {
@@ -1659,13 +1660,22 @@ function renderCapture() {
 function ringBtns(name, list, cls) {
   return [1, 2].map((n) => '<button class="' + cls + '" data-act="equip" data-ring="' + n + '" data-name="' + esc(name) + '">Save as Ring ' + n + ' <small>' + (list && list[n - 1] ? 'replaces ' + esc(list[n - 1]) : 'empty') + '</small></button>').join('');
 }
+// Weapon slots I, II and III (III only for characters who have it): one button each. at: the slot it is saved in now, which needs no button.
+const ROMAN = ['', 'I', 'II', 'III'];
+function setBtns(name, kind, cls, at) {
+  const list = (S.player.sets || {})[kind] || [null, null], word = kind === 'off' ? 'Off-hand ' : 'Weapon ';
+  return list.map((w, k) => k + 1 === at ? '' : '<button class="' + cls + '" data-act="equip" data-set="' + (k + 1) + '" data-name="' + esc(name) + '">' + (at ? 'Move to ' : 'Save as ') + word + ROMAN[k + 1] + ' <small>' + (w ? (at ? 'swaps with ' : 'replaces ') + esc(w) : 'empty') + '</small></button>').join('');
+}
+// Where an item is saved, in words.
+const savedAs = (r) => r.wornRing ? ' as Ring ' + r.wornRing : r.wornSet ? ' as ' + (r.setKind === 'off' ? 'Off-hand ' : 'Weapon ') + ROMAN[r.wornSet] : '';
 function renderRingAsk() {
   let el = $('ringAsk');
   const q = S.player.ringAsk;
   if (!q) { if (el) el.remove(); return; }
+  const kind = q.kind === 'off' ? 'off-hand' : q.kind || 'ring';
   if (!el) { el = document.createElement('div'); el.id = 'ringAsk'; document.body.appendChild(el); }
-  el.innerHTML = '<b>' + esc(q.name) + '</b><span>' + (q.both ? 'Pick the ring slot on the side of whoever wears it.' : 'Which ring slot is it in?') + '</span>' + (S.interact ? '<div>' + ringBtns(q.name, (S.player.rings || []).map((x) => x && x.name), '') + '<button data-act="ringCancel">Cancel</button></div>'
-    : '<span>Press ' + esc(S.hotkeys.interact) + ' to unlock the overlay, then pick Ring 1 or Ring 2.</span>');
+  el.innerHTML = '<b>' + esc(q.name) + '</b><span>' + (q.both ? 'Pick the ' + kind + ' slot on the side of whoever wears it.' : 'Which ' + kind + ' slot is it in?') + '</span>' + (S.interact ? '<div>' + (q.kind === 'ring' ? ringBtns(q.name, (S.player.rings || []).map((x) => x && x.name), '') : setBtns(q.name, q.kind, '')) + '<button data-act="ringCancel">Cancel</button></div>'
+    : '<span>Press ' + esc(S.hotkeys.interact) + ' to unlock the overlay, then pick ' + (q.kind === 'ring' ? 'Ring 1 or Ring 2' : 'slot ' + (S.player.sets[q.kind].length > 2 ? 'I, II or III' : 'I or II')) + '.</span>');
 }
 const CAPTURE_BTN = '<button class="mini capbtn" data-act="captureStart" title="Save what you are wearing by copying each equipped item in game">Capture gear</button>';
 
@@ -2511,9 +2521,10 @@ function renderItem(ev) {
     more += '<div class="craft' + (r.craft.worth ? '' : ' no') + '"><span class="k">Craft</span><ul>' + r.craft.lines.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul></div>';
   }
   if (more) html += '<details class="carddet"' + (CARD_OPEN ? ' open' : '') + '><summary>Details</summary>' + more + '</details>';
-  if (r.isWorn) html += '<div class="equiphint">\u2713 Saved as worn' + (r.slot === 'weapon2' ? ' in weapon set 2' : r.wornRing ? ' as Ring ' + r.wornRing : '') + '</div>';
-  else if (r.slot && ['upgrade', 'unique', 'good'].includes(r.verdict)) html += '<div class="equiphint">Equipped it? Press <b>Ctrl+V</b> ' + (r.slot === 'ring' ? (r.rings.every(Boolean) ? 'and pick Ring 1 or Ring 2.' : 'to save it in the empty ring slot.') : r.slot === 'weapon2' ? 'to save it in weapon set 2. Your main weapon stays saved.' : 'so later comparisons use it.') + '</div>';
+  if (r.isWorn) html += '<div class="equiphint">\u2713 Saved as worn' + savedAs(r) + '</div>';
+  else if (r.slot && ['upgrade', 'unique', 'good'].includes(r.verdict)) html += '<div class="equiphint">Equipped it? Press <b>Ctrl+V</b> ' + (r.slot === 'ring' ? (r.rings.every(Boolean) ? 'and pick Ring 1 or Ring 2.' : 'to save it in the empty ring slot.') : r.setKind === 'weapon' ? 'and pick its weapon slot.' : 'so later comparisons use it.') + '</div>';
   if (r.slot === 'ring') html += r.isWorn ? '<button class="edit-only" data-act="equip" data-ring="' + (3 - r.wornRing) + '" data-name="' + esc(ev.name) + '">Move to Ring ' + (3 - r.wornRing) + '</button>' : ringBtns(ev.name, r.rings, 'edit-only');
+  else if (r.setKind && r.verdict !== 'na') html += setBtns(ev.name, r.setKind, 'edit-only', r.wornSet);
   else if (r.slot && r.verdict !== 'na' && !r.isWorn) html += '<button class="edit-only" data-act="equip">I\'m wearing this</button>';
 
   card.innerHTML = html;
@@ -2548,6 +2559,7 @@ window.overlay.onState((s) => {
 window.overlay.onItem((ev) => {
   lastItem = ev;
   renderItem(ev);
+  if (RAILQ === 'page' && S) render(); // the center page was drawn before this item arrived
   if (S && S.ui && S.ui.tv) drawTv();
   const r = ev.results[pid];
   if (r && r.isWorn && NOW.upgrade && NOW.upgrade.includes('<b>' + esc(ev.name) + '</b>')) { NOW.upgrade = null; renderNow(); } // saved: that step is done
@@ -2567,16 +2579,19 @@ window.overlay.onItem((ev) => {
 
 window.overlay.onToast((t) => {
   if (t.kind === 'recap') { showRecap(S && S.recapNow, false); return; }
-  toast(t.text);
+  toast(t.text, t.kind === 'filter');
   if (t.kind === 'phase' || t.kind === 'unlock') { chime(false); const st = $('strip'); st.classList.remove('flash'); void st.offsetWidth; st.classList.add('flash'); setTimeout(() => st.classList.remove('flash'), 1600); }
 });
 
-function toast(text) {
-  const el = $('toast');
-  el.textContent = text;
+// filter: the loot filter changed. Stays 2 minutes, and a click copies the chat command that reloads it.
+function toast(text, filter) {
+  const el = $('toast'), click = !!filter && !!S && (DASH || S.interact);
+  el.textContent = text + (click ? ' Click to copy.' : '');
+  el.classList.toggle('tcopy', click);
+  el.onclick = click ? () => act({ type: 'copyReload' }) : null;
   el.classList.add('show');
   clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove('show'), 3000);
+  el._t = setTimeout(() => el.classList.remove('show', 'tcopy'), filter ? 120000 : 3000);
 }
 
 // ---------- dashboard layout: action rail on the left, tabs on the right ----------

@@ -5,7 +5,7 @@
 'use strict';
 
 const CHAR_FIELDS = ['level', 'equipped', 'gemsOwned', 'gemLevels', 'gemSlots', 'swapTicks', 'wornAt', 'sheet', 'treePoints', 'treeDrift',
-  'treeRebuiltAt', 'treeBefore', 'flaskAck', 'pins', 'endgame', 'gemScan', 'legacyPid'];
+  'treeRebuiltAt', 'treeBefore', 'flaskAck', 'pins', 'endgame', 'gemScan', 'legacyPid', 'uniqList'];
 const BUILD_FIELDS = ['ticks', 'variants'];
 
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);

@@ -122,6 +122,7 @@ footer input { flex: 1; font: inherit; color: var(--text); background: rgba(0,0,
 
 .toast { position: absolute; top: 26px; right: 8px; z-index: 5; background: var(--accent); color: #111; font-weight: 700; border-radius: 5px; padding: 2px 8px; font-size: 11px; opacity: 0; transition: opacity 0.3s; white-space: nowrap; pointer-events: none; }
 .toast.show { opacity: 1; }
+html body #toast#toast.tcopy { pointer-events: auto; cursor: pointer; }
 
 .strip.collapsed #body { display: none; }
 

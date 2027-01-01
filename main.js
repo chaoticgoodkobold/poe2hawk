@@ -510,7 +510,7 @@ function resView(i) {
   const p = state.players[i], level = p.level || 1;
   const lines = []; let gearItems = 0, oldItems = 0;
   for (const [slot, val] of Object.entries(p.equipped || {})) {
-    if (slot === 'weapon2' || slot === 'weapon3') continue; // the other weapon set isn't worn at the same time
+    if (wsets.setOf(slot) > 1) continue; // the other weapon sets aren't worn at the same time
     for (const it of [].concat(val).filter(Boolean)) {
       gearItems++;
       const savedAt = (p.wornAt || {})[slot];
@@ -547,6 +547,7 @@ function keepSheet(i, sheet, who) {
 
 // ---------- resist fix finder: which worn piece to replace to fix your lowest resist ----------
 const rings = require('./src/rings');
+const wsets = require('./src/wsets');
 const RES_SLOTS = ['helmet', 'body', 'gloves', 'boots', 'belt', 'ring', 'amulet', 'offhand'];
 const SLOT_NAME = { helmet: 'helmet', body: 'body armour', gloves: 'gloves', boots: 'boots', belt: 'belt', ring: 'ring', amulet: 'amulet', offhand: 'shield or focus' };
 // Best single resist roll a drop can have around your level (rough PoE2 tiers).
@@ -618,7 +619,7 @@ function send(i, ch, payload) {
 function gearSpirit(p) {
   let v = 0;
   for (const [slot, val] of Object.entries(p.equipped || {})) {
-    if (slot === 'weapon2' || slot === 'weapon3') continue;
+    if (wsets.setOf(slot) > 1) continue;
     for (const it of [].concat(val || [])) {
       if (!it) continue;
       const pv = it.props && it.props.Spirit; if (pv) { v += parseInt(pv, 10) || 0; continue; }
@@ -626,6 +627,20 @@ function gearSpirit(p) {
     }
   }
   return v;
+}
+// Weapon slot III is only there for a Master at Arms who took Manifold Master (src/wsets.js).
+function weaponSlots(i) { const b = BUILDS[i], p = state.players[i]; return wsets.third(b, b.phases[engine.phaseFor(b, p.level)], tracker.asc && tracker.asc[i], p.equipped) ? 3 : 2; }
+// What is saved in each weapon slot, for the "save as Weapon I, II or III" buttons.
+function setNames(i) {
+  const eq = state.players[i].equipped, n = weaponSlots(i), row = (kind) => Array.from({ length: n }, (_, k) => (wsets.get(eq, kind, k + 1) || {}).name || null);
+  return { weapon: row('weapon'), off: row('off') };
+}
+// The question on player i's side. A weapon only asks where that build can use it.
+function askView(i) {
+  if (!ringAsk || (ringAsk.i !== i && !ringAsk.both)) return null;
+  if (ringAsk.kind !== 'ring' && wsets.kindOf(engine.slotFor(ringAsk.item, BUILDS[i])) !== ringAsk.kind) return null;
+  const both = ringAsk.both && (ringAsk.kind === 'ring' || BUILDS.every((b, k) => k >= visibleCount() || wsets.kindOf(engine.slotFor(ringAsk.item, b)) === ringAsk.kind));
+  return { name: ringAsk.name, both, kind: ringAsk.kind };
 }
 function playerView(i) {
   const p = state.players[i];
@@ -636,7 +651,7 @@ function playerView(i) {
   }
   return {
     charName: p.charName, legacyPid: p.legacyPid == null ? null : p.legacyPid, treeBefore: Array.isArray(p.treeBefore) ? p.treeBefore.length : 0, level: p.level, ticks: p.ticks, collapsed: isDash() ? false : p.collapsed, equipped: eq, gearSpirit: gearSpirit(p),
-    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemSlots: p.gemSlots || {}, swapTicks: p.swapTicks || {}, gemIcons: gemIconsFor(i), pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), rings: rings.two(p.equipped && p.equipped.ring).map((r) => r && { name: r.name, base: r.base }), ringAsk: ringAsk && (ringAsk.i === i || ringAsk.both) ? { name: ringAsk.name, both: ringAsk.both } : null, sheet: screenRead.saneSheet(p.sheet) || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
+    taken: [...tracker.taken[i]], ascTaken: [...tracker.asc[i]], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemSlots: p.gemSlots || {}, swapTicks: p.swapTicks || {}, gemIcons: gemIconsFor(i), pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), rings: rings.two(p.equipped && p.equipped.ring).map((r) => r && { name: r.name, base: r.base }), sets: setNames(i), ringAsk: askView(i), sheet: screenRead.saneSheet(p.sheet) || null, treePoints: p.treePoints || null, treeDrift: p.treeDrift || null, switchOffer: p.switchOffer || null, gemLevels: p.gemLevels || {}, gemScan: p.gemScan || null, resFix: (() => { try { return resFix(i); } catch (e) { return null; } })()
   };
 }
 
@@ -693,6 +708,25 @@ function popupForItem(results) {
 
 // ---------- build check: worn gear against this stage's targets ----------
 const FLASKS = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'flasks.json'), 'utf8'));
+// One worn item against this stage's targets.
+function wornRow(it, b, p, slot) {
+  const r = engine.evaluate(it, b, { level: p.level, equipped: {} });
+  const pct = r.pctTarget != null ? r.pctTarget : null;
+  const must = (r.matched || []).some((m) => m.must && !m.ok);
+  const wrong = (r.notes || []).some((n) => /Wrong base type/.test(n));
+  const lvGap = it.req && it.req.level ? p.level - it.req.level : 0;
+  // what this item already gives: resists and attributes
+  const has = { fire: 0, cold: 0, lightning: 0, chaos: 0, str: 0, dex: 0, int: 0 };
+  for (const m of it.mods || []) for (const st of engine.statsFromLine(m.text)) {
+    const k = st.key.replace(/^res_/, '');
+    if (k in has) has[k] += st.value;
+  }
+  const missing = (r.matched || []).filter((m) => !m.ok).map((m) => (m.must ? '!' : '') + m.text);
+  const savedAt = (p.wornAt || {})[slot];
+  const stale = savedAt != null ? p.level - savedAt >= 8 : lvGap >= 8;
+  return { name: it.name, base: it.base, rarity: it.rarity, pct, must, wrong, old: lvGap >= 15, stale, savedAt, has, lv: it.req && it.req.level || 0, missing };
+}
+const pct0 = (r) => r.pct || 0;
 function gearCheck(i) {
   const b = BUILDS[i], p = state.players[i];
   const ph = b.phases[engine.phaseFor(b, p.level)];
@@ -706,27 +740,72 @@ function gearCheck(i) {
     if (!worn.length) { out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: [], pct: null, target, want: (ph.gear || {})[slot] || [] }); continue; }
     let best = null, weak = null; // weak: the worse of two rings, for the center rail's one ring slot
     for (const it of worn) {
-      const r = engine.evaluate(it, b, { level: p.level, equipped: {} });
-      const pct = r.pctTarget != null ? r.pctTarget : null;
-      const must = (r.matched || []).some((m) => m.must && !m.ok);
-      const wrong = (r.notes || []).some((n) => /Wrong base type/.test(n));
-      const lvGap = it.req && it.req.level ? p.level - it.req.level : 0;
-      // what this item already gives: resists and attributes
-      const has = { fire: 0, cold: 0, lightning: 0, chaos: 0, str: 0, dex: 0, int: 0 };
-      for (const m of it.mods || []) for (const st of engine.statsFromLine(m.text)) {
-        const k = st.key.replace(/^res_/, '');
-        if (k in has) has[k] += st.value;
-      }
-      const missing = (r.matched || []).filter((m) => !m.ok).map((m) => (m.must ? '!' : '') + m.text);
-      const savedAt = (p.wornAt || {})[slot];
-      const stale = savedAt != null ? p.level - savedAt >= 8 : lvGap >= 8;
-      const row = { name: it.name, base: it.base, rarity: it.rarity, pct, must, wrong, old: lvGap >= 15, stale, savedAt, has, lv: it.req && it.req.level || 0, missing };
-      if (!best || (pct || 0) > (best.pct || 0)) best = row;
-      if (!weak || (pct || 0) < (weak.pct || 0)) weak = row;
+      const row = wornRow(it, b, p, slot);
+      if (!best || (pct0(row) > pct0(best))) best = row;
+      if (!weak || (pct0(row) < pct0(weak))) weak = row;
     }
     out.push({ slot, label: engine.SLOT_LABEL[slot] || slot, worn: worn.map((x) => x.name), items: worn.map((x) => ({ name: x.name, base: x.base, rarity: x.rarity })), missing: best.missing, pct: best.pct, must: best.must, wrong: best.wrong, old: best.old, stale: best.stale, savedAt: best.savedAt, has: best.has, lv: best.lv, target, keep: worn.every((x) => keepUnique(x, b, (ph.gear || {})[slot])) && (slot !== 'ring' || worn.length > 1), want: (ph.gear || {})[slot] || [], weak: slot === 'ring' ? (worn.length < 2 ? { empty: true } : { name: weak.name, base: weak.base, pct: weak.pct, missing: weak.missing }) : null });
   }
   return out;
+}
+
+// ---------- the Gear tab: every slot on its own row ----------
+const setLabel = (slot) => engine.SLOT_LABEL[wsets.baseOf(slot)] + ' ' + wsets.ROMAN[wsets.setOf(slot)];
+function gearTab(i) {
+  const b = BUILDS[i], p = state.players[i], ph = b.phases[engine.phaseFor(b, p.level)] || b.phases[0], gear = ph.gear || {}, eq = p.equipped || {};
+  const roles = Object.values(b.weaponClasses || {}), set2 = (b.uniques || []).find((n) => engine.SET2_UNIQUES.has(n.toLowerCase()));
+  const on = (slot) => !!(gear[slot] || [].concat(eq[slot] || []).filter(Boolean).length);
+  const off = ['quiver', 'offhand'].filter(on); if (!off.length) off.push(...['quiver', 'offhand'].filter((s) => roles.includes(s)).slice(0, 1));
+  // the off-hand a saved weapon leaves room for
+  const freeHand = (n) => { const c = (wsets.get(eq, 'weapon', n) || {}).itemClass || ''; return c === 'Bows' ? wsets.key('quiver', n) : /^(One Hand|Sceptres|Wands|Daggers|Claws|Flails|Spears)/.test(c) ? wsets.key('offhand', n) : null; };
+  if (!off.length && freeHand(1)) off.push(freeHand(1));
+  const slots = ['weapon', ...off];
+  // Slots II and III always have a row. Their off-hand gets one when something is saved there, or the weapon in that slot leaves a hand free.
+  for (let n = 2; n <= Math.max(weaponSlots(i), on('weapon3') || on('offhand3') ? 3 : 2); n++) {
+    slots.push('weapon' + n);
+    const h = wsets.at(eq, 'off', n) || freeHand(n); if (h) slots.push(h);
+  }
+  const rows = [];
+  for (const slot of slots.concat(['helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring'])) {
+    const want = gear[slot] || (slot === 'weapon2' && set2 ? ['U:' + set2] : []);
+    (slot === 'ring' ? rings.two(eq.ring) : [[].concat(eq[slot] || []).filter(Boolean)[0] || null]).forEach((it, k) => {
+      const base = { slot, ring: slot === 'ring' ? k + 1 : 0, label: slot === 'ring' ? 'Ring ' + (k + 1) : wsets.kindOf(slot) ? setLabel(slot) : engine.SLOT_LABEL[slot] || slot, target: !!gear[slot], want, worn: [] };
+      if (!it) { rows.push(base); return; }
+      const r = wornRow(it, b, p, slot);
+      rows.push(Object.assign(base, { worn: [it.name], keep: keepUnique(it, b, gear[slot]), pct: r.pct, missing: wsets.setOf(slot) > 1 && !gear[slot] ? [] : r.missing, item: { name: it.name, base: it.base, rarity: it.rarity, cls: it.itemClass, ilvl: it.itemLevel || null, mods: (it.mods || []).map((m) => m.text) } }));
+    });
+  }
+  return rows;
+}
+
+// ---------- the Uniques tab: the uniques of every build in use, one group per character, by class and ascendancy ----------
+const uniqlist = require('./src/uniqlist');
+// Every unique in the game: slot, base and level, by lowercase name.
+const UNIQ_SLOT = { 'Body Armours': 'Body Armour', Foci: 'Focus', Staves: 'Staff', Quarterstaves: 'Quarterstaff' };
+const KNOWN_UNIQUES = (() => {
+  const m = new Map();
+  try { for (const [n, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'unique-list.json'), 'utf8')))) if (Array.isArray(v)) m.set(n.toLowerCase(), { n, slot: UNIQ_SLOT[v[0]] || (v[0] === 'Gloves' || v[0] === 'Boots' ? v[0] : v[0].replace(/s$/, '')), base: v[1], level: v[2] || null }); } catch (_) {}
+  return m;
+})();
+function uniqTab() {
+  const off = new Set(state.uniqOff || []);
+  const group = (id, rec, b, slot) => {
+    const g = { id, slot, name: rec.charName || rec.name || 'P' + slot, cls: b ? b.className : rec.cls || '', asc: b ? b.ascendancy || '' : '', title: b ? b.title : '', level: rec.level || 1, noBuild: !b, off: off.has(id), changed: !!rec.uniqList };
+    const worn = Object.values(rec.equipped || {}).flat().filter((x) => x && x.rarity === 'Unique').map((x) => x.name);
+    return Object.assign(g, uniqlist.build(b, rec.uniqList, KNOWN_UNIQUES, worn));
+  };
+  const out = []; // whoever is playing now, then the other characters, the one that levelled last first
+  for (let i = 0; i < visibleCount(); i++) if (BUILDS[i] && state.players[i]) out.push(group(slotId(i), state.players[i], BUILDS[i], i + 1));
+  const rest = Object.entries(state.chars || {}).filter(([id, r]) => r && r.name && r.cur && !id.startsWith('#') && slotOfId(id) < 0).sort((x, y) => (y[1].seen || 0) - (x[1].seen || 0));
+  for (const [id, r] of rest) out.push(group(id, r, otherBuild(r.cur), 0));
+  return { groups: out, known: [...KNOWN_UNIQUES.values()].map((x) => [x.n, x.slot]) };
+}
+// The build of a character nobody is playing right now. Kept a few minutes, since reading one takes a moment.
+const otherBuilds = new Map();
+function otherBuild(key) {
+  const had = otherBuilds.get(key); if (had && Date.now() - had.at < 5 * 60 * 1000) return had.b;
+  let b = null; try { b = buildFromKey(0, key); } catch (_) {}
+  otherBuilds.set(key, { at: Date.now(), b }); return b;
 }
 
 // ---------- where each player's build came from ----------
@@ -748,7 +827,7 @@ function push(i) {
     interact: isDash() ? true : interact, mode: pageMode(), rail: isRail() ? railState() : null, table: isTable() ? { tab: tableUi.tab === 'main' ? tableMain() : tableUi.tab, main: tableMain(), scale: tableScale() } : null,
     phaseIdx: engine.phaseFor(BUILDS[i], state.players[i].level),
     partner: partnerView(i),
-    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false, lf: lfView() }, filterStatus), egTicks: state.egTicks || {}, ui: uiState(), gearCheck: gearCheck(i), buildLinks: buildLinks(i), flasks: FLASKS,
+    hotkeys: state.hotkeys, logPath: state.logPath, guides: guideStatus, quests: questView(), stats: statsView(i), res: resView(i), gemPick: gemPick && gemPick.who.includes(i) ? gemPick : null, keyHook, keyHookOk, playerCount: BUILDS.length, update: updateStatus, filter: Object.assign({ auto: state.filterAuto !== false, lf: lfView() }, filterStatus), egTicks: state.egTicks || {}, ui: uiState(), gearCheck: gearCheck(i), gearTab: isRail() && railUi.page === 'gear' ? gearTab(i) : null, uniqTab: isRail() && railUi.page === 'uniques' ? uniqTab() : null, buildLinks: buildLinks(i), flasks: FLASKS,
     chars: charsView(i), askChar: i === 0 && !!state.askChar, moved: state.charMove ? { backup: !!state.charMove.backup, error: state.charMove.error || (state.charMove.failed ? 'The old saves could not be sorted by character, so only what was showing carried over. Everything is still in the backup (Setup, Show old save).' : null) } : null,
     loot: lootView(), zoneInfo: zoneView(i), lastRecap: state.lastRecap && !state.lastRecap.seen ? state.lastRecap : null, recapNow: recapView()
   });
@@ -1230,15 +1309,32 @@ function captureStop(msg) {
   if (msg) send(i, 'toast', { text: msg });
 }
 // Both ring slots are full and nobody said which: the overlay asks with two buttons. A new copy or two minutes drops the question.
+// Weapons ask too: slot I, II or III. kind: 'ring', 'weapon' or 'off'.
 let ringAsk = null;
 // both: show it on both players' sides, so the side you tap also says who wears it (a plain Ctrl+V used to guess the player).
-function askRing(i, item, both) {
-  ringAsk = { i, both: !!both && visibleCount() > 1, raw: item.raw, name: item.name };
+function askRing(i, item, both, kind) {
+  ringAsk = { i, both: !!both && visibleCount() > 1, raw: item.raw, name: item.name, item, kind: kind || 'ring' };
   clearTimeout(askRing.t); askRing.t = setTimeout(() => { ringAsk = null; pushAll(); }, 120000);
   pushAll();
-  BUILDS.forEach((_, k) => { if (k === i || ringAsk.both) send(k, 'toast', { text: 'Both ring slots are full: pick Ring 1 or Ring 2' }); });
+  const slots = (k) => 'Pick ' + (kind === 'off' ? 'off-hand' : 'weapon') + ' slot ' + (weaponSlots(k) > 2 ? 'I, II or III' : 'I or II');
+  BUILDS.forEach((_, k) => { if (k < visibleCount() && askView(k)) send(k, 'toast', { text: ringAsk.kind === 'ring' ? 'Both ring slots are full: pick Ring 1 or Ring 2' : slots(k) }); });
 }
-function captureItem(item, ring) {
+// Save a weapon or off-hand for player i. set: 1 to 3, or 0 when nobody said which. Returns the slot it went in, or null when the overlay should ask.
+function saveSet(i, item, slot, set) {
+  const p = state.players[i], kind = wsets.kindOf(slot), base = wsets.baseOf(slot), here = wsets.find(p.equipped, item, kind);
+  if (set > weaponSlots(i)) set = 0;
+  if (!set && here) set = wsets.setOf(here); // already saved: stays where it is
+  if (!set && slot === 'weapon2' && !wsets.get(p.equipped, 'weapon', 2)) set = 2; // a unique the guide wants in slot II
+  // an off-hand only needs the question once a second weapon is saved
+  if (!set && kind === 'off' && !wsets.get(p.equipped, 'weapon', 2) && !wsets.get(p.equipped, 'weapon', 3)) set = 1;
+  if (!set) return null;
+  const was = p.equipped, at = Object.assign({}, p.wornAt || {}), old = Object.assign({}, at);
+  p.equipped = wsets.put(was, item, base, set);
+  for (const s of Object.keys(p.equipped)) if (wsets.kindOf(s) && p.equipped[s] !== was[s]) { const from = Object.keys(was).find((x) => was[x] === p.equipped[s]); if (from && old[from] != null) at[s] = old[from]; }
+  const to = wsets.key(base, set); at[to] = p.level; p.wornAt = at; ringAsk = null;
+  return to;
+}
+function captureItem(item, ring, set) {
   const i = capture.i, p = state.players[i], b = BUILDS[i];
   const slot = engine.slotFor(item, b);
   if (!slot) { send(i, 'toast', { text: item.name + ': not a slot this build uses' }); return; }
@@ -1251,11 +1347,16 @@ function captureItem(item, ring) {
     capture.slots.add(k ? 'ring2' : 'ring');
     label = 'Ring ' + (k + 1);
     ringAsk = null;
+  } else if (wsets.kindOf(slot)) {
+    const to = saveSet(i, item, slot, set);
+    if (!to) { askRing(i, item, false, wsets.kindOf(slot)); return; }
+    capture.slots.add(wsets.setOf(to) === 1 || slot === 'weapon3' ? wsets.baseOf(to) : to);
+    label = setLabel(to);
   } else {
     p.equipped[slot] = item;
-    capture.slots.add(slot === 'weapon3' ? 'weapon' : slot);
+    capture.slots.add(slot);
   }
-  p.wornAt = Object.assign({}, p.wornAt || {}, { [slot === 'weapon3' ? 'weapon' : slot]: p.level });
+  if (!wsets.kindOf(slot)) p.wornAt = Object.assign({}, p.wornAt || {}, { [slot]: p.level });
   recap.upgrades++;
   const need = captureNeeded(i);
   const done = need.filter((s) => capture.slots.has(s)).length;
@@ -1267,8 +1368,8 @@ function captureItem(item, ring) {
 }
 setInterval(() => { if (capture && Date.now() - capture.last > 120000) captureStop('Gear capture stopped after 2 idle minutes'); }, 10000);
 
-// Save the last copied item as worn for player i (ring: 1 or 2, or left out). Returns what it was saved as, 'ask' when a ring needs a slot picked, or null.
-function equipLast(i, ring, both) {
+// Save the last copied item as worn for player i (ring: 1 or 2, set: weapon slot 1 to 3, or left out). Returns what it was saved as, 'ask' when it needs a slot picked, or null.
+function equipLast(i, ring, both, set) {
   if (!lastItem || !lastEval) return null;
   const p = state.players[i];
   const r = engine.evaluate(lastItem, BUILDS[i], p);
@@ -1280,9 +1381,13 @@ function equipLast(i, ring, both) {
     p.equipped.ring = rings.put(p.equipped.ring, lastItem, k);
     label = 'Ring ' + (k + 1);
     ringAsk = null;
+  } else if (wsets.kindOf(r.slot)) {
+    const to = saveSet(i, lastItem, r.slot, set);
+    if (!to) { askRing(i, lastItem, both, wsets.kindOf(r.slot)); return 'ask'; }
+    label = setLabel(to);
   } else p.equipped[r.slot] = lastItem;
   recap.upgrades++;
-  p.wornAt = Object.assign({}, p.wornAt || {}, { [r.slot]: p.level });
+  if (!wsets.kindOf(r.slot)) p.wornAt = Object.assign({}, p.wornAt || {}, { [r.slot]: p.level });
   // Re-evaluate the shown item against the new baseline for both players.
   resendItem();
   return label;
@@ -1625,10 +1730,10 @@ ipcMain.on('action', (e, a) => {
     }
     case 'collapse': p.collapsed = !p.collapsed; break;
     case 'equip': {
-      const ring = a.ring === 1 || a.ring === 2 ? a.ring : 0;
+      const ring = a.ring === 1 || a.ring === 2 ? a.ring : 0, set = [1, 2, 3].includes(a.set) ? a.set : 0;
       if (a.name && (!lastItem || lastItem.name !== a.name)) return; // a newer item was copied since that button was drawn
-      if (capture && capture.i === i && lastItem) { captureItem(lastItem, ring); return; }
-      const got = equipLast(i, ring);
+      if (capture && capture.i === i && lastItem) { captureItem(lastItem, ring, set); return; }
+      const got = equipLast(i, ring, false, set);
       if (!got || got === 'ask') return;
       break;
     }
@@ -1643,6 +1748,23 @@ ipcMain.on('action', (e, a) => {
       state.questManual[a.key] = !q.done;
       saveState(); pushAll(); return;
     }
+    // Uniques tab: a character's own changes to its list, and which builds are listed
+    case 'uniqAdd': case 'uniqRemove': case 'uniqMove': case 'uniqReset': {
+      const id = String(a.id || ''), at = id ? slotOfId(id) : a.slot === 2 ? 1 : 0, who = at >= 0 ? state.players[at] : (state.chars || {})[id];
+      if (!who) return;
+      const b = at >= 0 ? BUILDS[at] : otherBuild((state.chars[id] || {}).cur);
+      const typed = uniqlist.clean(a.name), k = KNOWN_UNIQUES.get(uniqlist.low(typed)), name = k ? k.n : typed;
+      const next = a.type === 'uniqReset' ? null : a.type === 'uniqAdd' ? uniqlist.add(who.uniqList, name, b) : a.type === 'uniqMove' ? uniqlist.move(who.uniqList, name, a.to, uniqlist.build(b, who.uniqList, KNOWN_UNIQUES, []).rows.map((x) => x.n))
+        : uniqlist.remove(who.uniqList, name, b);
+      if (next) who.uniqList = next; else delete who.uniqList;
+      break;
+    }
+    case 'uniqChar': {
+      const id = String(a.id || ''); if (!(state.chars || {})[id]) return;
+      const off = new Set(state.uniqOff || []); if (a.on) off.delete(id); else off.add(id);
+      state.uniqOff = [...off].filter((x) => state.chars[x]); if (!state.uniqOff.length) delete state.uniqOff;
+      break;
+    }
     case 'tradeUnique': {
       // official trade site, searching for that unique by name
       const q = { query: { status: { option: 'securable' }, name: String(a.name || '').slice(0, 60) } }; // "securable" = Instant Buyout listings (Al, Dec 30)
@@ -1655,6 +1777,7 @@ ipcMain.on('action', (e, a) => {
     case 'filter': writeFilter(true); return;
     case 'installUpdate': installUpdate(); return;
     case 'checkUpdate': checkForUpdate(true); return;
+    case 'copyReload': lastClip = RELOAD_CMD; clipboard.writeText(lastClip); BUILDS.forEach((_, k) => send(k, 'toast', { kind: 'copy', text: 'Copied. In game: Enter, Ctrl+V, Enter.' })); return;
     case 'playerCount': setTimeout(() => setPlayerCount(+a.n), 0); return;
     case 'captureStart': beginCapture(i, 'Gear capture on for ' + BUILDS[i].label + ': hover each item you wear, Ctrl+C, then Ctrl+V to save it'); return;
     case 'captureSkip': captureSkip(String(a.slot || '')); return;
@@ -1668,7 +1791,7 @@ ipcMain.on('action', (e, a) => {
       const b = BUILDS[i];
       const ph = b.phases[engine.phaseFor(b, p.level)];
       const slot = String(a.slot || '');
-      const url = tradeLink.tradeUrl({ league: uiState().league, slot, build: b, level: p.level, targets: (ph.gear || {})[slot] || [], resShort: a.resShort || {} });
+      const url = tradeLink.tradeUrl({ league: uiState().league, slot, build: b, level: p.level, targets: (ph.gear || {})[slot] || (ph.gear || {})[wsets.baseOf(slot)] || [], itemClass: wsets.setOf(slot) > 1 ? (wsets.get(p.equipped, wsets.kindOf(slot), wsets.setOf(slot)) || {}).itemClass : '', resShort: a.resShort || {} });
       if (/^https:\/\/www\.pathofexile\.com\/trade2\//.test(url)) shell.openExternal(url);
       send(i, 'toast', { text: 'Opened the trade site for ' + (engine.SLOT_LABEL[slot] || slot) });
       return;
@@ -1880,6 +2003,7 @@ app.whenReady().then(() => {
     setTimeout(checkForUpdate, 10000);
     setInterval(checkForUpdate, 6 * 3600 * 1000);
     setInterval(() => refreshGuides(false), 6 * 3600 * 1000);
+    setInterval(filterTick, 3600 * 1000);
   }
 });
 
@@ -2009,19 +2133,20 @@ function highValue() {
   const a = hvRead(hvCachePath()), b = hvRead(path.join(__dirname, 'data', 'highvalue-1ex.json'));
   return a && b ? (Date.parse(a.updated) >= Date.parse(b.updated) ? a : b) : a || b;
 }
+const RELOAD_CMD = '/reloaditemfilter'; // on PoE2DB's list of PoE2 chat commands
 let hvChecked = 0;
 async function fetchHighValue() {
   if (Date.now() - hvChecked < 6 * 3600 * 1000) return false;
   hvChecked = Date.now();
   try {
     const r = await net.fetch(HV_URL, { cache: 'no-store' });
-    if (!r.ok) return false;
+    if (!r.ok) { hvChecked = 0; return false; } // not reached: the next hourly check tries again
     const d = await r.json();
     const cur = highValue();
     if (!hvValid(d) || (cur && Date.parse(d.updated) <= Date.parse(cur.updated))) return false;
     fs.writeFileSync(hvCachePath(), JSON.stringify(d));
     return true;
-  } catch (_) { return false; }
+  } catch (_) { hvChecked = 0; return false; }
 }
 
 // Unique name -> base type, so the filter can mark the uniques each character's endgame build uses (Al, Dec 30)
@@ -2116,6 +2241,8 @@ function lfHighValue() {
   return { updated: hv.updated, divine: hv.divine };
 }
 
+// Every hour while Auto is on: a new weekly list reaches the filter by itself. The downloads limit themselves to one check per 6 hours.
+function filterTick() { if (state.filterAuto !== false) writeFilter(false); }
 function writeFilter(manual) {
   if (manual) { nsChecked = 0; hvChecked = 0; }
   fetchHighValue().then((got) => { if (got) writeFilter(false); });
@@ -2143,7 +2270,8 @@ function writeFilter(manual) {
       const isNew = !old || state.filterWritten !== name;
       state.filterWritten = name; saveState();
       filterStatus.isNew = isNew;
-      BUILDS.forEach((_, i) => send(i, 'toast', { text: isNew ? 'Loot filter saved as "' + name + '"' + (moved ? ' (it has a new name)' : '') + '. In game: Options > Game, pick "' + name + '" once.' : 'Loot filter updated. Press reload next to "' + name + '" in Options > Game.' }));
+      // the game only reads the filter again when told to. The overlay never types: it offers the chat command to copy.
+      BUILDS.forEach((_, i) => send(i, 'toast', { kind: isNew ? '' : 'filter', text: isNew ? 'Loot filter saved as "' + name + '"' + (moved ? ' (it has a new name)' : '') + '. In game: Options > Game, pick "' + name + '" once.' : 'Loot filter updated. In game chat, type ' + RELOAD_CMD + '.' }));
     } else if (manual) {
       filterStatus.at = new Date().toISOString();
       BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Loot filter already up to date' }));

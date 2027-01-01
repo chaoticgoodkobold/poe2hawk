@@ -16,16 +16,17 @@ const WEAPON_CAT = {
 };
 const RES_PSEUDO = { fire: 'pseudo.pseudo_total_fire_resistance', cold: 'pseudo.pseudo_total_cold_resistance', lightning: 'pseudo.pseudo_total_lightning_resistance' };
 
-function categoryFor(slot, build) {
+function categoryFor(slot, build, itemClass) {
+  if (itemClass && WEAPON_CAT[itemClass]) return WEAPON_CAT[itemClass]; // weapon slots II and III: the kind you have there now
   if (SLOT_CAT[slot]) return SLOT_CAT[slot];
   const wc = Object.entries(build.weaponClasses || {});
-  const want = slot === 'offhand' ? 'offhand' : slot === 'quiver' ? 'quiver' : slot === 'weapon3' ? 'weapon3' : 'weapon';
+  const want = /^offhand/.test(slot) ? 'offhand' : /^quiver/.test(slot) ? 'quiver' : slot === 'weapon3' ? 'weapon3' : 'weapon';
   const hit = wc.find(([, role]) => role === want) || wc.find(([, role]) => role === 'weapon');
   return hit ? WEAPON_CAT[hit[0]] || null : null;
 }
 
 // targets: the guide's mod lines for the slot; resShort: { fire: 30, ... } how far below 75 each resist is
-function tradeUrl({ league, slot, build, level, targets, resShort }) {
+function tradeUrl({ league, slot, build, level, targets, resShort, itemClass }) {
   const filters = [];
   const seen = new Set();
   for (const raw of targets || []) {
@@ -48,7 +49,7 @@ function tradeUrl({ league, slot, build, level, targets, resShort }) {
   if (filters.length) query.stats.push({ type: 'count', value: { min: Math.max(1, filters.length - 1) }, filters });
   if (resFilters.length) query.stats.push({ type: 'and', filters: resFilters.slice(0, 2) });
   if (!query.stats.length) query.stats.push({ type: 'and', filters: [] });
-  const cat = categoryFor(slot, build);
+  const cat = categoryFor(slot, build, itemClass);
   if (cat) query.filters.type_filters = { filters: { category: { option: cat } } };
   if (level) query.filters.req_filters = { filters: { lvl: { max: level } } };
   const body = { query, sort: { price: 'asc' } };

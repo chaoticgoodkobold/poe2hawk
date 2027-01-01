@@ -7,7 +7,7 @@ const CHOICES = {
   itemOpens: 'panel'               // a copied item opens its comparison: 'panel' (center) or 'none' (only the pop-up by the mouse)
 };
 // id, name, icon, and whether it has a P1 / P2 switch
-const PAGES = [['tree', 'Full tree', 'tree', true], ['gems', 'Gems', 'gem', true], ['atlas', 'Atlas', 'atlas', false], ['quests', 'Quests', 'quest', true],
+const PAGES = [['gear', 'Gear', 'body', true], ['uniques', 'Uniques', 'star', false], ['tree', 'Full tree', 'tree', true], ['gems', 'Gems', 'gem', true], ['atlas', 'Atlas', 'atlas', false], ['quests', 'Quests', 'quest', true],
   ['bosses', 'Bosses', 'boss', false], ['stats', 'Stats', 'offhand', true], ['setup', 'Setup', 'cog', false]];
 const IDS = PAGES.map((p) => p[0]);
 
@@ -42,7 +42,7 @@ function viewPid(s, n, levels) {
   if (n < 2) return 0;
   if (s.item) return s.itemPid;
   if (s.page === 'atlas') return levels && levels[0] < 60 && levels[1] >= 60 ? 1 : 0;
-  if (s.page === 'bosses' || (s.page === 'setup' && !s.sub)) return 0;
+  if (s.page === 'bosses' || s.page === 'uniques' || (s.page === 'setup' && !s.sub)) return 0;
   return s.pid;
 }
 // Window pixels. 760 | 124 | panel | 760 at 2560 wide when open, side | 124 | side when closed.

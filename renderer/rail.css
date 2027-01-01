@@ -349,3 +349,27 @@ html body #rs .rupd .rbtn:not(.on) { background: none !important; color: var(--i
 html body #rs .rupd .rbtn { min-height: 2.1rem; padding: 0.3rem 1.1rem; border: 2px solid var(--sr) !important; border-radius: 99px !important; font-weight: 600; cursor: pointer; }
 html body #rs .rupd .rbtn.on { background: var(--card) !important; color: var(--ck) !important; }
 html body.railmode #ringAsk#ringAsk#ringAsk button { border-radius: 99px !important; padding: 8px 16px !important; }
+
+/* ---------- Gear and Uniques tabs ---------- */
+:is(.rgr, .ruq) .sk { width: 2.3rem; height: 2.3rem; display: grid; place-items: center; flex: none; border-radius: 50%; color: var(--si); background: radial-gradient(circle at 50% 32%, var(--s1), var(--s2)); box-shadow: 0 0 0 0.13rem var(--rm, var(--sr)), 0 0 0 0.2rem var(--s2); margin: 0.2rem; }
+.rgr { display: flex; align-items: center; gap: 0.8rem; padding: 0.35rem 0; } .rgr.rep { --rm: var(--low); } .rgr:is(.imp, .empty) { --rm: var(--mid); }
+html body #rp .rgr .tx { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.8rem; border-radius: 2rem; }
+html body #rp .rgr .tx:hover b { text-decoration: underline; }
+#rp .nmx { flex: 1; min-width: 0; } #rp .nmx small { display: block; font-size: 0.92rem; line-height: 1.15; color: var(--dim); } html body #rp .nmx > b { display: block; font-weight: 600; font-size: 1.05rem; line-height: 1.25; }
+#rp .nmx .sb { display: block; font-size: 0.92rem; line-height: 1.25; color: var(--dim); } #rp .nmx em { font-style: normal; color: var(--dim); }
+#rp .gst { display: flex; align-items: center; gap: 0.3rem; font-weight: 600; font-size: 0.96rem; color: var(--dim); white-space: nowrap; } .rgr.rep .gst { color: var(--low) !important; } .rgr:is(.imp, .empty) .gst { color: var(--imp) !important; } :is(.rgr.good, .ruq) .gst { color: var(--ok) !important; }
+html body #rp .q-Rare { color: #ffe08a; } html body #rp .q-Unique { color: #f0904a; } html body #rp .q-Magic { color: #a9b6ff; } html body #rp .q-none { color: var(--dim); }
+html body #rp.L-vellum .q-Rare { color: #6a5000; } html body #rp.L-vellum .q-Unique { color: #8a3d0c; } html body #rp.L-vellum .q-Magic { color: #2f3c96; }
+html body #rp .rlnk { font-weight: 600 !important; text-decoration: underline !important; text-decoration-thickness: 1px !important; text-underline-offset: 0.2em; border-radius: 0.3rem !important; } html body #rp .ruq .rlnk { text-decoration: none !important; font-size: 1.05rem; } html body #rp .ruq .rlnk:hover { text-decoration: underline !important; }
+.rgu { margin: -0.1rem 0 0.5rem 3.5rem !important; font-size: 0.96rem; color: var(--dim); } html body #rp .rgu .rlnk { color: #f0904a; } html body #rp.L-vellum .rgu .rlnk { color: #8a3d0c; }
+.rgd { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1.4rem; padding: 0.2rem 0 1rem 3.5rem; font-size: 0.96rem; } html body #rp .rgd h3 { font-size: 1.12rem; margin-bottom: 0.2rem; }
+.rgd ul { list-style: none; } .rgd li { display: flex; gap: 0.45rem; align-items: baseline; padding: 0.08rem 0; } .rgd li .i { align-self: center; } .rgd li.ok .i { color: var(--ok); } .rgd li.no .i { color: var(--low); }
+.ruh, .rugh { display: flex; align-items: center; justify-content: space-between; gap: 1rem; } .rugh > div:first-child { min-width: 0; } .rug { margin-top: 1.1rem; } .rug.p1 h2 { color: var(--p1) !important; } .rug.p2 h2 { color: var(--p2) !important; }
+html body #rp .rug h2 { font-size: 1.35rem; margin: 0; }
+.ruq { display: flex; align-items: center; gap: 0.8rem; padding: 0.35rem 0; } .ruc { display: flex; gap: 0.35rem; flex: none; }
+html body #rp .rbtn.ico { min-width: 2.1rem; padding: 0.3rem 0.55rem; display: inline-grid; place-items: center; } .ruc .dn { display: grid; transform: rotate(180deg); } html body #rp .rbtn:disabled { opacity: 0.35; }
+.rua { margin-top: 0.5rem; } html body #rp .rua input { width: 100%; font: inherit; min-height: 2.3rem; padding: 0.3rem 1.1rem; border-radius: 99px; border: 2px solid var(--sr); background: var(--well); color: var(--ink); } html body #rp .rua input::placeholder { color: var(--dim); opacity: 1; } html body #rp .rua input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; } html body #rp.L-vellum .rua input { background: #e0cc9a; }
+.ures { padding: 0 1.1rem; } .ures .rpick + .rpick { border-top: 2px solid var(--hair) !important; }
+.ruhid { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; margin-top: 0.8rem; } .ruhid i { font-style: normal; color: var(--dim); font-weight: 400; margin-left: 0.3rem; }
+#rp.slim :is(.ruq, .rgr) { flex-wrap: wrap; } #rp.slim .ruq .nmx { flex-basis: 60%; } .slim .ruq .ruc { margin-left: 3.5rem; }
+#bar.vlow { gap: 0; } html body.railbar #bar.vlow button { gap: 0.2rem; } html body.railbar #bar.vlow button .i { width: 1.9rem; height: 1.9rem; padding: 0.4rem; } .slim .rgd { grid-template-columns: 1fr; padding-left: 0; } .slim .rgu { margin-left: 0 !important; } .slim .rugh { flex-wrap: wrap; }

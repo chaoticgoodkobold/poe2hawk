@@ -18,8 +18,8 @@ assert.equal(R.player(t, 0).itemPid, 0); assert.equal(R.player(t, 0).pid, 0);
 t = R.item(R.start(), 0); assert.ok(R.isOpen(t)); assert.equal(R.isOpen(R.close(t)), false);
 assert.equal(R.item(R.start(), 0, { itemOpens: 'none' }).item, false);
 // one key goes through every tab once, then closes
-let c = R.start(); const seen = []; for (let k = 0; k < 8; k++) { c = R.cycle(c); seen.push(c.page); }
-assert.deepEqual(seen, ['tree', 'gems', 'atlas', 'quests', 'bosses', 'stats', 'setup', null]);
+let c = R.start(); const seen = []; for (let k = 0; k < 10; k++) { c = R.cycle(c); seen.push(c.page); }
+assert.deepEqual(seen, ['gear', 'uniques', 'tree', 'gems', 'atlas', 'quests', 'bosses', 'stats', 'setup', null]);
 assert.equal(R.cycle(R.item(R.open(R.start(), 'stats'), 0)).page, 'stats');
 // a step on player 2's side opens their page even if player 1's is open
 assert.equal(R.open(R.open(R.start(), 'tree'), 'tree', { pid: 1 }).pid, 1); assert.equal(R.open(R.open(R.start(), 'tree'), 'tree', { pid: 1 }).page, 'tree');

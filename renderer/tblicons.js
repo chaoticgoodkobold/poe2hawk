@@ -1,6 +1,7 @@
 'use strict';
 // Line icons for the shared table layout (from the redesign concept, 24x24, stroke = currentColor).
 window.IC={
+star:'<path d="M12 2.8L14.9 8.9L21.5 9.7L16.6 14.3L17.9 20.9L12 17.6L6.1 20.9L7.4 14.3L2.5 9.7L9.1 8.9Z"/>',
 gloves:'<path d="M7 21V12L5 8.5C4.4 7.3 6.2 6.3 7 7.5L9 10V4.5C9 3 11 3 11 4.5V9V3.5C11 2 13 2 13 3.5V9V4.5C13 3 15 3 15 4.5V10V6.5C15 5 17 5 17 6.5V14C17 17 16 18 16 21Z"/>',
 amulet:'<path d="M5 3C5 10 8 13 12 14C16 13 19 10 19 3"/><circle cx="12" cy="17.5" r="3.5"/>',
 belt:'<path d="M2 9H8M16 9H22M2 15H8M16 15H22"/><rect x="8" y="7" width="8" height="10" rx="1"/><path d="M12 12H17"/>',

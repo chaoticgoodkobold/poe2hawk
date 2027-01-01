@@ -14,7 +14,7 @@ const SLOT_BY_CLASS = {
 const SLOT_LABEL = {
   amulet: 'Amulet', ring: 'Ring', belt: 'Belt', gloves: 'Gloves', boots: 'Boots',
   body: 'Body', helmet: 'Helmet', jewel: 'Jewel', quiver: 'Quiver',
-  weapon: 'Weapon', weapon2: 'Weapon set 2', weapon3: 'Weapon set 3', offhand: 'Off-hand'
+  weapon: 'Weapon', weapon2: 'Weapon II', weapon3: 'Weapon III', offhand: 'Off-hand', offhand2: 'Off-hand II', offhand3: 'Off-hand III', quiver2: 'Quiver II', quiver3: 'Quiver III'
 };
 
 const ARMOUR_SLOTS = new Set(['body', 'helmet', 'gloves', 'boots', 'offhand']);
@@ -314,7 +314,7 @@ function gearKey(slot) { return slot === 'ring' ? 'ring' : slot; }
 function itemLevelOf(it) { return (it && it.itemLevel) || (it && it.req && it.req.level) || 0; }
 const statFit = require('./statfit')({ stripRanges, statsFromLine });
 
-const rings = require('./rings');
+const rings = require('./rings'); const wsets = require('./wsets');
 function evaluate(item, build, player) {
   const level = player.level || 1;
   const phaseIdx = phaseFor(build, level);
@@ -363,7 +363,9 @@ function evaluate(item, build, player) {
   const fit = statFit.fitFor(build, phaseIdx, sc.slot === 'weapon2' ? 'weapon' : gearKey(sc.slot), level);
   const dps = (it) => weaponDps(it, build.dpsWeights);
   const versus = (a, b) => statFit.compare(a, b, fit, weapon, dps);
-  const eq = player.equipped && player.equipped[sc.slot];
+  // A weapon or off-hand already saved in any of the weapon slots is that one, wherever it sits.
+  const wkind = wsets.kindOf(sc.slot), savedAs = wkind ? wsets.find(player.equipped, item, wkind) : null;
+  const eq = player.equipped && player.equipped[savedAs || sc.slot];
   // Rings: compared with the weaker of the two (fewer stats the build wants, then the one this gains more over).
   const isRing = sc.slot === 'ring';
   const slots = isRing ? rings.two(eq) : [Array.isArray(eq) ? eq[0] : eq];
@@ -402,7 +404,7 @@ function evaluate(item, build, player) {
   const shown = {
     isWorn: worn.some((w) => w.raw && w.raw === item.raw), gain: cmp.gain, why: !eqItem ? '' : verdict === 'skip' ? statFit.reason(eqItem, item, fit, cmp.by) : statFit.reason(item, eqItem, fit, cmp.by),
     count, countEq, countText: vsName(statFit.countText(count, countEq)), usefulText: vsName(statFit.usefulText(count, countEq)),
-    rings: isRing ? slots.map((w) => w && w.name) : null, wornRing: isRing ? rings.find(eq, item) + 1 : 0, vsRing: isRing && eqItem ? ringNo(eqItem) : 0
+    rings: isRing ? slots.map((w) => w && w.name) : null, wornRing: isRing ? rings.find(eq, item) + 1 : 0, setKind: wkind, wornSet: savedAs ? wsets.setOf(savedAs) : 0, vsRing: isRing && eqItem ? ringNo(eqItem) : 0
   };
   shown.but = against ? (verdict === 'skip' ? 'Equipped ranks higher: ' : 'Ranks higher: ') + shown.why : '';
   // Wanted uniques
@@ -411,7 +413,7 @@ function evaluate(item, build, player) {
     const nm = item.name.toLowerCase();
     if (build.uniques.some((u) => u.toLowerCase() === nm)) uq = Object.values(phase.gear).some((mods) => mods.some((l) => l.toLowerCase() === ('u:' + nm))) ? 'Guide item for this phase' : 'Build unique';
   }
-  if (uq) return { kind: 'unique', verdict: 'unique', title: item.name, lines: [uq].concat(sc.slot === 'weapon2' ? ['Goes in weapon set 2. Your main weapon stays saved.'] : []), slot: sc.slot, slotLabel: SLOT_LABEL[sc.slot] || sc.slot, ...shown, rows: statFit.rows(item, eqItem, fit, weapon, dps), hasEquipped: !!eqItem, ringCmp };
+  if (uq) return { kind: 'unique', verdict: 'unique', title: item.name, lines: [uq].concat(sc.slot === 'weapon2' ? ['Goes in weapon slot II. Your main weapon stays saved.'] : []), slot: sc.slot, slotLabel: SLOT_LABEL[sc.slot] || sc.slot, ...shown, rows: statFit.rows(item, eqItem, fit, weapon, dps), hasEquipped: !!eqItem, ringCmp };
   const out = {
     kind: 'item', verdict, title: item.name, slot: sc.slot, slotLabel: SLOT_LABEL[sc.slot] || sc.slot,
     ...shown, rows: statFit.rows(item, eqItem, fit, weapon, dps),
@@ -532,4 +534,4 @@ function newlyUnlocked(build, prevLv, nowLv) {
   return out;
 }
 
-module.exports = { stripRanges, craftAdvice, parseItem, statsFromLine, scoreItem, evaluate, phaseFor, slotFor, SLOT_LABEL, targetScore, enrichBuild, newlyUnlocked, gemUnlock, statFit };
+module.exports = { SET2_UNIQUES, stripRanges, craftAdvice, parseItem, statsFromLine, scoreItem, evaluate, phaseFor, slotFor, SLOT_LABEL, targetScore, enrichBuild, newlyUnlocked, gemUnlock, statFit };

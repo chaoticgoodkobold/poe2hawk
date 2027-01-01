@@ -7,8 +7,8 @@
 const TBLQ = QS.get('table') === '1';
 const TB = { more: false, recent: {}, slot: null, pane: 'slot', fitDrop: 0 };
 const SEC_OF = { tree: ['tree', 'passives', 'asc', 'attrs'], ascend: ['ascend'], atlas: ['atlas'], quests: ['synergy', 'quests', 'tips'], setup: [] };
-const SLOT_WORD = { helmet: 'helmet', body: 'body armour', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'shield or focus', quiver: 'quiver', weapon2: 'second weapon', weapon3: 'weapon' };
-const SLOT_ICON = { helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'offhand', quiver: 'quiver', weapon2: 'weapon', weapon3: 'weapon' };
+const SLOT_WORD = { helmet: 'helmet', body: 'body armour', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'shield or focus', quiver: 'quiver', weapon2: 'second weapon', weapon3: 'third weapon', offhand2: 'shield or focus', offhand3: 'shield or focus', quiver2: 'quiver', quiver3: 'quiver' };
+const SLOT_ICON = { helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', belt: 'belt', amulet: 'amulet', ring: 'ring', weapon: 'weapon', offhand: 'offhand', quiver: 'quiver', weapon2: 'weapon', weapon3: 'weapon', offhand2: 'offhand', offhand3: 'offhand', quiver2: 'quiver', quiver3: 'quiver' };
 
 if (TBLQ) {
   document.body.classList.add('tblmode');
@@ -287,7 +287,7 @@ function renderGear() {
       '<p class="cur">' + (g.slot === 'ring' && (S.player.rings || []).some(Boolean) ? S.player.rings.map((x, k) => 'Ring ' + (k + 1) + ': ' + (x ? esc(x.name) + (x.base && x.base !== x.name ? ' <span>(' + esc(x.base) + ')</span>' : '') : 'empty')).join('<br>') : g.items && g.items.length ? g.items.map((x) => esc(x.name) + (x.base && x.base !== x.name ? ' <span>(' + esc(x.base) + ')</span>' : '')).join(' and ') : 'Nothing saved as worn.') + '</p>' +
       (pl ? '<p class="why">' + esc(cap(pl.why)) + (pl.want.length ? '. Look for ' + esc(pl.want.join(', ')) + '.' : '.') + '</p>' : '') +
       (wants ? '<ul class="want">' + wants + '</ul>' : '<p class="why">The guide has no target for this slot.</p>') +
-      '<div class="gbtn"><button class="go first" data-act="trade" data-slot="' + esc(g.slot) + '">Find</button>' + (canEquip && g.slot === 'ring' ? ringBtns(lastItem.name, r.rings, 'go') : canEquip ? '<button class="go" data-act="equip">' + (r.slot === 'weapon2' ? 'I have ' + esc(lastItem.name) + ' in set 2' : 'I have it on') + '</button>' : '') + '</div>';
+      '<div class="gbtn"><button class="go first" data-act="trade" data-slot="' + esc(g.slot) + '">Find</button>' + (canEquip && g.slot === 'ring' ? ringBtns(lastItem.name, r.rings, 'go') : canEquip && r.setKind ? setBtns(lastItem.name, r.setKind, 'go') : canEquip ? '<button class="go" data-act="equip">I have it on</button>' : '') + '</div>';
   }
   const after = plan.filter((p) => p.slot !== TB.slot && p.score >= 10).slice(0, 3).map((p) => '<li>' + ic(SLOT_ICON[p.slot] || 'helmet', 24) + '<span><b>' + esc(cap(SLOT_WORD[p.slot] || p.slot)) + ':</b> ' + esc(p.why) + '</span></li>').join('') +
     (NOW.flask ? '<li>' + ic('flask', 24) + '<span>' + esc(plainOf(NOW.flask)) + '</span></li>' : '');
